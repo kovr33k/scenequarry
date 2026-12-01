@@ -1,14 +1,14 @@
 # Pinned runtime set; installer imports and Windows PR CI validate updates.
 # Update as a reviewed set and rerun the installers and provider smoke tests.
-yt-dlp[default]==2026.10.26
+yt-dlp[default]==2026.11.23
 yt-dlp-ejs==0.8.0
 # Required by TikTok's yt-dlp web transport; bounded acquisition verified 2026-10-06.
 curl-cffi==0.17.0
 cffi==2.1.1
 pycparser==3.12
 brotli==1.2.1
-certifi==2026.10.23
-charset-normalizer==3.5.2
+certifi==2026.11.20
+charset-normalizer==3.5.3
 idna==3.20
 mutagen==1.48.1
 pycryptodomex==3.24.2
