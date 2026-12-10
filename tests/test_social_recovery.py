@@ -271,6 +271,34 @@ class InstallerTests(unittest.TestCase):
             self.assertIn("22", r.stdout + r.stderr)
 
 
+class SegmentTransportTests(unittest.TestCase):
+    def test_youtube_intervals_try_hls_before_dash(self):
+        from getbrolls import social
+
+        selection = social._segment_selection("https://www.youtube.com/watch?v=abc", None)
+        self.assertTrue(selection.startswith("bv*[height<=1080][protocol^=m3u8]"), selection)
+        self.assertTrue(selection.endswith("/b"), selection)
+        other = social._segment_selection("https://vimeo.com/1", None)
+        self.assertNotIn("m3u8", other)
+
+    def test_timeout_ends_the_grandchild_that_holds_the_pipes(self):
+        import subprocess
+        import sys
+        import time
+
+        from getbrolls import social
+
+        child = (
+            "import subprocess, sys, time; "
+            "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)']); "
+            "time.sleep(120)"
+        )
+        started = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            social._run_tree([sys.executable, "-c", child], timeout=2)
+        self.assertLess(time.monotonic() - started, 60, "A held pipe must not keep the command waiting")
+
+
 class SocialErrorTests(unittest.TestCase):
     def test_ip_block_is_reported_without_signed_urls(self):
         import subprocess

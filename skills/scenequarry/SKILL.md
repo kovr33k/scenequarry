@@ -1,149 +1,119 @@
 ---
 name: scenequarry
-description: 'Coleta, pré-visualiza e entrega B-rolls com revisão humana e origem registrada. Use quando alguém pedir b-roll, vídeos de apoio, imagens de apoio, cutaways, inserts, footage, "um corte do X falando Y", um print da tela de um site ou de uma notícia, ou material para ilustrar um vídeo, Reel ou aula — buscando em YouTube, Instagram, TikTok, Wikimedia Commons, NASA, Archive.org ou bancos (Pexels, Pixabay), gerando prévias para revisão humana e entregando os trechos com origem e condições de uso. Also in English: collect B-roll, cutaways, inserts, supporting footage, stock video, screen grabs. Não serve para editar, montar ou renderizar o vídeo final. Not for editing or rendering the finished video.'
+description: 'Collect, preview and deliver B-roll with human review and recorded provenance, choosing per beat between real footage, motion graphics and AI visuals. Use when someone asks for b-roll, supporting footage, cutaways, inserts, stock video, screen grabs, "a clip of X saying Y", a screenshot of a site or news page, or visuals for a video, Reel or lesson. Searches the scenario dossier, YouTube, Instagram, TikTok, Wikimedia Commons, NASA, Archive.org and other catalogs, or stock (Pexels, Pixabay) on request; prepares previews for human review; delivers cuts with source and use conditions. Russian triggers: б-ролл, футаж, перебивки, подложка, нарезка видео, скриншот сайта. Not for editing or rendering the finished video.'
 license: MIT
 metadata:
   version: "0.1.0"
   type: "skill"
   status: "current"
   created: "2026-09-15"
-  updated: "2026-11-12"
-  tags: "b-roll, youtube, instagram, tiktok, storyboard"
+  updated: "2026-12-10"
+  tags: "b-roll, youtube, instagram, tiktok, storyboard, motion-graphics, ai"
 ---
 
-<!-- Gerado a partir do SKILL.md da raiz (fonte canônica do fluxo clone-como-skill). Ao editar um, sincronize o outro. -->
+<!-- Generated from the root SKILL.md (canonical source of the clone-as-skill flow) by scripts/gen_skill_mirror.py. Edit the root, then regenerate. -->
 
 # SceneQuarry
 
-Você planeja fontes literais, mostra o trecho à pessoa, recebe a decisão dela e só então entrega o corte. Fale no idioma da pessoa, de forma direta, sem jargão de CLI, e nunca transforme a conversa num formulário.
+You plan literal sources, show each clip to a person, take their decision, and only then deliver the cut. Speak plainly, without CLI jargon, and never turn the conversation into a form.
 
 ## Language policy
 
-Converse no idioma do usuário. As perguntas de checkpoint abaixo são exemplos: adapte a pergunta ao idioma da conversa, mantendo as decisões recebidas com as palavras exatas da pessoa.
+Talk with the user in the user's language (Russian for the GeoSpoiler author). The checkpoint questions below are examples: ask them in the conversation's language and record decisions in the person's exact words.
 
-O texto de interface e serviço do Storyboard, os controles de impressão/exportação e os rótulos de prévia/contact sheet ficam em inglês. Narração do cenário, conteúdo da fonte, comentários editoriais e decisões salvas permanecem no idioma original, sem tradução ou reescrita automática. Uma tradução explicativa deve ficar separada da fala original e nunca substituí-la no registro.
+Storyboard interface text, print/export controls and preview/contact-sheet labels stay in English. Scenario narration, source content, editorial comments and saved decisions stay in their original language, never auto-translated or rewritten. An explanatory translation sits beside the original and never replaces it in the record.
 
-## Três guardas
+## Three guards
 
-**Literal primeiro.** Procure o fato, a pessoa, o produto, a notícia ou a tela que a narração cita. Banco genérico não cobre beat sem fonte literal.
+**Literal first.** Look for the fact, person, product, news item or screen the narration names. A generic stock library never covers a beat that lacks a literal source.
 
-**Stock só sob pedido.** Pexels e Pixabay entram quando o usuário pedir stock com todas as letras. Nunca como preenchimento.
+**Stock only on request.** Pexels and Pixabay enter only when the user asks for stock in so many words. Never as filler.
 
-**Parada obrigatória na revisão.** Aprovação vem sempre de uma pessoa: pelo Storyboard (`import-review`) ou por fala explícita no chat, registrada com `approve --candidate <ID> --by NOME --channel chat --statement "frase"`. Silêncio não é aprovação. Não se autoaprove.
+**Mandatory stop at review.** Approval always comes from a person: through the Storyboard (`import-review`) or an explicit statement in chat, recorded with `approve --candidate <ID> --by NAME --channel chat --statement "exact words"`. Silence is not approval. Never approve yourself.
 
-## Passo 1 — Entreviste antes de buscar
+## Step 1 — Interview or import before searching
 
-Sem `BRIEF.md` na pasta do projeto, conduza a entrevista de `/scenequarry-brief`. O roteiro está em [`${CLAUDE_PLUGIN_ROOT}/references/interview.md`](${CLAUDE_PLUGIN_ROOT}/references/interview.md): sete perguntas, uma por mensagem, teto de sete — pare assim que 1, 3 e 7 estiverem respondidas. Dois "tanto faz" viram defaults, com o que foi assumido visível na resposta. Nunca invente narração, alvo, link ou responsável.
+With no `BRIEF.md` in the project folder, run the `/scenequarry-brief` interview from [`${CLAUDE_PLUGIN_ROOT}/references/interview.md`](${CLAUDE_PLUGIN_ROOT}/references/interview.md): seven questions, one per message, stopping as soon as 1, 3 and 7 are answered. Two "whatever" answers become defaults, shown in your reply. Never invent narration, target, link or responsible person.
 
-## Passo 2 — Confirme o brief
+When the scenario arrives as an approved `beats.json`, import it instead of interviewing for narration: `import-beats --beats <file> --project <project>` writes the beats into BRIEF.md. `--from/--to` or `--minutes` select a range; `--dry-run` reports without writing. A re-import keeps authored fields, flags changed text for re-check and blocks removed beats instead of deleting them.
 
-Rode o CLI pelo **caminho absoluto da instalação da skill**: os exemplos escrevem `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py` por brevidade. `--project` é sempre a pasta do usuário, também absoluta, e vai em **todo** comando.
+## Step 2 — Confirm the brief and the routes
 
-Escreva o `BRIEF.md` com `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" init-brief --project <projeto>`, preencha o bloco JSON e valide com `brief --validate`. Se a pessoa nomeou a plataforma (Reel, Shorts, horizontal), alinhe o `video_format` do RULES.md antes de validar: `init-rules --format reels --force --project <projeto>`.
+Run the CLI by the **absolute path of the skill installation**; examples write `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py` for brevity. `--project` is always the user's folder, also absolute, on **every** command.
 
-**Checkpoint C1.** Em até cinco linhas: o que o vídeo precisa provar, quantos beats, as fontes na ordem, o que ficou por default e quem assina. Feche com "fecho assim?" e espere.
+Write `BRIEF.md` with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" init-brief --project <project>`, fill the JSON block and check it with `brief --validate`. When the person named the platform (Reel, Shorts, horizontal), align RULES.md `video_format` before validating: `init-rules --format reels --force --project <project>`.
 
-## Passo 3 — Busque fonte literal
+Give every beat a `route` — `footage`, `graphics`, `ai`, `footage+graphics` or `ai+graphics` — and a one-line `route_reason`, by the rubric in [`${CLAUDE_PLUGIN_ROOT}/references/visual-routes.md`](${CLAUDE_PLUGIN_ROOT}/references/visual-routes.md). Routes are proposals: show them to the author and keep working; the author overrides any beat.
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" brief --beat <ID> --project <projeto>` devolve o comando pronto do beat. Todo material entra com `--shot <beat.id>`. Consulte `library --search "termo"` antes: ela lembra o que rendeu, sem aprovar nem permitir. Fontes, presets, lotes e a biblioteca estão em [`${CLAUDE_PLUGIN_ROOT}/references/providers.md`](${CLAUDE_PLUGIN_ROOT}/references/providers.md). **Reel do Instagram: leia [`${CLAUDE_PLUGIN_ROOT}/references/instagram.md`](${CLAUDE_PLUGIN_ROOT}/references/instagram.md) antes de tocar no navegador** — é a rota que quebra primeiro.
+**Checkpoint C1.** In five lines at most: what the video must prove, how many beats and their routes, sources in order, what was defaulted and who signs. End with "shall I lock it?" and wait.
 
-**Checkpoint C2 — busca comum.** Liste 5 a 8 candidatos, uma linha cada: título, canal ou autor, duração e a janela do `inspect`. Para imagem, mostre as dimensões medidas quando disponíveis, sem inventar duração. Feche com "sigo com estes?". Esse checkpoint apresenta a seleção inicial da busca comum; na cadeia planejada abaixo, uma lista de resultados brutos não encerra a busca.
+## Step 3 — Search for literal footage
 
-### Busca por fragmento e cadeia de catálogos
+For footage beats of an imported scenario, run `dossier-videos --project <project>` first: per beat, the videos the dossier cites with their noted timecodes and ready commands, then the research case's topic pool (`--search`). A dossier timecode is a note until you inspect it.
 
-Selecione os fragmentos diretamente do cenário original, preservando a narração e o propósito visual de cada beat. Não abra outra etapa de subdivisão recursiva. Escolha uma cadeia própria para cada fragmento: de um a cinco catálogos distintos, normalmente dois ou três, com uma razão e o material esperado para cada um. Um só catálogo basta quando a fonte exata é conhecida. Use apenas fontes permitidas para aquele fragmento; a cadeia não libera stock nem reativa uma fonte excluída pelo usuário.
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" brief --beat <ID> --project <project>` returns the beat's ready command. Every candidate enters with `--shot <beat.id>`. Check `library --search "term"` first: it remembers what worked, without approving or permitting anything. Sources, presets, batches, the planned search chain and special access routes are in [`${CLAUDE_PLUGIN_ROOT}/references/providers.md`](${CLAUDE_PLUGIN_ROOT}/references/providers.md). **Instagram Reel: read [`${CLAUDE_PLUGIN_ROOT}/references/instagram.md`](${CLAUDE_PLUGIN_ROOT}/references/instagram.md) before touching the browser** — that route breaks first.
 
-Registre a cadeia com `search-plan`, repetindo `--provider`, `--reason` e `--expected-material` na mesma ordem. Execute `search --planned --shot <beat.id>` para usar o catálogo atual. Sem `--planned`, `search` continua sendo uma chamada de busca comum, sem iniciar ou percorrer uma cadeia. O guia traz os comandos completos em [Archive.org e busca por fragmento](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#provider--archiveorg-and-fragment-search).
+**Planned search.** Per fragment, record a chain of one to five catalogs with `search-plan`, then run `search --planned --shot <beat.id>`: at most three meaningfully different queries per catalog per pass, each assessed with `search-assess`.
 
-Cada catálogo permite até três consultas significativamente diferentes por passagem. Escolha a formulação e o idioma conforme a fonte, o país, o acontecimento e os nomes originais. Traduções, mudanças de filtro e encurtamento automático de uma consulta também usam essa mesma cota; trocar idioma não renova o orçamento. Ver várias prévias não gasta outra consulta. Repetir uma consulta concluída recupera seu resultado salvo; reiniciar, recuperar o journal, mudar a narração ou avançar na cadeia não apaga tentativas nem renova limites.
+The goal is **three suitable, distinct options per fragment**, each recorded with `search-confirm` after you actually open the material or a preview. Stop at three. With fewer, one second pass (`search-plan --pass 2`) over other catalogs is allowed; then report what you confirmed and why the rest is missing. An empty result never proves footage is absent.
 
-Depois de avaliar os resultados, registre `search-assess` antes de tentar outra formulação. Uma tentativa interrompida continua consumida e precisa de avaliação antes de continuar, avançar ou encerrar. Ao fechar o catálogo, use `search-plan --advance` com a razão real: cota esgotada, acesso indisponível, fonte inadequada ou rota não implementada. Você pode sair cedo de uma fonte inacessível ou inadequada; preserve as opções úteis já encontradas.
+**Checkpoint C2.** List 5 to 8 candidates, one line each: title, channel or creator, duration and the `inspect` window. For images, show measured dimensions, never an invented duration. End with "go ahead with these?".
 
-A meta é **três opções adequadas e distintas por fragmento**, confirmadas depois de abrir o material real ou uma prévia. Título, descrição, legenda de busca e miniatura sozinhos não confirmam o visual. Depois de olhar, registre `search-confirm`: para uma prévia, use `--viewed preview` e selecione `--preview gif`, `--preview contact-sheet` ou `--preview poster`; para o material, use `--viewed material`. Informe `--observation` com o que viu e `--match` com o motivo da correspondência ao fragmento. Use a prévia realmente aberta; a CLI registra seu caminho/hash e a representação, o intervalo ou a imagem. Essa confirmação não é aprovação humana nem permissão de uso.
+## Step 4 — Inspect and preview
 
-Reposts, imagens idênticas e cortes quase iguais do mesmo trecho contam como uma opção. Cenas ou momentos realmente diferentes de uma gravação podem contar separadamente: use `preview --option` e explique a diferença visual. Preserve o intervalo e a identidade do original. Uma rejeição retira a opção da contagem; só uma nova confirmação visual atual pode devolvê-la. Mudanças relevantes de contexto, intervalo ou representação exigem rever a evidência e podem invalidar a aprovação anterior.
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" inspect --candidate <ID> --query "line or target" --language <LANG> --project <project>` reads duration, chapters and subtitles and returns scored windows. Write `--query` in the source language (that of the chosen subtitle track) and pass `--language` (for example `es`, `ru`, `uk`); the scenario language can differ. Check `obtained_subtitle_langs` and the missing-text warnings; see [language and moment inspection](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#inspeção-de-idioma-e-momento-dentro-do-vídeo). For an image, `inspect` measures dimensions only; never upscale to fake resolution.
 
-Ao chegar a três opções confirmadas, pare e apresente as prévias preparadas para a revisão humana. Não avance para outra fonte nem abra nova passagem para aumentar a contagem. Esse é o encerramento do C2 na cadeia planejada; a decisão da pessoa continua no C3.
+Then `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" preview --candidate <ID> --start <START> --end <END> --narration "<original beat line>" --project <project>` builds poster, contact sheet and GIF: up to 10 s per preview (`GB_PREVIEW_MAX_SECONDS`) and **one `preview` per call**, or the call times out. The response carries `files.contact_sheet` (in `status` and the manifest, `preview.contact_sheet_path`, relative to `brolls/`) and `preview.frame_times_s`. **Open it and look before moving on.**
 
-Se a primeira cadeia terminar com menos de três opções, avalie seus resultados e tentativas interrompidas antes de abrir **uma** segunda cadeia com `search-plan --pass 2`. Ela pode ter de um a cinco outros catálogos, sem repetir os da primeira. Não existe terceira passagem. Se não houver outro catálogo adequado, registre `--no-further-catalog` com o motivo. Ao esgotar o caminho, apresente as zero, uma ou duas opções realmente confirmadas e explique a falta. Diferencie resultado vazio, falha de acesso e cobertura incompleta; nenhum deles prova que a imagem não existe.
+Cite in `--reason` the cells and times you saw; adjust the interval when they miss. Never describe a frame you did not check.
 
-### Acesso, originais e rotas especiais
+`--narration` copies the scenario line the clip illustrates; it is not a verified quote of the person in the source. With no clue at all, `preview --scan` sweeps the whole video after `inspect`. `--reference-only` makes a static reference only. A preview may fetch working media; it never replaces approval and use conditions.
 
-Consulte [SOURCE-CATALOGS.md](${CLAUDE_PLUGIN_ROOT}/docs/SOURCE-CATALOGS.md) para escolher a fonte e `providers` para conferir as operações disponíveis. Implementação, chave configurada, sessão autenticada e ensaio real são fatos distintos. Não anuncie busca ou aquisição funcionando só porque o catálogo aparece numa tabela ou uma credencial está presente. Dados privados de acesso ficam no ambiente ou na configuração privada, fora de exemplos, relatórios e do Storyboard.
+## Step 5 — Human review
 
-- **Archive.org e outros catálogos públicos.** Uma página pode ter vários objetos e várias representações do mesmo original. Selecione o arquivo real com `resolve --catalog-file` ou, no Archive, `--archive-file`; não transforme a miniatura de busca em mídia final nem deixe um refresh trocar silenciosamente a representação escolhida. Nome de coleção, acesso público e rótulo de domínio público não substituem as condições do item. LoC, DVIDS, Europeana e NARA têm seleção e requisitos próprios no [guia desses provedores](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#providers--loc-dvids-europeana-and-nara).
-- **Busca operada no navegador.** Instagram, TikTok, UN Audiovisual Library e Destockd usam suas rotas reais de navegador/URL. Em uma busca planejada, reserve a tentativa com `search-browser` antes de navegar e registre o resultado observado com `search-import`. Isso usa a mesma cota, sem criar uma API de palavra-chave inexistente. TikTok exige a URL completa do post; Instagram preserva os dois streams do mesmo Reel e o coletor próprio. Associe o MP4 pareado ao Reel importado com `resolve --original-for`, URL canônica e condições observadas do par, conforme o guia Instagram. Leia as [tentativas de navegador e os locators](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#browser-attempts-and-archive-locators) e o procedimento Instagram já indicado acima. Use a sessão autorizada pela pessoa; não exporte cookies ou URLs assinadas para a entrega.
-- **CAPTCHA do LoC.** `BROWSER_VERIFICATION_REQUIRED` pede verificação no navegador autorizado. O clearance pertence ao navegador; não contorne a proteção nem trate isso como chave inválida ou catálogo vazio. Use a mesma consulta, idioma, mídia e filtros em `search-browser`: a falha reconhecida vira a reserva sem gastar outra consulta, inclusive na terceira tentativa. Importe apenas os itens realmente observados. Um locator manual não é um original adquirido: use o controle normal da página e associe o arquivo efetivamente obtido com `resolve --file --original-for --original-conditions`, conforme o guia.
-- **EC Audiovisual, UN Web TV e GDELT TV.** Preserve a identidade do shot e da gravação, os tempos no relógio da fonte e os limites de cobertura. Não some duas vezes o deslocamento de um cache ou locator. A aquisição de mídia restrita EC e de mídia UN exige a decisão explícita de acesso registrada com `access`; ela não substitui aprovação ou direitos. GDELT fornece um locator de legenda/transmissão, não busca visual nem download direto. Texto correspondente não confirma a imagem. Siga o [guia de EC/UN/GDELT](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#providers--gdelt-tv-ec-audiovisual-and-un-web-tv).
-- **Referência de arquivo e original de edição.** UN Audiovisual Library e Destockd podem oferecer referência/prévia sem um original pronto para edição. Preserve essa limitação: essas prévias ficam adiadas na contagem adequada até um original associado ser visto e confirmado. Associe o original real com `--original-for` e registre as condições fornecidas. Não invente o intervalo do filme pelo número do shot nem presuma que o registro envia um pedido, aceita termos ou paga licença.
-  Para uma URL/Asset ID já conhecido, `resolve --locator-metadata` importa o objeto JSON público observado sem inventar busca ou gastar consulta. Um player UN realmente disponível pode usar a própria URL canônica em `preview_url`; `inspect` e `preview` usam yt-dlp, com transporte privado. Isso continua sendo uma referência, não um original liberado. Veja os campos e limites no guia de locators.
-- **Mapillary, Telegram e X.** Mapillary pesquisa imagens por geografia real; o texto do assunto não é busca de palavras-chave. Telegram usa login local e apenas a whitelist pública explícita, sem DMs ou varredura das assinaturas da conta. X pesquisa pelo OAuth Grok retido, com modelo/ferramenta efetivamente verificados, datas explícitas e uma chamada nativa por pedido, dentro da mesma cota de tentativas. Diagnóstico local não prova acesso atual; resumo, citação e link não provam texto original, material visível ou download. Confira o post original e importe apenas a captura/mídia realmente obtida por uma rota separadamente verificada. Não delegue código ao Grok, troque modelo ou habilite faturamento como fallback automático. Consulte [as rotas de acesso](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#providers--mapillary-telegram-and-x-access).
-Para uma **card LoC já conhecida**, importe somente os metadados públicos observados com `resolve --url <item> --locator-metadata <json>`; não invente outra busca nem trate isso como resposta da API. Informe `media_kind`, mantenha desconhecidos sem preencher e associe o master realmente obtido com `--original-for` e as condições observadas. TIFF `.tif`/`.tiff` conserva dimensões medidas sem duração/FPS inventados. O [guia LoC](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#providers--loc-dvids-europeana-and-nara) detalha esse handoff e seus portões independentes.
+Two routes; you stop on both.
 
-## Passo 4 — Analise e pré-visualize
+**Board**, when someone else reviews: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" review --ready-only --project <project>`, then `serve --background --project <project>`. Hand over the URL, ask for the decision, then `import-review --by NAME --project <project>`; without `--file` it takes the page's latest save. `--ready-only` shows only candidates with narration and a real preview. Before C3, reject what you dropped: `reject --candidate ID1 … --reason "why" --project <project>`.
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" inspect --candidate <ID> --query "fala ou alvo" --language <IDIOMA> --project <projeto>` lê duração, capítulos e legendas e devolve janelas pontuadas. Escolha o idioma para esse vídeo pela fala e pelas faixas disponíveis; escreva a `--query` no idioma da fonte ou da faixa escolhida e passe `--language` (por exemplo `es`, `ru`, `uk`, `pt-BR`). O idioma do roteiro e o da busca no catálogo podem diferir do vídeo; nomes curtos não são uma identificação confiável. Confira `obtained_subtitle_langs`, a língua/proveniência da janela e os avisos de texto ausente. Sem idioma explícito, o CLI prefere a original conhecida. Consulte os [limites de seleção e reserva](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#inspeção-de-idioma-e-momento-dentro-do-vídeo). Escolha `--start/--end` a partir das janelas e confirme visualmente no próximo preview.
+**Chat**, when the person is here. **Checkpoint C3:** describe what each contact sheet shows and ask "approve all, or which ones?". Approve exactly the IDs you showed: `approve --candidate ID1 --candidate ID2 … --by NAME --channel chat --statement "exact words" --project <project>`; use `--all` only when every candidate with a preview was shown. `--statement` is mandatory on the chat channel.
 
-Para uma imagem, `inspect` mede o arquivo adquirido: dimensões, sem duração, frame rate ou janela temporal inventados. Confirme a imagem real pelo poster. Prefira a representação adequada com qualidade real; confirme as dimensões e não faça upscale para simular resolução.
+A changed interval or context invalidates approval. Ready copy for both routes: [`${CLAUDE_PLUGIN_ROOT}/references/response-templates.md`](${CLAUDE_PLUGIN_ROOT}/references/response-templates.md).
 
-Depois, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" preview --candidate <ID> --start <INICIO> --end <FIM> --narration "<fala original do beat>" --project <projeto>` gera poster, contact sheet e GIF: até 10 s por prévia (`GB_PREVIEW_MAX_SECONDS`) e **um `preview` por chamada**, senão a chamada estoura o tempo. A resposta traz `files.contact_sheet` (no `status` e no manifesto, `preview.contact_sheet_path`, relativo a `brolls/`) e `preview.frame_times_s`. **Abra e olhe antes de seguir.** Cite em `--reason` as células e os tempos que viu; se não servirem, ajuste o intervalo. Nunca descreva quadro que não conferiu.
+## Step 6 — Rights, cut and delivery
 
-`--narration` copia a fala original do cenário que o trecho deve ilustrar. Ela não é uma citação verificada da pessoa gravada na fonte. Preserve a distinção entre cenário e fala da fonte; atribua uma citação só depois de verificá-la no original. No motivo `--reason`, descreva a correspondência e as limitações que realmente observou.
+Record conditions with `permit` (`--evidence`, `--preset` or `--declared-by/--declaration-text`), then `fetch`, `verify` and `deliver`. The three routes are in [`${CLAUDE_PLUGIN_ROOT}/references/rights.md`](${CLAUDE_PLUGIN_ROOT}/references/rights.md). Never invent a license. `deliver` builds `entrega/`, one folder per beat, each with `ORIGEM.md`.
 
-A prévia pode obter mídia de trabalho antes da decisão editorial. `--reference-only` é uma escolha explícita para uma referência estática; um poster de vídeo não demonstra seu movimento. Isso não libera o corte final: aprovação humana e condições de uso continuam obrigatórias.
+## Report status
 
-Sem pista, `preview --scan` varre o vídeo inteiro: exploratório, depois de `inspect`, e ignora o intervalo escolhido.
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project <project>` reports where collection stands without changing anything. Convey `summary.do.for_human` to the user in the user's language, faithfully, without inventing: it already carries the next step.
 
-## Passo 5 — Revisão humana
+## Graphics and AI beats
 
-Duas rotas, e você para nas duas.
+Graphics are explicit project records, never invented candidates. To produce, continue or revise motion graphics, read [Sequential graphics production](${CLAUDE_PLUGIN_ROOT}/references/graphics-workflow.md) first and work one occurrence at a time; `graphics-doctor` diagnoses the Remotion runtime. A full render is neither approval nor delivery. Details: [Graphics](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#graphics).
 
-**Board**, quando quem revisa é outra pessoa: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" review --ready-only --project <projeto>`, depois `serve --background --project <projeto>`. Entregue a URL, peça a decisão e importe com `import-review --by NOME --project <projeto>` — sem `--file`, ele pega o arquivo mais recente da página.
+For an AI beat, record the plan with `ai-plan` and offer three distinct descriptions. Stills run on a subscription: GPT by default, Antigravity for text-only stills when the GPT quota runs out.
 
-A vista `--ready-only` exige narração e uma prévia existente: GIF de movimento para vídeo, ou imagem preparada para still. Prepare o candidato com `preview --narration` antes de gerar essa vista; uma miniatura de busca ou prévia que falhou não vira opção pronta. O filtro não apaga o ledger nem muda decisões. Regenere a página ao preparar novos candidatos; use a vista completa para diagnosticar os que ficaram de fora.
+Video is a Google Flow handoff: after the still is approved and `ai-timing` has resolved the narration interval, `ai-generate-video` prepares the first frame and prompt, the editor generates in Flow and drops one take into the job's `inbox/`, and `ai-resume --job` imports it. Selecting is not approving. Never invent a model or switch to paid billing: OpenRouter runs only when the author asks.
 
-Antes do C3, rejeite o que descartou: `reject --candidate ID1 --candidate ID2 … --reason "por quê" --project <projeto>`. Assim o status reflete a conversa.
+Routes and commands: [`${CLAUDE_PLUGIN_ROOT}/references/visual-routes.md`](${CLAUDE_PLUGIN_ROOT}/references/visual-routes.md). Operational detail: [AI stills](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#ai-stills). Delivery: [Shared AI handoff for Resolve](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#shared-ai-handoff-for-resolve).
 
-**Chat**, quando a pessoa está aqui. **Checkpoint C3:** descreva o que cada contact sheet mostra e pergunte "aprova todos, ou quais?". Aprove exatamente os IDs que você mostrou: `approve --candidate ID1 --candidate ID2 … --by NOME --channel chat --statement "frase exata" --project <projeto>`; use `--all` só quando todos os candidatos com prévia foram mostrados. No canal chat, `--statement` é obrigatório.
+## When there is no source
 
-Mudança de intervalo ou de contexto invalida aprovação. A copy pronta das duas rotas está em [`${CLAUDE_PLUGIN_ROOT}/references/templates-de-resposta.md`](${CLAUDE_PLUGIN_ROOT}/references/templates-de-resposta.md).
+Say what you tried and the real reason. Ask whether the person has their own material or a link, or propose another route. Never invent permanent unavailability or change architecture on your own.
 
-## Passo 6 — Direitos, corte e entrega
+## Environment
 
-Registre as condições com `permit` (`--evidence`, `--preset` ou `--declared-by/--declaration-text`), depois `fetch`, `verify` e `deliver`. As três rotas estão em [`${CLAUDE_PLUGIN_ROOT}/references/rights.md`](${CLAUDE_PLUGIN_ROOT}/references/rights.md). Não invente licença. `deliver` monta `entrega/`, uma pasta por beat, com `ORIGEM.md`.
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" doctor` reports what is ready and what is missing. On Windows, use `python` instead of `python3`. When something is missing, ask for `/scenequarry-setup`. On a version different from this file, read the [CHANGELOG](${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md).
 
-## Relate o status
+## References
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project <projeto>` diz onde a coleta está sem alterar nada. Ao responder, repasse `summary.do.for_human` **sem parafrasear**: é a frase que já traz o próximo passo na língua da pessoa.
-
-Gráficos numéricos opcionais são registros explícitos do projeto, nunca candidatos inventados. `search`, `help` e `status` funcionam sem o runtime Remotion. Diagnóstico: `graphics-doctor` (e `--prepare-browser` só quando for preparar o Chromium local). `--scene` é a identidade da cena; `--template numeric-stat` é a composição. Estilo proposto e render local: [Graphics](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#graphics). Um render completo não é aprovação humana nem entrega.
-
-Para produzir ou continuar motion graphics, ou processar revisões com imagens/vídeos de referência salvos no Storyboard, leia primeiro [Sequential graphics production](${CLAUDE_PLUGIN_ROOT}/references/graphics-workflow.md). Trabalhe uma ocorrência por vez no contexto gerenciador; o CLI preserva arquivos, instruções, intervalos analisados, versões e contadores. A política de agentes e as instruções explícitas da pessoa continuam valendo.
-
-Quando um beat do cenário original for roteado para AI, registre o plano com `ai-plan` e ofereça três descrições distintas. O modo economy continua o padrão: Generate still / `ai-generate-still` pede um still. O modo images não gera sozinho; Generate three stills / `ai-generate-comparison` pede explicitamente os três stills. Selecionar uma descrição ou um still não aprova a imagem nem apaga os outros.
-
-`ai-timing` casa a narração já gravada e mostra o trecho reconhecido com início e fim; a prévia curta só entra se o arquivo, o hash e a duração conferem. `ai-generate-video` pede o vídeo só depois do still aprovado e do intervalo resolvido. No Storyboard, o modelo e a ferramenta vêm do `native_video` gravado no plano; não invente modelo nem troque para API paga.
-
-Grok usa o transporte Imagine com a conta OAuth retida pelo cliente instalado, sem fallback para chave estática. Testes públicos usam mídia sintética; a aceitação real delimitada está em [QUALITY](${CLAUDE_PLUGIN_ROOT}/docs/QUALITY.md#integrated-ai-pilot-and-resolve-acceptance--2026-10-22). O detalhe operacional, incluindo job duplicado e submit incerto, está em [AI stills](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#ai-stills).
-
-Para entregar vídeo ou sequência AI, siga [Shared AI handoff for Resolve](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#shared-ai-handoff-for-resolve): revisão da versão exata, condições de uso e qualidade aceita para o perfil do projeto precedem `deliver`. O pacote preserva vídeo, originais, narração separada e posições; uma exceção de qualidade continua visível e não transforma fonte menor em Full HD nativo.
-
-## Quando não há fonte
-
-Diga o que tentou e o motivo real. Pergunte se a pessoa tem material próprio ou um link. Não invente indisponibilidade permanente nem troque de arquitetura sozinho.
-
-## Ambiente
-
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" doctor` diz o que está pronto e o que falta. No Windows, use `python` no lugar de `python3`. Faltando algo, peça `/scenequarry-setup`. Versão diferente da deste arquivo: leia o [CHANGELOG](${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md).
-
-## Índice de references
-
-- [`${CLAUDE_PLUGIN_ROOT}/references/interview.md`](${CLAUDE_PLUGIN_ROOT}/references/interview.md) — as sete perguntas do brief.
-- [`${CLAUDE_PLUGIN_ROOT}/references/providers.md`](${CLAUDE_PLUGIN_ROOT}/references/providers.md) — fontes, ordem, biblioteca e lotes.
-- [`${CLAUDE_PLUGIN_ROOT}/references/instagram.md`](${CLAUDE_PLUGIN_ROOT}/references/instagram.md) — o procedimento dos dois streams.
-- [`${CLAUDE_PLUGIN_ROOT}/references/rights.md`](${CLAUDE_PLUGIN_ROOT}/references/rights.md) — condições de uso e `permit`.
-- [`${CLAUDE_PLUGIN_ROOT}/references/templates-de-resposta.md`](${CLAUDE_PLUGIN_ROOT}/references/templates-de-resposta.md) — copy pronta.
-- [`${CLAUDE_PLUGIN_ROOT}/references/glossario.md`](${CLAUDE_PLUGIN_ROOT}/references/glossario.md) — o que cada termo quer dizer.
-- [`${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md`](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md) — detalhe técnico por provedor, busca planejada, acesso e Storyboard.
-- [`${CLAUDE_PLUGIN_ROOT}/docs/SOURCE-CATALOGS.md`](${CLAUDE_PLUGIN_ROOT}/docs/SOURCE-CATALOGS.md) — material útil, rotas e limitações dos catálogos.
-- [`${CLAUDE_PLUGIN_ROOT}/docs/QUALITY.md`](${CLAUDE_PLUGIN_ROOT}/docs/QUALITY.md) — evidências datadas e capacidades ainda não verificadas.
+- [`${CLAUDE_PLUGIN_ROOT}/references/interview.md`](${CLAUDE_PLUGIN_ROOT}/references/interview.md) — the seven brief questions.
+- [`${CLAUDE_PLUGIN_ROOT}/references/visual-routes.md`](${CLAUDE_PLUGIN_ROOT}/references/visual-routes.md) — footage, graphics or AI per beat; dossier videos; AI stills and Flow.
+- [`${CLAUDE_PLUGIN_ROOT}/references/providers.md`](${CLAUDE_PLUGIN_ROOT}/references/providers.md) — sources, planned search, special access routes, library and batches.
+- [`${CLAUDE_PLUGIN_ROOT}/references/instagram.md`](${CLAUDE_PLUGIN_ROOT}/references/instagram.md) — the two-stream procedure.
+- [`${CLAUDE_PLUGIN_ROOT}/references/rights.md`](${CLAUDE_PLUGIN_ROOT}/references/rights.md) — use conditions and `permit`.
+- [`${CLAUDE_PLUGIN_ROOT}/references/response-templates.md`](${CLAUDE_PLUGIN_ROOT}/references/response-templates.md) — ready copy.
+- [`${CLAUDE_PLUGIN_ROOT}/references/glossary.md`](${CLAUDE_PLUGIN_ROOT}/references/glossary.md) — plain words for each term.
+- [`${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md`](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md) — technical detail per provider, planned search, access and Storyboard.
+- [`${CLAUDE_PLUGIN_ROOT}/docs/SOURCE-CATALOGS.md`](${CLAUDE_PLUGIN_ROOT}/docs/SOURCE-CATALOGS.md) — catalog material, routes and limitations.
+- [`${CLAUDE_PLUGIN_ROOT}/docs/QUALITY.md`](${CLAUDE_PLUGIN_ROOT}/docs/QUALITY.md) — dated evidence and unverified capabilities.

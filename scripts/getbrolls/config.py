@@ -34,6 +34,13 @@ KEYS = {
     "XAI_API_KEY",
     "OPENROUTER_API_KEY",
     "INWORLD_API_KEY",
+    # Researcher root for dossier-videos (case materials and the video library).
+    "GB_RESEARCHER_ROOT",
+    # Antigravity CLI override and its home (where agy saves generated images).
+    "GETBROLLS_AGY_BIN",
+    "GETBROLLS_AGY_HOME",
+    # Seconds a command waits while another command uses the same project.
+    "GB_LOCK_WAIT_S",
     "GB_PREVIEW_MODE",
     "GB_GIF_WIDTH",
     "GB_GIF_FPS",

@@ -628,7 +628,7 @@ class BriefDocumentationTests(unittest.TestCase):
         self.assertTrue(command.is_file())
         body = interview.read_text(encoding="utf-8")
         self.assertIn("type: reference", body)
-        self.assertIn("templates-de-resposta.md", body)
+        self.assertIn("response-templates.md", body)
         self.assertIn("approve --candidate", body)
         self.assertIn("brief --validate", body)
         head = command.read_text(encoding="utf-8")

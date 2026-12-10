@@ -25,7 +25,6 @@ TARGET_FILES = [
     ROOT / "SKILL.md",
     ROOT / "skills" / "scenequarry" / "SKILL.md",
     ROOT / "README.md",
-    ROOT / "README.en.md",
     *sorted((ROOT / "commands").glob("*.md")),
     *sorted((ROOT / "references").glob("*.md")),
 ]

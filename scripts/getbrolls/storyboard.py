@@ -5,6 +5,13 @@ from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
+# Inline icons: the page is one offline file, so there is no sprite or icon font.
+_ICON = '<svg class="icon" aria-hidden="true" viewBox="0 0 16 16">{}</svg>'
+_CHEVRON = '<path d="{}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>'
+ICON_PREV = _ICON.format(_CHEVRON.format("M10 3 5 8l5 5"))
+ICON_NEXT = _ICON.format(_CHEVRON.format("m6 3 5 5-5 5"))
+ICON_PLAY = _ICON.format('<path d="M5 3.5v9l7.5-4.5z" fill="currentColor"/>')
+
 
 def render_page(
     items,
@@ -42,7 +49,7 @@ def render_page(
             else '<p class="empty">No image from your video here.</p>'
         )
         if item.get("gif"):
-            left = f'<button class="gif-preview" data-gif="{esc(item["gif"])}" data-poster="{esc(presenter)}" aria-label="Play clip: {esc(item["title"])}" aria-pressed="false">{left}<span>▶ Play clip</span></button>'
+            left = f'<button class="gif-preview" data-gif="{esc(item["gif"])}" data-poster="{esc(presenter)}" aria-label="Play clip: {esc(item["title"])}" aria-pressed="false">{left}<span>{ICON_PLAY} Play clip</span></button>'
         has_preview = bool(presenter) and not item.get("no_preview")
         caption = f'<div class="caption-content"><blockquote>“{narration}”</blockquote></div>' if narration else ""
         templates.append(
@@ -70,7 +77,7 @@ def render_page(
         '<label><input type="checkbox" id="pending-only"> Pending only</label></div>'
     )
     board = (
-        f"""<div class="tools" id="tools"><div class="selection"><button id="prev" aria-label="Previous shot">←</button><select id="select" aria-label="Select shot">{"".join(options)}</select><button id="next" aria-label="Next shot">→</button></div><div class="modes" role="group" aria-label="View"><button data-mode="side" aria-pressed="true">Side by side</button><button data-mode="material" aria-pressed="false">Material only</button></div></div><div class="viewer" id="viewer"></div><div class="caption" id="caption" aria-live="polite"></div><div class="gallery-head"><h2>Storyboard</h2>{gallery_tools}</div><div class="gallery">{"".join(gallery)}</div>{"".join(templates)}"""
+        f"""<div class="tools" id="tools"><div class="selection"><button id="prev" aria-label="Previous shot">{ICON_PREV}</button><select id="select" aria-label="Select shot">{"".join(options)}</select><button id="next" aria-label="Next shot">{ICON_NEXT}</button></div><div class="modes" role="group" aria-label="View"><button data-mode="side" aria-pressed="true">Side by side</button><button data-mode="material" aria-pressed="false">Material only</button></div></div><div class="viewer" id="viewer"></div><div class="caption" id="caption" aria-live="polite"></div><div class="gallery-head"><h2>Storyboard</h2>{gallery_tools}</div><div class="gallery">{"".join(gallery)}</div>{"".join(templates)}"""
         if items
         else (
             ""
@@ -79,15 +86,12 @@ def render_page(
         )
     )
     sub = f'<p class="sub">{esc(subtitle)}</p>' if subtitle else ""
-    header_meta = (
-        f'<div class="header-meta"><span>{quadros}</span><span>B-roll Storyboard</span></div>' if items else ""
-    )
+    header_meta = f'<div class="header-meta"><span>{quadros}</span></div>' if items else ""
     if not items and ("graphics-board" in extra_html or "ai-board" in extra_html):
         note = ""
     header = (
         '<header class="artifact-header"><div class="header-shell"><div class="header-top">'
-        '<div class="brand"><span class="wordmark">SceneQuarry</span></div>'
-        '<span class="edition">SceneQuarry / Storyboard</span></div>'
+        '<div class="brand"><span class="wordmark">SceneQuarry</span></div></div>'
         f'<div class="header-project"><div class="header-title"><h1>{esc(title)}</h1>{sub}</div>'
         f"{header_meta}</div></div></header>"
     )

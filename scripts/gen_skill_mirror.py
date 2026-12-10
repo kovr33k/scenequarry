@@ -43,8 +43,8 @@ FRONTMATTER_RE = re.compile(r"\A(---\n.*?\n---\n)(.*)\Z", re.DOTALL)
 # o espelho; no espelho ela aponta de volta para a raiz.
 SYNC_COMMENT_RE = re.compile(r"^<!--.*-->$", re.MULTILINE)
 MIRROR_SYNC_COMMENT = (
-    "<!-- Gerado a partir do SKILL.md da raiz (fonte canônica do fluxo "
-    "clone-como-skill). Ao editar um, sincronize o outro. -->"
+    "<!-- Generated from the root SKILL.md (canonical source of the "
+    "clone-as-skill flow) by scripts/gen_skill_mirror.py. Edit the root, then regenerate. -->"
 )
 
 # Caminho relativo citado no corpo: começa em letra/dígito/`_`, segue com

@@ -215,6 +215,20 @@ def project_lock(project, *, timeout: float = 0):
             _release_lock(lock)
 
 
+LOCK_WAIT_ENV = "GB_LOCK_WAIT_S"
+DEFAULT_LOCK_WAIT_S = 600.0
+
+
+def command_lock_wait():
+    """Seconds a CLI command waits for another command on the same project (parallel agents)."""
+    raw = os.environ.get(LOCK_WAIT_ENV)
+    try:
+        value = float(raw) if raw not in (None, "") else DEFAULT_LOCK_WAIT_S
+    except ValueError:
+        value = DEFAULT_LOCK_WAIT_S
+    return min(max(value, 0.0), 3600.0)
+
+
 # Comandos que só leem o projeto: sem trava exclusiva e sem criar a árvore.
 # `brief` entra aqui porque só lê BRIEF.md, RULES.md e o manifesto já existente.
 # `doctor` aceita `--project` por uniformidade com o resto da CLI, mas diagnostica a
@@ -242,7 +256,7 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
     result = None
     failure = None
     try:
-        with project_lock(None if read_only else project):
+        with project_lock(None if read_only else project, timeout=command_lock_wait()):
             result = execute(args)
             event["status"] = "success"
             if event["warnings"] and isinstance(result, dict):

@@ -110,6 +110,28 @@ class AntigravityAdapterTests(unittest.TestCase):
         self.assertEqual("unsupported", outcome["status"])
         self.assertEqual([], submitted)
 
+    def test_interrupted_turn_is_collected_from_its_folder_and_never_resent(self):
+        job = {
+            "state": "remote_pending",
+            "request": {"route": ai_antigravity.ROUTE, "kind": "image"},
+            "remote": {"transport": ai_antigravity.TRANSPORT, "phase": "running"},
+        }
+        self.assertTrue(ai_antigravity.retrievable(job))
+        self.assertFalse(ai_antigravity.retrievable(job | {"state": "complete"}))
+        self.assertFalse(ai_antigravity.retrievable(job | {"request": {"route": "gpt-subscription", "kind": "image"}}))
+        self.workdir.mkdir(parents=True)
+        with patch.object(subprocess, "run", side_effect=AssertionError("no new turn")):
+            outcome = ai_antigravity.retrieve(job, self.workdir, timeout=5)
+            self.assertEqual("unknown", outcome["status"])
+            (self.workdir / "antigravity-c1.png").write_bytes(PNG)
+            outcome = ai_antigravity.retrieve(job, self.workdir, timeout=5)
+            self.assertEqual("complete", outcome["status"], outcome)
+            self.assertEqual("antigravity-c1.png", Path(outcome["path"]).name)
+            self.assertTrue(outcome["remote"]["recovered"])
+            (self.workdir / "antigravity-c2.png").write_bytes(PNG)
+            outcome = ai_antigravity.retrieve(job, self.workdir, timeout=5)
+            self.assertEqual("ambiguous", outcome["code"])
+
     def test_python_fake_runs_with_the_current_interpreter(self):
         self.assertEqual(sys.executable, ai_antigravity._command()[0])
 

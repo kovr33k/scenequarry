@@ -9,6 +9,10 @@
   const firstPreview = templates.findIndex((t) => t.dataset.preview === "1");
   let index = firstPreview >= 0 ? firstPreview : 0,
     mode = "side";
+  // Inline icons: the page is one offline file, so there is no sprite or icon font.
+  const icon = (path) => '<svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="' + path + '" fill="currentColor"/></svg>';
+  const PLAY_LABEL = icon("M5 3.5v9l7.5-4.5z") + " Play clip",
+    STOP_LABEL = icon("M4 4h8v8H4z") + " Stop clip";
   function stop() {}
   function wire() {
     viewer.querySelectorAll("[data-gif]").forEach((button) =>
@@ -19,7 +23,7 @@
           : button.dataset.gif;
         button.setAttribute("aria-pressed", String(!playing));
         const label = button.querySelector("span");
-        if (label) label.textContent = playing ? "▶ Play clip" : "■ Stop GIF";
+        if (label) label.innerHTML = playing ? PLAY_LABEL : STOP_LABEL;
       }),
     );
   }
@@ -44,7 +48,7 @@
         img.src = button.dataset.gif;
         button.setAttribute("aria-pressed", "true");
         const label = button.querySelector("span");
-        if (label) label.textContent = "■ Stop GIF";
+        if (label) label.innerHTML = STOP_LABEL;
       });
     select.value = String(index);
     // Review remounts this same toolbar after replacing the viewer's children.

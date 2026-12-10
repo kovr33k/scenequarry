@@ -27,7 +27,8 @@ MAX_IMAGE_BYTES = 32 * 1024 * 1024
 BILLING_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY")
 QUOTA_WORDS = ("quota", "rate limit", "limit exceeded", "resource_exhausted")
 INSTRUCTION = (
-    "Generate exactly one image with your image generation tool from the description below. "
+    "Call your image generation tool exactly once with the description below and stop. "
+    "Do not make variations, refinements or retries, even if you would prefer another take. "
     "Do not run commands, edit files or ask questions; leave the image in your artifacts. "
     "Reply with one short line naming the saved image.\n\nDescription:\n"
 )
@@ -163,3 +164,35 @@ def generate_still(prompt, workdir, *, timeout, on_submitted=None):
         detail = redact(stderr.strip())[:300]
         return _failure("failed", f"The Antigravity CLI returned no conversation: {detail}", "transport", remote)
     return _failure("failed", "The Antigravity turn finished without a saved image.", "missing_file", remote)
+
+
+def retrievable(job):
+    """A submitted turn whose worker stopped before recording the result (no new turn is ever sent)."""
+    remote = job.get("remote") or {}
+    request = job.get("request") or {}
+    return (
+        request.get("route") == ROUTE
+        and request.get("kind") == "image"
+        and remote.get("transport") == TRANSPORT
+        and job.get("state") in {"remote_pending", "downloading"}
+    )
+
+
+def retrieve(job, workdir, *, timeout):
+    """Collect the image this job's turn already retained in its folder; never run another turn."""
+    del timeout
+    remote = dict(job.get("remote") or {})
+    kept = sorted(
+        f
+        for f in Path(workdir).glob("antigravity-*")
+        if f.is_file() and not f.is_symlink() and f.suffix.lower() in IMAGE_SUFFIXES
+    )
+    if len(kept) == 1:
+        return {"status": "complete", "path": str(kept[0]), "remote": remote | {"recovered": True}}
+    if kept:
+        return _failure(
+            "failed", "Several retained Antigravity images; keep the one to use and resume.", "ambiguous", remote
+        )
+    return _failure(
+        "unknown", "The interrupted Antigravity turn left no retained image; it was not resent.", "unknown", remote
+    )

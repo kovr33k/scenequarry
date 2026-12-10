@@ -45,7 +45,7 @@ class DossierVideoTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
         self.episode = root / "episode"
-        self.project = self.episode / "get-brolls"
+        self.project = self.episode / "visuals"
         (self.episode / "dossier").mkdir(parents=True)
         (self.episode / "dossier" / "v1.md").write_text("# old\n", encoding="utf-8")
         (self.episode / "dossier" / "v2.md").write_text(DOSSIER, encoding="utf-8")

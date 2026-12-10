@@ -188,6 +188,34 @@ class RecoveryPublicTests(unittest.TestCase):
         self.assertEqual("complete", json.loads(raw)["job"]["state"])
         self.assertEqual(calls, len(media.requests))
 
+    def test_interrupted_antigravity_turn_is_collected_from_its_folder_without_a_new_turn(self):
+        media = self.media
+        media.responses = [media.image_bytes]
+        with patch.dict(os.environ, {"GETBROLLS_AI_TEST_CRASH": "accepted"}):
+            status, raw = media.http("/__ai", {"action": "generate", "beat": "scarcity", "requestId": "agy-lost"})
+        self.assertEqual(200, status, raw)
+        job = json.loads(raw)["job"]
+        self.assertEqual("remote_pending", job["state"], job)
+        self.assertEqual("retrieve", job["recovery"]["action"])
+        calls = len(media.requests)
+        media.server_restart()
+        status, raw = media.http("/__ai", {"action": "resume", "job": job["id"]})
+        self.assertEqual(200, status, raw)
+        self.assertEqual("unknown", json.loads(raw)["job"]["state"], "No retained image: reported, never resent")
+        self.assertEqual(calls, len(media.requests))
+
+        with patch.dict(os.environ, {"GETBROLLS_AI_TEST_CRASH": "accepted"}):
+            status, raw = media.http("/__ai", {"action": "generate", "beat": "scarcity", "requestId": "agy-kept"})
+        job = json.loads(raw)["job"]
+        (media.project / "brolls" / "ai-work" / job["id"] / "antigravity-kept.png").write_bytes(media.image_bytes)
+        status, raw = media.http("/__ai", {"action": "resume", "job": job["id"]})
+        self.assertEqual(200, status, raw)
+        recovered = json.loads(raw)["job"]
+        self.assertEqual("complete", recovered["state"], raw)
+        self.assertEqual(calls, len(media.requests))
+        version = media.ai()["versions"][recovered["result"]]
+        self.assertEqual(media.image_bytes, (media.project / "brolls" / version["path"]).read_bytes())
+
     def test_refresh_reports_corrupt_committed_media_and_server_refuses_uncommitted_files(self):
         media = self.media
         path = media.project / "brolls" / media.still["path"]

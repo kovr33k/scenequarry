@@ -14,6 +14,12 @@ Este documento resume a qualidade atual e os limites das evidências. Relatório
 
 SceneQuarry starts its own version sequence at 0.1.0. Dated 2.x versions and prior CI results below describe inherited fork checkpoints, not validation of this renamed revision. See [origin and attribution](../ATTRIBUTION.md). Rebranding does not extend any prior live-media or human acceptance evidence.
 
+## Antigravity headless still — 2026-12-10
+
+A bounded local check ran the installed Antigravity CLI (`agy` 1.5.28) in headless print mode under the signed-in subscription account. One text-only prompt reached the CLI's built-in image-generator subagent and produced **one 1344×756 JPEG in about 40 s**. The CLI saved the image only in its conversation artifact folder (`brain/<conversation>/`), not in the working directory; the `antigravity-subscription` adapter therefore copies the newest saved image into the job folder. 1344×756 is below Full HD, and the route claims no 1080p output.
+
+This check does not establish quota limits, reference-guided generation (the route refuses it; GPT keeps it), image-quality acceptance or Storyboard/Resolve use. Public tests exercise the adapter against a fake `agy` process and the Google Flow handoff with synthetic media; no live Flow generation has been recorded. The Grok still/video routes and Grok-based X search were removed; earlier Grok evidence below is historical and does not describe a current route.
+
 ## SceneQuarry candidate checks — 2026-11-12
 
 The combined rebrand and dependency candidate uses Playwright CLI 0.1.23, pycryptodomex 3.24.2 and Ruff 0.17.4. The Windows installer completed, `pip check` reported no broken requirements, and lint, formatting, types, version/mirror, anchors and 161 focused tests passed locally. Final combined Windows CI remains the integration gate; earlier full-suite results are not evidence for the changed dependency set.

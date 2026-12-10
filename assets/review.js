@@ -330,7 +330,7 @@
   const summary = document.createElement("div");
   summary.className = "review-summary";
   summary.innerHTML =
-    '<p data-summary></p><div class="summary-actions"><button type="button" id="next-pending">Next pending →</button><button type="button" id="export-review" title="Save your decisions to return them to the agent.">Save decisions</button><button type="button" id="print-review">Print / PDF</button></div><span data-storage-status role="status"></span><p class="export-done" role="status" aria-live="polite"></p>';
+    '<p data-summary></p><div class="summary-actions"><button type="button" id="next-pending">Next pending<svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="export-review" title="Save your decisions to return them to the agent.">Save decisions</button><button type="button" id="print-review">Print / PDF</button></div><span data-storage-status role="status"></span><p class="export-done" role="status" aria-live="polite"></p>';
   document.querySelector(".review-toolbar")?.remove();
 
   // Gallery: status tag per card, pending filter.
@@ -1252,7 +1252,12 @@
     const plan = document.createElement("div"); plan.setAttribute("data-ai-sequence-plan", "");
     const review = document.createElement("div"); review.setAttribute("data-ai-sequence-review", "");
     const note = document.createElement("p"); note.setAttribute("data-ai-sequence-note", "");
-    box.append(title, route, duration, prepare, plan, review, note);
+    // Visible labels; the aria-labels stay as the accessible names the flow already uses.
+    const routeLabel = document.createElement("label");
+    routeLabel.append("Route", route);
+    const durationLabel = document.createElement("label");
+    durationLabel.append("Clip limit (seconds)", duration);
+    box.append(title, routeLabel, durationLabel, prepare, plan, review, note);
     card.append(box);
     return box;
   }
@@ -2868,6 +2873,15 @@
     }
     Promise.resolve(aiPostApply(card, draft, instruction, frozen)).finally(done);
   }
+  function aiSnapshotHint(cards) {
+    // A disabled control says why: the portable file has no route back to the project.
+    if (aiLive() || !cards.length || document.querySelector("[data-ai-snapshot-note]")) return;
+    const hint = document.createElement("p");
+    hint.className = "ai-hint";
+    hint.setAttribute("data-ai-snapshot-note", "");
+    hint.textContent = "This copy cannot generate or launch AI media, so those buttons are off. Use the live Storyboard, which the agent opens with gb.py serve.";
+    aiInsertBefore(hint, cards[0]);
+  }
   function mountAi() {
     const cards = aiCards();
     if (!cards.length && !aiRows.length) return;
@@ -2951,6 +2965,7 @@
       const savedSequence = aiRows.find((row) => row.beat === draft.beat && row.sequence);
       aiPaintSequence(card, savedSequence && savedSequence.sequence);
     });
+    aiSnapshotHint(cards);
     if (aiLive()) aiPoll();
     aiEnsurePoll();
     paintGallery();

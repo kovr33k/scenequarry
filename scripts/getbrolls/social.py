@@ -1,5 +1,6 @@
 """Social acquisition using the existing yt-dlp/FFmpeg engine, without API keys."""
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -7,6 +8,7 @@ import math
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -17,6 +19,7 @@ from .config import executable_override, venv_override
 from .http import ProviderError
 from .runtime import record_warning, redact, stderr_tail
 
+YOUTUBE_HOSTS = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "music.youtube.com"})
 _log = logs.get("social")
 
 LAYOUTS = ("Scripts/yt-dlp.exe", "Scripts/yt-dlp", "bin/yt-dlp")
@@ -192,16 +195,63 @@ def _log_subprocess(op, started, *, status, exit_code):
     )
 
 
-def run(arguments, timeout=180, *, op=None):
+def _kill_tree(proc):
+    """End yt-dlp and the ffmpeg it started; a surviving grandchild keeps the pipes open."""
+    if os.name == "nt":
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            taskkill = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "taskkill.exe"
+            subprocess.call(
+                [str(taskkill), "/T", "/F", "/PID", str(proc.pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+            )
+    else:
+        with contextlib.suppress(OSError):
+            os.killpg(proc.pid, signal.SIGKILL)
+    with contextlib.suppress(OSError):
+        proc.kill()
+
+
+def _run_tree(cmd, timeout):
+    """`subprocess.run(check=True, capture_output=True)` whose timeout also ends grandchildren."""
+    windows = os.name == "nt"
+    with subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if windows else 0,
+        start_new_session=not windows,
+    ) as proc:
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill_tree(proc)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.communicate(timeout=10)
+            raise
+    if proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, cmd, out, err)
+    return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+
+def run(arguments, timeout=180, *, op=None, tree=False):
     """Run one yt-dlp invocation. `op` is an optional short label (e.g. "search",
     "metadata") used only for the `event=subprocess` log line; omitting it changes
-    nothing about how the command runs."""
+    nothing about how the command runs. `tree=True` is for downloads that start ffmpeg:
+    a timeout then ends the whole process tree instead of waiting on its pipes."""
     cmd = command() + arguments
     started = time.monotonic()
     try:
-        proc = subprocess.run(
-            cmd, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
-        )
+        if tree:
+            proc = _run_tree(cmd, timeout)
+        else:
+            proc = subprocess.run(
+                cmd, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
+            )
     except subprocess.TimeoutExpired as exc:
         _log_subprocess(op, started, status="error", exit_code=None)
         raise ProviderError(f"yt-dlp excedeu {timeout}s; a fonte pode estar lenta ou bloqueando.") from exc
@@ -599,12 +649,8 @@ def probe_remote(url, langs=None, cache=None, *, source_url=None):  # noqa: C901
     }
 
 
-def download_segment(url, target, start, end, *, source_url=None):
-    from .media import probe
-    from .media import run as media_run
-
-    # Only recognized social pages, never a user-provided command or arbitrary URL.
-    _validate_transport(url, source_url)
+def _segment_selection(url, source_url):
+    """yt-dlp format selector for one interval of a recognized social page."""
     selection = "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/b"
     from urllib.parse import urlsplit
 
@@ -619,6 +665,20 @@ def download_segment(url, target, start, end, *, source_url=None):
         # Prefer its identified video HLS and the requested interpretation track;
         # keep the existing direct-file route when HLS is unavailable.
         selection = f"bv[height<=1080][protocol^=m3u8]+ba[protocol^=m3u8][language={locale}]/" + selection
+    elif page.hostname in YOUTUBE_HOSTS:
+        # When YouTube's n-challenge fails, its DASH URLs deliver audio only (0 video frames);
+        # the HLS formats still carry picture, so try them first.
+        selection = "bv*[height<=1080][protocol^=m3u8]+ba[protocol^=m3u8]/b[height<=1080][protocol^=m3u8]/" + selection
+    return selection
+
+
+def download_segment(url, target, start, end, *, source_url=None):
+    from .media import probe
+    from .media import run as media_run
+
+    # Only recognized social pages, never a user-provided command or arbitrary URL.
+    _validate_transport(url, source_url)
+    selection = _segment_selection(url, source_url)
     if not all(math.isfinite(v) for v in (start, end)) or start < 0 or end <= start:
         raise ProviderError("Intervalo inválido para download social.")
     target = Path(target)
@@ -644,10 +704,19 @@ def download_segment(url, target, start, end, *, source_url=None):
                 url,
             ],
             op="segment",
+            tree=True,
         )
         for w in warnings:
             record_warning("YTDLP_WARNING", w)
-        info = probe(output)
+        try:
+            info = probe(output)
+        except ValueError as exc:
+            if "sem vídeo" not in str(exc):
+                raise
+            raise ProviderError(
+                "yt-dlp delivered audio without video for this interval; on YouTube a failed n-challenge "
+                "is the usual cause. Update yt-dlp (python -m pip install -r requirements.txt) and retry."
+            ) from exc
         if abs(info["duration_s"] - (end - start)) > max(0.25, 2 / (info["fps"] or 10)):
             raise ProviderError("O trecho social não corresponde ao intervalo solicitado.")
         media_run(["ffmpeg", "-v", "error", "-i", str(output), "-f", "null", "-"])
@@ -661,12 +730,56 @@ def download_segment(url, target, start, end, *, source_url=None):
     return target
 
 
+def pinned_ytdlp(root=None):
+    """The yt-dlp release the repository tested (requirements.txt), or None."""
+    root = Path(root) if root is not None else Path(__file__).resolve().parents[2]
+    try:
+        text = (root / "requirements.txt").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    match = re.search(r"^yt-dlp(?:\[[^\]]*\])?==([0-9.]+)\s*$", text, re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def ytdlp_outdated(installed, pinned):
+    """True when the installed release is older than the pin; unparseable versions are not judged."""
+    try:
+        have = tuple(int(part) for part in str(installed).strip().split("."))
+        want = tuple(int(part) for part in str(pinned).strip().split("."))
+    except ValueError:
+        return False
+    return have < want
+
+
+def installed_ytdlp_version(binary):
+    try:
+        done = subprocess.run(
+            [str(binary), "--version"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    version = (done.stdout or "").strip().splitlines()
+    return version[0].strip() if done.returncode == 0 and version else None
+
+
 def doctor():
+    binary = local_ytdlp() or shutil.which("yt-dlp")
+    version = installed_ytdlp_version(binary) if binary else None
+    pinned = pinned_ytdlp()
     return {
         "engine": "yt-dlp",
-        "installed": bool(local_ytdlp() or shutil.which("yt-dlp")),
+        "installed": bool(binary),
+        "version": version,
+        "pinned": pinned,
+        "outdated": bool(version and pinned and ytdlp_outdated(version, pinned)),
         "javascript_runtime": "deno" if shutil.which("deno") else "node" if shutil.which("node") else None,
         "youtube_api_key_required": False,
         "instagram": "Navegador/Playwright → configs vídeo+áudio → scripts/getbrolls/instagram_pairs.py",
-        "scope": "Disponibilidade de executáveis; não comprova extração ao vivo nem versão/runtime EJS.",
+        "scope": "Executable availability and the yt-dlp release against the tested pin; not live extraction or the EJS runtime.",
     }

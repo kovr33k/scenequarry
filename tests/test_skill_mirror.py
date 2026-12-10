@@ -89,7 +89,7 @@ class SkillMirrorTests(unittest.TestCase):
             tampered = Path(tmp) / "SKILL.md"
             mirror_text = MIRROR_SKILL.read_text(encoding="utf-8")
             tampered.write_text(
-                mirror_text.replace("perguntas do brief.", "perguntas do brief editadas à mão."),
+                mirror_text.replace("the seven brief questions.", "the seven brief questions, edited by hand."),
                 encoding="utf-8",
             )
 
@@ -101,9 +101,9 @@ class SkillMirrorTests(unittest.TestCase):
                 exit_code = gen_skill_mirror.main(["--check"])
 
         self.assertEqual(exit_code, 1, "edição manual do espelho deveria falhar o --check")
-        self.assertIn("perguntas do brief", buffer.getvalue())
+        self.assertIn("seven brief questions", buffer.getvalue())
         # A cópia editada nunca substitui o espelho versionado de verdade.
-        self.assertNotIn("editadas à mão", MIRROR_SKILL.read_text(encoding="utf-8"))
+        self.assertNotIn("edited by hand", MIRROR_SKILL.read_text(encoding="utf-8"))
 
     def test_broken_repo_path_reference_fails_loudly(self):
         """Um candidato que comece com pasta de topo conhecida (`scripts/`, ...)
@@ -211,19 +211,19 @@ class SkillGuidanceTests(unittest.TestCase):
 
     def test_the_three_guards_are_present(self):
         text = body(ROOT_SKILL)
-        self.assertIn("Literal primeiro", text)
-        self.assertIn("Stock só sob pedido", text)
-        self.assertIn("Parada obrigatória na revisão", text)
+        self.assertIn("Literal first", text)
+        self.assertIn("Stock only on request", text)
+        self.assertIn("Mandatory stop at review", text)
         self.assertIn("import-review", text)
-        self.assertIn('approve --candidate <ID> --by NOME --channel chat --statement "frase"', text)
-        self.assertIn("Silêncio não é aprovação", text)
+        self.assertIn('approve --candidate <ID> --by NAME --channel chat --statement "exact words"', text)
+        self.assertIn("Silence is not approval", text)
 
     def test_path_and_platform_conventions_survive(self):
         """O que some numa reescrita: caminho absoluto, --project e Windows."""
         text = body(ROOT_SKILL)
-        self.assertIn("caminho absoluto da instalação da skill", text)
-        self.assertIn("`--project` é sempre a pasta do usuário", text)
-        self.assertIn("No Windows, use `python` no lugar de `python3`", text)
+        self.assertIn("absolute path of the skill installation", text)
+        self.assertIn("`--project` is always the user's folder", text)
+        self.assertIn("On Windows, use `python` instead of `python3`", text)
 
     def test_the_chat_route_shows_every_required_flag(self):
         """Aprovação pelo chat sem --statement não é aprovação."""
@@ -232,10 +232,10 @@ class SkillGuidanceTests(unittest.TestCase):
         # anunciada, não o caminho padrão.
         for form in (
             (
-                'approve --candidate ID1 --candidate ID2 … --by NOME --channel chat --statement "frase exata" '
-                "--project <projeto>"
+                'approve --candidate ID1 --candidate ID2 … --by NAME --channel chat --statement "exact words" '
+                "--project <project>"
             ),
-            "use `--all` só quando todos os candidatos com prévia foram mostrados",
+            "use `--all` only when every candidate with a preview was shown",
         ):
             self.assertIn(form, text, f"forma incompleta de approve: {form}")
 
@@ -245,11 +245,11 @@ class SkillGuidanceTests(unittest.TestCase):
         self.assertIn("preview.frame_times_s", text)
 
     def test_instagram_is_routed_before_the_browser(self):
-        self.assertIn("antes de tocar no navegador", body(ROOT_SKILL))
+        self.assertIn("before touching the browser", body(ROOT_SKILL))
 
     def test_status_is_repassed_verbatim(self):
         self.assertIn("summary.do.for_human", body(ROOT_SKILL))
-        self.assertIn("sem parafrasear", body(ROOT_SKILL))
+        self.assertIn("faithfully, without inventing", body(ROOT_SKILL))
 
 
 class SkillCommandsExistTests(unittest.TestCase):

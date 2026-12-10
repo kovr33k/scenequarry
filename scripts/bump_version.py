@@ -11,7 +11,7 @@ escreve, numa passada só, a versão nova em:
 - `.claude-plugin/plugin.json` (`version`);
 - `.claude-plugin/marketplace.json` (`plugins[0].version`);
 - `SKILL.md` (`metadata.version` e `metadata.updated`);
-- `README.md` / `README.en.md` (badge: URL e `alt`);
+- `README.md` (badge: URL e `alt`);
 - `docs/QUALITY.md` (título `# Qualidade e evidências — SceneQuarry <v>`);
 - `CHANGELOG.md` (stub `## <v> — <data>` abaixo de `## Unreleased`, só se
   ainda não existir uma seção para essa versão);
@@ -199,7 +199,7 @@ def _write_skill_md(root: Path, version: str, date_str: str) -> None:
     _write(path, text)
 
 
-# -- README.md / README.en.md --------------------------------------------
+# -- README.md -----------------------------------------------------------
 
 _BADGE_URL_RE = re.compile(r"(badge/version-)\d+\.\d+\.\d+(-blue)")
 
@@ -226,20 +226,12 @@ def _write_readme(path: Path, version: str, alt_word: str) -> None:
     _write(path, text)
 
 
-def _check_readme_pt(root: Path, version: str) -> bool:
-    return _check_readme(root / "README.md", version, "Vers[ãa]o")
+def _check_readme_md(root: Path, version: str) -> bool:
+    return _check_readme(root / "README.md", version, "Version")
 
 
-def _write_readme_pt(root: Path, version: str, _date_str: str) -> None:
-    _write_readme(root / "README.md", version, "Versão")
-
-
-def _check_readme_en(root: Path, version: str) -> bool:
-    return _check_readme(root / "README.en.md", version, "Version")
-
-
-def _write_readme_en(root: Path, version: str, _date_str: str) -> None:
-    _write_readme(root / "README.en.md", version, "Version")
+def _write_readme_md(root: Path, version: str, _date_str: str) -> None:
+    _write_readme(root / "README.md", version, "Version")
 
 
 # -- docs/QUALITY.md --------------------------------------------------
@@ -332,8 +324,7 @@ TARGETS: list[Target] = [
         _write_marketplace_json,
     ),
     Target("SKILL.md", _check_skill_md, _write_skill_md),
-    Target("README.md", _check_readme_pt, _write_readme_pt),
-    Target("README.en.md", _check_readme_en, _write_readme_en),
+    Target("README.md", _check_readme_md, _write_readme_md),
     Target("docs/QUALITY.md", _check_quality_md, _write_quality_md),
     Target("CHANGELOG.md", _check_changelog, _write_changelog),
     # A regeneração do espelho depende do SKILL.md já escrito; roda por

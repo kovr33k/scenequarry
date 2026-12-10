@@ -562,7 +562,7 @@ Criado pelo `init-rules`. Vale pra todo o projeto.
 
 ## .env: configurações da ferramenta
 
-Arquivo opcional na pasta da skill. Copie o [`.env.example.pt-BR`](../.env.example.pt-BR) pra `.env` e mude só o que quiser. A lista completa, com faixas e padrões, está nesse arquivo.
+Arquivo opcional na pasta da skill. Copie o [`.env.example`](../.env.example) pra `.env` e mude só o que quiser. A lista completa, com faixas e padrões, está nesse arquivo.
 
 ```bash
 # Chaves dos bancos de imagem (grátis nos sites deles)

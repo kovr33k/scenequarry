@@ -67,6 +67,11 @@ WORKER_ENV = (
 )
 
 
+# Background workers wait for long foreground commands (downloads, previews) instead of
+# abandoning a finished generation; a waiting worker holds nothing.
+WORKER_LOCK_S = 900
+
+
 class _WorkerInterruptedError(Exception):
     """Deterministic interruption at a durable boundary in synthetic fault tests."""
 
@@ -2030,7 +2035,7 @@ def _merge_remote(job, remote):
 
 
 def _claim(project, job_id):
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         job = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not job:
@@ -2314,7 +2319,7 @@ def _stage_video_reference(ledger, workdir, ref, source):
 def _stage_apply_rows(project, job, workdir):
     request = job.get("request") if isinstance(job.get("request"), dict) else {}
     rows = []
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project, recover=False)
         target = request.get("target") if isinstance(request.get("target"), dict) else None
         if target is not None:
@@ -2449,7 +2454,7 @@ def _bind_inspection(project, job_id, request, inspection):
         context = obs.get("context_id")
         if isinstance(context, str) and context:
             by_context.setdefault(context, []).append(obs)
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         current = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not current or current.get("state") == "complete":
@@ -2635,7 +2640,7 @@ def _produce_worker(project, job_id):  # noqa: C901, PLR0912 - Dispatch retains 
     workdir.mkdir(parents=True, exist_ok=True)
 
     def on_submitted(remote):
-        with project_lock(project, timeout=10):
+        with project_lock(project, timeout=WORKER_LOCK_S):
             ledger = Ledger(project)
             current = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
             if not current:
@@ -2670,15 +2675,17 @@ def _produce_worker(project, job_id):  # noqa: C901, PLR0912 - Dispatch retains 
 
 
 def _flow_retrievable(job):
+    """A local handoff to collect: a Flow take in the inbox or an interrupted Antigravity turn's retained image."""
+    from .ai_antigravity import retrievable as antigravity_retrievable
     from .ai_flow import retrievable
 
-    return retrievable(job)
+    return retrievable(job) or antigravity_retrievable(job)
 
 
 def _retrieve_job(project, job_id):
     from .ai_recovery import check_inputs
 
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         job = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not job or job.get("state") == "complete":
@@ -2709,6 +2716,8 @@ def _retrieve_worker(project, job_id):
             from .ai_openrouter import retrieve
         elif _gpt_retrievable(job):
             from .ai_provider import retrieve_still as retrieve
+        elif (job.get("request") or {}).get("route") == "antigravity-subscription":
+            from .ai_antigravity import retrieve
         else:
             from .ai_flow import retrieve
 
@@ -2732,7 +2741,7 @@ def _retrieve_worker(project, job_id):
 
 
 def _commit_result(project, job_id, version, remote=None):
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         current = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not current or current.get("state") == "complete":
@@ -2751,7 +2760,7 @@ def _commit_result(project, job_id, version, remote=None):
 
 def _finish_outcome(project, job, outcome):  # noqa: C901, PLR0911 - Terminal inspection/media/unknown outcomes keep separate durable transitions.
     job_id = job["id"]
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         current = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not current or current.get("state") == "complete":
@@ -2770,7 +2779,7 @@ def _finish_outcome(project, job, outcome):  # noqa: C901, PLR0911 - Terminal in
             workdir = _job_dir(brolls, job_id)
             original = _native_still_original(job, workdir, outcome)
             original_hash = digest(original)
-            with project_lock(project, timeout=10):
+            with project_lock(project, timeout=WORKER_LOCK_S):
                 ledger = Ledger(project)
                 current = ledger.data["ai"]["jobs"][job_id]
                 if current.get("state") == "complete":
@@ -2829,7 +2838,7 @@ def _finish_outcome(project, job, outcome):  # noqa: C901, PLR0911 - Terminal in
 
 
 def _store_terminal(project, job_id, fields):
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         job = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not job or job.get("state") == "complete":
@@ -2896,7 +2905,7 @@ def _retain_unexpected_media(project, job_id, outcome):
 
 
 def _store_inspected(project, job_id, outcome):
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         job = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not job or job.get("state") == "complete":

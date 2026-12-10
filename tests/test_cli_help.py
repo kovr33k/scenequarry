@@ -90,6 +90,15 @@ class DoctorVerdictTests(unittest.TestCase):
             self.assertTrue(entry["note"])
         self.assertEqual(set(), set(summary["ok"]) & {entry["item"] for entry in summary["missing"]})
 
+    def test_doctor_flags_a_yt_dlp_older_than_the_tested_pin(self):
+        from getbrolls import social
+
+        self.assertRegex(social.pinned_ytdlp() or "", r"^\d{4}\.\d{2}\.\d{2}")
+        self.assertTrue(social.ytdlp_outdated("2026.10.21", "2026.10.26"))
+        self.assertFalse(social.ytdlp_outdated("2026.10.26", "2026.10.26"))
+        self.assertFalse(social.ytdlp_outdated("2026.11.02", "2026.10.26"))
+        self.assertFalse(social.ytdlp_outdated("nightly", "2026.10.26"))
+
     def test_missing_playwright_names_installer_and_impact(self):
         summary = doctor_summary({"playwright-cli": False, "ffmpeg": True})
         entry = next(e for e in summary["missing"] if e["item"] == "playwright-cli")

@@ -30,7 +30,7 @@ class BeatsImportTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.episode = self.root / "episode"
         self.episode.mkdir()
-        self.project = self.episode / "get-brolls"
+        self.project = self.episode / "visuals"
         self.beats_path = self.episode / "beats.json"
         self.write_beats(
             [

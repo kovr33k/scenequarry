@@ -115,7 +115,7 @@ class SetupCommandTests(unittest.TestCase):
         body = (COMMANDS / "scenequarry-status.md").read_text(encoding="utf-8")
         self.assertIn('"${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project', body)
         self.assertIn("summary.do.for_human", body)
-        self.assertIn("sem parafrasear", body)
+        self.assertIn("faithfully, without inventing", body)
 
     def test_review_command_serves_then_imports(self):
         body = (COMMANDS / "scenequarry-review.md").read_text(encoding="utf-8")
@@ -137,8 +137,9 @@ class ReferencesTests(unittest.TestCase):
     """`references/` viaja com o plugin: é de onde o agente tira a copy pronta."""
 
     EXPECTED = (
-        "templates-de-resposta.md",
-        "glossario.md",
+        "response-templates.md",
+        "glossary.md",
+        "visual-routes.md",
         "interview.md",
         "providers.md",
         "instagram.md",
@@ -154,8 +155,8 @@ class ReferencesTests(unittest.TestCase):
 
     def test_providers_reference_keeps_the_two_editorial_guards(self):
         body = (REFERENCES / "providers.md").read_text(encoding="utf-8")
-        self.assertIn("Literal primeiro", body)
-        self.assertIn("pedir stock explicitamente", body)
+        self.assertIn("Literal first", body)
+        self.assertIn("explicitly asks for stock", body)
 
     def test_instagram_reference_keeps_the_two_stream_procedure(self):
         body = (REFERENCES / "instagram.md").read_text(encoding="utf-8")
@@ -172,12 +173,12 @@ class ReferencesTests(unittest.TestCase):
 
     def test_every_reference_states_the_path_convention(self):
         """Cada reference é lida sozinha: a regra de caminho vai em cada uma."""
-        for name in ("providers.md", "instagram.md", "rights.md"):
+        for name in ("providers.md", "instagram.md", "rights.md", "visual-routes.md"):
             body = (REFERENCES / name).read_text(encoding="utf-8")
-            self.assertIn("caminho absoluto da instalação da skill", body, name)
+            self.assertIn("absolute path of the skill installation", body, name)
             self.assertIn("${CLAUDE_PLUGIN_ROOT}/scripts/gb.py", body, name)
             self.assertIn("--project", body, name)
-            self.assertIn("No Windows, use `python`", body, name)
+            self.assertIn("On Windows, use `python`", body, name)
 
     def test_providers_reference_keeps_the_scan_fallback(self):
         body = (REFERENCES / "providers.md").read_text(encoding="utf-8")
@@ -190,9 +191,9 @@ class ReferencesTests(unittest.TestCase):
             self.assertIn(marker, body, f"rota de permit ausente: {marker}")
 
     def test_response_templates_cover_both_approval_routes(self):
-        body = (REFERENCES / "templates-de-resposta.md").read_text(encoding="utf-8")
+        body = (REFERENCES / "response-templates.md").read_text(encoding="utf-8")
         self.assertIn("Save decisions", body)
-        self.assertIn("aprovei todos", body)
+        self.assertIn("I approve all", body)
         self.assertIn("--channel chat", body)
 
 

@@ -274,12 +274,12 @@ class FormatConflictIsActionable(unittest.TestCase):
     def test_the_interview_reference_tells_the_agent_to_align_first(self):
         body = (ROOT / "references/interview.md").read_text(encoding="utf-8")
         self.assertIn("init-rules --format reels --force", body)
-        self.assertIn("antes** de você validar", body)
+        self.assertIn("**before** you validate", body)
 
     def test_the_skill_and_mirror_say_it_too(self):
         for path in SKILLS:
             text = path.read_text(encoding="utf-8")
-            self.assertIn("alinhe o `video_format` do RULES.md antes de validar", text)
+            self.assertIn("align RULES.md `video_format` before validating", text)
 
 
 class StillBeatsAskForImages(unittest.TestCase):

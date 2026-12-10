@@ -11,23 +11,25 @@ import unittest
 
 from _paths import SKILLS
 
-# (frase que a pessoa escreve, palavra-gatilho que precisa estar na description)
+# (what the person writes, trigger word the description must contain)
 PHRASES = [
-    ("preciso de uns vídeos de apoio pro meu Reel", "vídeos de apoio"),
-    ("me acha um corte do Elon falando sobre Marte", "corte do X falando Y"),
-    ("quero um print da tela do site deles", "print da tela"),
-    ("junta umas imagens de apoio pra essa aula", "imagens de apoio"),
-    ("coleta b-roll pro vídeo novo", "b-roll"),
-    ("preciso de footage de enchente em São Paulo", "footage"),
-    ("arruma cutaways pra essa entrevista", "cutaways"),
-    ("preciso de inserts pra cobrir o corte", "inserts"),
-    ("baixa um stock video de café", "stock video"),
-    ("pega umas screen grabs da matéria", "screen grabs"),
+    ("I need some supporting footage for my Reel", "supporting footage"),
+    ("find me a clip of Elon talking about Mars", "a clip of X saying Y"),
+    ("I want a screenshot of their website", "screenshot"),
+    ("collect b-roll for the new video", "b-roll"),
+    ("I need footage of the flood", "footage"),
+    ("get cutaways for this interview", "cutaways"),
+    ("I need inserts to cover the cut", "inserts"),
+    ("download a stock video of coffee", "stock video"),
+    ("grab some screen grabs of the article", "screen grabs"),
+    ("подбери б-ролл к выпуску", "б-ролл"),
+    ("найди футаж затопления", "футаж"),
+    ("нужны перебивки для интервью", "перебивки"),
+    ("this beat needs motion graphics, not footage", "motion graphics"),
 ]
 
-# O limite também é gatilho: sem ele a skill é chamada para editar o vídeo.
-BOUNDARY = "Not for editing or rendering"
-BOUNDARY_PT = "Não serve para editar, montar ou renderizar o vídeo final."
+# The boundary is a trigger too: without it the skill is called to edit the video.
+BOUNDARY = "Not for editing or rendering the finished video."
 
 
 def description(path):
@@ -53,7 +55,6 @@ class DescriptionTriggerTests(unittest.TestCase):
     def test_description_states_what_the_skill_is_not_for(self):
         for path in SKILLS:
             self.assertIn(BOUNDARY, description(path))
-            self.assertIn(BOUNDARY_PT, description(path))
 
     def test_descriptions_match_between_root_and_mirror(self):
         self.assertEqual(description(SKILLS[0]), description(SKILLS[1]))

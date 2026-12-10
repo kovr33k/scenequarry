@@ -374,16 +374,22 @@ def _fragment_article(row):
         parts.append(
             f'<p class="scenario-narration"><span class="script-label">Scenario narration</span> {_esc(narration)}</p>'
         )
-    parts.append("<h4>Raw hits</h4><ul>")
-    parts.extend(_raw_hit_items(row))
-    parts.append("</ul><h4>Confirmed suitable options</h4>")
+    # Raw hits and the viewing log are reference material: folded, so the options come first.
+    parts.append(_folded("Raw hits", _raw_hit_items(row), "hit(s)"))
+    parts.append("<h4>Confirmed suitable options</h4>")
     parts.extend(_suitable_items(row))
-    parts.append("<h4>Viewing evidence</h4><ul>")
-    parts.extend(_evidence_items(row))
-    parts.append("</ul><h4>Pending human decisions</h4><ul>")
+    parts.append(_folded("Viewing evidence", _evidence_items(row), "record(s)"))
+    parts.append("<h4>Pending human decisions</h4><ul>")
     parts.extend(_decision_items(row))
     parts.append("</ul></article>")
     return parts
+
+
+def _folded(title, items, noun):
+    """A heading over a collapsed list; an empty placeholder stays visible."""
+    if len(items) == 1 and items[0].startswith("<li>No "):
+        return f"<h4>{title}</h4><ul>{items[0]}</ul>"
+    return f"<h4>{title}</h4><details><summary>Show {len(items)} {noun}</summary><ul>{''.join(items)}</ul></details>"
 
 
 def _search_preface(ledger, *, compact=False):

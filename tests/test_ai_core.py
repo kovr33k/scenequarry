@@ -128,6 +128,15 @@ class AICoreTests(unittest.TestCase):
         with runtime.project_lock(self.project, timeout=0.05):
             self.assertEqual("queued", self.stored()["jobs"][self.job["id"]]["state"])
 
+    def test_cli_commands_wait_for_a_busy_project_within_a_bounded_window(self):
+        cases = {None: 600.0, "": 600.0, "5": 5.0, "-3": 0.0, "99999": 3600.0, "soon": 600.0}
+        for raw, expected in cases.items():
+            env = {} if raw is None else {runtime.LOCK_WAIT_ENV: raw}
+            with patch.dict(os.environ, env, clear=False):
+                if raw is None:
+                    os.environ.pop(runtime.LOCK_WAIT_ENV, None)
+                self.assertEqual(expected, runtime.command_lock_wait(), raw)
+
     def directory_link(self, link, target):
         try:
             link.symlink_to(target, target_is_directory=True)

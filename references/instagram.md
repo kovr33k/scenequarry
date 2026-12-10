@@ -2,58 +2,58 @@
 type: reference
 status: current
 created: 2026-09-17
-updated: 2026-11-12
+updated: 2026-12-10
 tags: [scenequarry, instagram, reels, playwright]
 ---
 
-# Instagram — navegador, dois streams e MP4
+# Instagram — browser, two streams and MP4
 
-Esta é a rota mais frágil da skill. Siga o procedimento como está escrito; yt-dlp é outra rota possível, **não substitui** o processo do navegador.
+This is the skill's most fragile route. Follow the procedure as written; yt-dlp is another possible route and **does not replace** the browser process.
 
-> **Caminhos.** Os exemplos escrevem `scripts/gb.py` por brevidade. Rode sempre pelo **caminho absoluto da instalação da skill** (no plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) e passe `--project` com a pasta absoluta do usuário em todo comando. No Windows, use `python` no lugar de `python3`.
+> **Paths.** Examples write `scripts/gb.py` for brevity. Always run it by the **absolute path of the skill installation** (in the plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) and pass `--project` with the user's absolute folder on every command. On Windows, use `python` instead of `python3`.
 
-Leia antes a seção [Instagram](../docs/GUIDE.md#instagram--navegadorplaywright-dois-streams-e-mp4) do guia.
+Read the guide's [Instagram](../docs/GUIDE.md#instagram--navegadorplaywright-dois-streams-e-mp4) section first.
 
-## Um Reel
+## One Reel
 
-1. Reutilize o Chrome logado indicado pelo usuário. Nunca peça senha nem crie sessão nova.
-2. Abra o Reel nesse navegador/Playwright e identifique os streams **do mesmo post**: um de vídeo e um de áudio.
-3. Salve os pares privados `_video.conf` / `_audio.conf`.
-4. Execute o coletor, que baixa, junta e verifica os dois canais:
+1. Reuse the signed-in Chrome the user points to. Never ask for a password or create a new session.
+2. Open the Reel in that browser/Playwright and identify the streams **of the same post**: one video and one audio.
+3. Save the private `_video.conf` / `_audio.conf` pairs.
+4. Run the collector, which downloads, joins and verifies both channels:
 
 ```sh
 python3 scripts/getbrolls/instagram_pairs.py
 ```
 
-5. Importe o MP4 resultante como candidato:
+5. Import the resulting MP4 as a candidate:
 
 ```sh
-python3 scripts/gb.py resolve --file <MP4> --source-url <URL do post> --creator <@autor> --shot <beat.id> --project <projeto>
+python3 scripts/gb.py resolve --file <MP4> --source-url <post URL> --creator <@author> --shot <beat.id> --project <project>
 ```
 
-Preserve a sessão e **nunca publique URLs assinadas nem os arquivos `.conf`**.
+Keep the session and **never publish signed URLs or the `.conf` files**.
 
-Quando o Reel já entrou por `search-import`, use o handoff vinculado com `resolve --original-for`, a mesma `--source-url` canônica e `--original-conditions` descrevendo o par observado. O [guia do fluxo comum](../docs/GUIDE.md#4-entrar-no-fluxo-comum-de-b-roll) traz o comando completo e as verificações; o vínculo preserva a descoberta sem conceder direitos ou aprovação.
+When the Reel already entered through `search-import`, use the linked handoff with `resolve --original-for`, the same canonical `--source-url` and `--original-conditions` describing the observed pair. The [common-flow guide](../docs/GUIDE.md#4-entrar-no-fluxo-comum-de-b-roll) has the full command and checks; the link preserves the discovery without granting rights or approval.
 
-## Lotes de Reels
+## Batches of Reels
 
-Enfileire, respeite o ritmo e feche cada item:
+Queue them, respect the pace and close each item:
 
 ```sh
-python3 scripts/gb.py queue --action add --provider instagram --project <projeto> <URLs>
-python3 scripts/gb.py queue --action next --project <projeto>
-python3 scripts/gb.py queue --action mark --id <ID> --done --project <projeto>
-python3 scripts/gb.py queue --action mark --id <ID> --failed --reason "..." --project <projeto>
+python3 scripts/gb.py queue --action add --provider instagram --project <project> <URLs>
+python3 scripts/gb.py queue --action next --project <project>
+python3 scripts/gb.py queue --action mark --id <ID> --done --project <project>
+python3 scripts/gb.py queue --action mark --id <ID> --failed --reason "..." --project <project>
 ```
 
-Quando a resposta de `next` trouxer `wait_seconds` sem `item`, **aguarde esse tempo** antes de chamar de novo. Capture os pares do item retornado e só então feche com `mark`.
+When `next` returns `wait_seconds` without an `item`, **wait that long** before calling again. Capture the pairs of the returned item and only then close it with `mark`.
 
-Rode o coletor em lote com `--pace 20-60 --max-per-run 25 --continue-on-error --project <projeto>`. Use sempre `--project`, não `--config-output-root`, para o cooldown ir para a fila certa.
+Run the batch collector with `--pace 20-60 --max-per-run 25 --continue-on-error --project <project>`. Always use `--project`, not `--config-output-root`, so the cooldown lands in the right queue.
 
-Em batch, use `--fail-on-duplicate-audio`: é o que pega o erro de colar o áudio de um post noutro.
+In batch, use `--fail-on-duplicate-audio`: it catches one post's audio pasted onto another.
 
-Um HTTP 403 ou 429 abre cooldown na fila. **Pare. Não insista.** Avise o usuário e volte depois do tempo indicado.
+An HTTP 403 or 429 opens a cooldown on the queue. **Stop. Do not insist.** Tell the user and come back after the stated time.
 
-## Recuperação e auditoria
+## Recovery and audit
 
-Quando um lote quebrar no meio, a rotina de conferência está em [Instagram — recuperação e auditoria](../docs/GUIDE.md#instagram--recuperação-e-auditoria).
+When a batch breaks midway, the checking routine is in [Instagram — recovery and audit](../docs/GUIDE.md#instagram--recuperação-e-auditoria).

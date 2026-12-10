@@ -1626,6 +1626,15 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             summary = doctor_summary(executables, pin_problems)
             sheet = doctor_contact_sheet(executables.get("ffmpeg"))
             summary["optional"] += sheet["optional"]
+            if social.get("outdated"):
+                summary["optional"].append(
+                    {
+                        "item": "yt-dlp-version",
+                        "note": f"yt-dlp {social['version']} is older than the tested {social['pinned']}; "
+                        "YouTube downloads can stall or fail on an old release.",
+                        "fix": "python -m pip install -r requirements.txt",
+                    }
+                )
             result = {
                 # Veredito primeiro: o JSON continua completo logo abaixo dele.
                 "summary": summary,

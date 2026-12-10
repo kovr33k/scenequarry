@@ -64,7 +64,7 @@ export const NumericStat = ({value, unit, label, claim_status, claim_note, narra
         ? "Sourced from recorded evidence"
         : "Unverified scenario claim";
   const extraNote =
-    claim_note && claim_note.replace(/\.$/, "") !== claim ? ` · ${claim_note}` : "";
+    claim_note && !claim_note.replace(/\.$/, "").startsWith(claim) ? ` · ${claim_note}` : "";
   return (
     <div
       style={{

@@ -56,7 +56,7 @@ HUB_TARGETS = (
     "docs/SECURITY.md",
     "CHANGELOG.md",
     "README.md",
-    "README.en.md",
+    "references/visual-routes.md",
 )
 
 # Acionamento por agente: o hub nomeia o comando real de cada instalação.
@@ -90,7 +90,7 @@ class AgentsHubTests(unittest.TestCase):
         self.assertIn("eval/README.md", links, "hub sem link para a medição editorial")
 
     def test_agent_routers_point_to_the_hub(self):
-        for name in ("CLAUDE.md", "GEMINI.md", "README.md", "README.en.md"):
+        for name in ("CLAUDE.md", "GEMINI.md", "README.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn("(AGENTS.md)", text, f"{name} não referencia AGENTS.md")
 
@@ -127,16 +127,13 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertIn("https://github.com/kovr33k/scenequarry", readme)
         self.assertIn("git clone", readme)
 
-    def test_readmes_have_reciprocal_language_switch_and_author_credit(self):
-        portuguese = (ROOT / "README.md").read_text(encoding="utf-8")
-        english = (ROOT / "README.en.md").read_text(encoding="utf-8")
-        self.assertIn('href="README.en.md">English</a>', portuguese)
-        self.assertIn('href="README.md">Português</a>', english)
-        self.assertIn("<h1>SceneQuarry</h1>", portuguese)
-        self.assertIn("<h1>SceneQuarry</h1>", english)
-        for readme in (portuguese, english):
-            self.assertIn("kovr33k", readme)
-            self.assertIn("https://github.com/kovr33k", readme)
+    def test_readme_is_the_single_english_overview_with_author_credit(self):
+        self.assertFalse((ROOT / "README.en.md").exists(), "README.md is the only overview")
+        self.assertFalse((ROOT / ".env.example.pt-BR").exists(), ".env.example is the only settings example")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("<h1>SceneQuarry</h1>", readme)
+        self.assertIn("kovr33k", readme)
+        self.assertIn("https://github.com/kovr33k", readme)
 
     def test_native_windows_entrypoints_are_present_and_documented(self):
         installer = ROOT / "scripts/install.ps1"
@@ -147,7 +144,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertIn("playwright-cli.cmd", playwright.read_text(encoding="utf-8"))
         self.assertIn("Invoke-Native", installer.read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("macOS e Windows", readme)
+        self.assertIn("macOS and Windows", readme)
         self.assertIn("scripts/install.ps1", readme)
 
     def test_ci_runs_once_on_the_maintained_windows_python(self):
@@ -237,7 +234,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
         for name in ("artifacts", "dist", "reference", "broll", "instagram"):
             self.assertFalse((ROOT / name).exists(), name)
         names = {p.name for p in (ROOT / "references").iterdir() if p.is_file()}
-        self.assertLessEqual({"glossario.md", "templates-de-resposta.md"}, names)
+        self.assertLessEqual({"glossary.md", "response-templates.md", "visual-routes.md"}, names)
         self.assertTrue(all(name.endswith(".md") for name in names), names)
         scripts = ROOT / "scripts"
         self.assertEqual(
@@ -292,10 +289,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertNotIn('"', snippet, snippet)
 
     def test_readmes_require_the_whole_stack_before_use(self):
-        for name, heading in (
-            ("README.md", "### 0. Instale a stack inteira"),
-            ("README.en.md", "### 0. Install the whole stack"),
-        ):
+        for name, heading in (("README.md", "### 0. Install the whole stack"),):
             readme = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn(heading, readme)
             self.assertLess(readme.index(heading), readme.index("### 1. "))

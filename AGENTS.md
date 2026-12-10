@@ -2,82 +2,88 @@
 type: instructions
 status: current
 created: 2026-09-15
-updated: 2026-11-12
+updated: 2026-12-10
 tags: [scenequarry, documentation]
 ---
 
-# Instruções para agentes — SceneQuarry
+# Agent instructions — SceneQuarry
 
-## Mapa do repositório
+## Repository map
 
-Este arquivo é o índice central para agentes e mantenedores: tudo que um agente precisa encontrar está roteado abaixo. Cada assunto tem um destino único; não duplique a instrução aqui nem no destino.
+This file is the central index for agents and maintainers: everything an agent needs to find is routed below. Each subject has one destination; never duplicate the instruction here or at the destination.
 
-No projeto GeoSpoiler este repositório fica em `tools/scenequarry`; a documentação comum do pipeline (fluxo, glossário, formato de bit) está em `../../AGENTS.md`.
+In the GeoSpoiler project this repository lives at `tools/scenequarry`; the shared pipeline documentation (flow, glossary, beat format) is in `../../AGENTS.md`.
 
-| Preciso de | Destino |
+| I need to | Destination |
 |---|---|
-| Operar a skill (coletar, prever, revisar, entregar) | [SKILL.md](SKILL.md) — contrato de operação e fonte canônica; no plugin do Claude Code a skill descoberta é o espelho [skills/scenequarry/SKILL.md](skills/scenequarry/SKILL.md). |
-| Instalar no Codex | Clone o repositório, apresente-o pelo [agents/openai.yaml](agents/openai.yaml) e acione com `$scenequarry`. |
-| Instalar no Claude Code como skill | Clone o repositório na pasta de skills do agente e acione com `/scenequarry`. |
-| Instalar no Claude Code como plugin | `/plugin marketplace add kovr33k/scenequarry`, acione com `/scenequarry:scenequarry` e prepare o ambiente com [`/scenequarry-setup`](commands/scenequarry-setup.md). |
-| Instalar no Gemini CLI | [GEMINI.md](GEMINI.md) — o snippet de importação `@` que o usuário acrescenta ao próprio `GEMINI.md`. |
-| Guia operacional (instalação, provedores, navegador, Storyboard, `status`) | [GUIDE.md](docs/GUIDE.md) |
+| Operate the skill (collect, preview, review, deliver) | [SKILL.md](SKILL.md) — operating contract and canonical source; in the Claude Code plugin the discovered skill is the mirror [skills/scenequarry/SKILL.md](skills/scenequarry/SKILL.md). |
+| Decide footage, motion graphics or AI per beat; use dossier videos; run AI stills and Flow video | [references/visual-routes.md](references/visual-routes.md) |
+| Install in Codex | Clone the repository, present it through [agents/openai.yaml](agents/openai.yaml) and invoke with `$scenequarry`. |
+| Install in Claude Code as a skill | Clone the repository into the agent's skills folder and invoke with `/scenequarry`. |
+| Install in Claude Code as a plugin | `/plugin marketplace add kovr33k/scenequarry`, invoke with `/scenequarry:scenequarry` and prepare the environment with [`/scenequarry-setup`](commands/scenequarry-setup.md). |
+| Install in Gemini CLI | [GEMINI.md](GEMINI.md) — the `@` import snippet the user adds to their own `GEMINI.md`. |
+| Operational guide (installation, providers, browser, Storyboard, `status`) | [GUIDE.md](docs/GUIDE.md) |
 | Choose a catalog or inspect its search, access, and acquisition requirements | [SOURCE-CATALOGS.md](docs/SOURCE-CATALOGS.md) — source reference, researched special routes, and current integration status. |
 | Implement the accepted catalog inventory and fragment search behavior | [SPEC-CATALOG-INTEGRATION.md](docs/SPEC-CATALOG-INTEGRATION.md) — accepted implementation and testing specification, based on the catalog-search ADR. |
 | Publish or read engineering specs and tickets | [issue-tracker.md](docs/agents/issue-tracker.md) — selected GitHub tracker and CLI conventions. |
 | Explore engineering domain terms and decisions | [domain.md](docs/agents/domain.md) — single-context glossary and ADR consumer rules. |
-| Manual + tutorial para quem está chegando (comandos explicados, JSON de saída, automação) | [MANUAL.md](docs/MANUAL.md) |
-| Qualidade, evidências reais e limites conhecidos | [QUALITY.md](docs/QUALITY.md) |
-| Medir qualidade editorial (blind tests) | [eval/README.md](eval/README.md) — processo, rubrica, corpus e rodadas; execute um caso com [`/scenequarry-eval`](commands/scenequarry-eval.md). |
-| Decidir sobre nova branch/worktree ou contribuir (mudança, revisão e PR) | [CONTRIBUTING.md](CONTRIBUTING.md#desenvolvimento-e-verificação) |
-| Segurança, egress e dados privados | [SECURITY.md](docs/SECURITY.md) |
-| O que mudou em cada versão | [CHANGELOG.md](CHANGELOG.md) |
-| Visão do produto e primeiro uso | [README.md](README.md) · [README.en.md](README.en.md) |
-| Regras editoriais e configuração do projeto | [RULES.md](docs/RULES.md) · [.env.example.pt-BR](.env.example.pt-BR) ([English](.env.example)) |
+| Manual and tutorial for newcomers (commands explained, output JSON, automation) | [MANUAL.md](docs/MANUAL.md) |
+| Quality, real evidence and known limits | [QUALITY.md](docs/QUALITY.md) |
+| Measure editorial quality (blind tests) | [eval/README.md](eval/README.md) — process, rubric, corpus and runs; run one case with [`/scenequarry-eval`](commands/scenequarry-eval.md). |
+| Decide on a new branch/worktree or contribute (change, review and PR) | [CONTRIBUTING.md](CONTRIBUTING.md#desenvolvimento-e-verificação) |
+| Security, egress and private data | [SECURITY.md](docs/SECURITY.md) |
+| What changed in each version | [CHANGELOG.md](CHANGELOG.md) |
+| Product overview and first use | [README.md](README.md) |
+| Editorial rules and project configuration | [RULES.md](docs/RULES.md) · [.env.example](.env.example) |
 
-Os roteadores por agente ([CLAUDE.md](CLAUDE.md) e [GEMINI.md](GEMINI.md)) apontam para este mapa; as regras de manutenção do repositório continuam nas seções abaixo.
+The per-agent routers ([CLAUDE.md](CLAUDE.md) and [GEMINI.md](GEMINI.md)) point to this map; the repository's maintenance rules are in the sections below.
 
-## Escopo e entrada
+## Scope and entry
 
-Esta pasta contém o produto **SceneQuarry**: skill, CLI, utilitários, interface de revisão e documentação. Leia [SKILL](SKILL.md) para executar uma coleta e [GUIDE](docs/GUIDE.md#instalação) para preparar o ambiente. Nenhum outro repositório é necessário.
+This folder holds the **SceneQuarry** product: skill, CLI, utilities, review interface and documentation. Read [SKILL](SKILL.md) to run a collection and [GUIDE](docs/GUIDE.md#instalação) to prepare the environment. No other repository is needed.
 
-Use a pasta da skill como base para scripts e um `--project` explícito para a coleta. Fora desta pasta, execute o CLI pelo caminho absoluto. Não grave projetos/mídias dentro da fonte da skill. Mantenha esta entrega isolada de outras instalações do autor.
+Use the skill folder as the base for scripts and an explicit `--project` for the collection. Outside this folder, run the CLI by its absolute path. Keep projects and media out of the skill source. Keep this delivery isolated from the author's other installations.
 
-## Contratos do produto
+## Product contracts
 
-- YouTube busca e baixa com yt-dlp/FFmpeg, **sem YouTube API key**. Pexels/Pixabay usam somente suas próprias chaves opcionais.
-- Instagram preserva o fluxo navegador/Playwright → vídeo e áudio do mesmo Reel → configs temporários → coletor próprio → FFmpeg/ffprobe. Leia a seção [Instagram](docs/GUIDE.md#instagram--navegadorplaywright-dois-streams-e-mp4). Use o navegador logado indicado pelo usuário quando disponível. O script não captura sozinho o navegador.
-- TikTok usa URL completa descoberta no navegador e yt-dlp. Não declare busca global por palavra-chave implementada na CLI.
-- Fonte literal nomeada tem prioridade quando a fala citar pessoa, produto ou fato. Prefira 1080p quando disponível; confirme dimensões reais, sem upscale para simular qualidade.
-- `preview` pode obter mídia de trabalho antes da decisão editorial. `--reference-only` é uma escolha explícita. `fetch` publica o corte final depois da decisão humana e das condições de uso registradas.
-- Não invente fala, autor, licença ou aprovação. `approve` registra decisão explícita já recebida. Preserve origem, hash, intervalo e contexto; mudanças relevantes invalidam revisão.
-- Os helpers Bash usam VIDEO_ID do YouTube e não gravam automaticamente o ledger. São opcionais no macOS/Linux; no Windows nativo, use os comandos equivalentes da CLI principal. Importe os resultados dos helpers no fluxo comum quando precisar do registro/revisão.
+- YouTube searches and downloads with yt-dlp/FFmpeg, **without a YouTube API key**. Pexels/Pixabay use only their own optional keys.
+- Instagram keeps the flow browser/Playwright → video and audio of the same Reel → temporary configs → own collector → FFmpeg/ffprobe. Read the [Instagram](docs/GUIDE.md#instagram--navegadorplaywright-dois-streams-e-mp4) section. Use the signed-in browser the user points to when available. The script does not capture the browser by itself.
+- TikTok uses a full URL found in the browser and yt-dlp. Never claim global keyword search is implemented in the CLI.
+- X has no search route: a post found in the browser is imported by URL, and its media or screenshot enters as a locally supplied original.
+- A named literal source wins when the line names a person, product or fact. Prefer 1080p when available; confirm real dimensions, never upscale to fake quality.
+- Each beat carries a visual route (footage, graphics, AI, or a combination) chosen by the [rubric](references/visual-routes.md). AI never depicts a real identifiable person and is always marked generated.
+- AI stills run on subscriptions only: GPT through Codex (default) or Antigravity through `agy` (text-only stills). AI video goes through the Google Flow handoff: the editor generates, the CLI imports one take. A paid OpenRouter launch happens only on the author's explicit request; no route falls back to paid billing.
+- `preview` may fetch working media before the editorial decision. `--reference-only` is an explicit choice. `fetch` publishes the final cut after the human decision and recorded use conditions.
+- Never invent narration, author, license or approval. `approve` records an explicit decision already received. Preserve origin, hash, interval and context; relevant changes invalidate review.
+- The Bash helpers use the YouTube VIDEO_ID and do not write the ledger automatically. They are optional on macOS/Linux; on native Windows, use the equivalent main-CLI commands. Import helper results into the common flow when you need the record/review.
 
-## Dependências e arquivos privados
+## Dependencies and private files
 
-Distribua instruções, comandos e código próprio. O destinatário instala bibliotecas oficiais conforme [GUIDE](docs/GUIDE.md#instalação). Nunca copie `.venv/`, `.tools/`, `node_modules/`, bibliotecas, executáveis externos ou perfis de navegador para a fonte de distribuição.
+Distribute instructions, commands and own code. The recipient installs official libraries per [GUIDE](docs/GUIDE.md#instalação). Never copy `.venv/`, `.tools/`, `node_modules/`, libraries, external executables or browser profiles into the distribution source.
 
-Não grave chaves, cookies, URLs assinadas, configs CDN, originais ou projetos de clientes nos exemplos, logs públicos ou documentação. Mantenha os pares Instagram em pasta privada do projeto; relatórios mostram fonte pública e resultado técnico, sem assinatura CDN. Credenciais de Pexels/Pixabay pertencem ao ambiente do usuário ou ao `.env` privado.
+Never write keys, cookies, signed URLs, CDN configs, originals or client projects into examples, public logs or documentation. Keep Instagram pairs in a private project folder; reports show the public source and the technical result, without CDN signatures. Pexels/Pixabay credentials belong to the user's environment or private `.env`.
 
-Issues, PRs e comentários públicos no GitHub relatam só o técnico: sintoma, evidência `arquivo:linha`, proposta, esforço. Nunca inclua relatos pessoais, nomes de terceiros, caminhos locais (`/Users/...`, `/private/tmp/...`, worktrees, scratchpads), transcrições de sessão ou detalhes do ambiente de quem reportou. Contexto privado fica nas notas locais do mantenedor, fora do repositório.
+Public GitHub issues, PRs and comments report only the technical: symptom, `file:line` evidence, proposal, effort. Never include personal accounts, third-party names, local paths (`/Users/...`, `/private/tmp/...`, worktrees, scratchpads), session transcripts or details of the reporter's environment. Private context stays in the maintainer's local notes, outside the repository.
 
-Execute comandos do mesmo projeto serialmente. Preserve originais, eventos e journal. Se a gravação do estado terminou e a página falhou, regenere `review`; não apague o projeto para contornar erro.
+Run commands on the same project serially. Preserve originals, events and journal. If the state write finished and the page failed, regenerate `review`; never delete the project to work around an error.
 
-## Manutenção
+## Maintenance
 
-- A versão executável vem de `scripts/getbrolls/__init__.py`. Mudança de versão é feita com `python3 scripts/bump_version.py X.Y.Z [--date AAAA-MM-DD]`, que escreve numa passada só `scripts/getbrolls/__init__.py`, `package.json`, `package-lock.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `SKILL.md`, README, README.en, `docs/QUALITY.md` e o stub do CHANGELOG; `--check` só confere e sai 1 se algo divergir, sem escrever. `SKILL.md` da raiz é a fonte canônica; o espelho em `skills/scenequarry/SKILL.md` é **gerado**, nunca editado à mão — `python3 scripts/gen_skill_mirror.py` escreve o espelho (`--check` compara e sai 1 se divergir) e é esse gerador, não sincronia manual, que mantém `description` idêntica e o mesmo conteúdo com caminhos `${CLAUDE_PLUGIN_ROOT}`; CI e `scripts/check.sh`/`check.ps1` rodam o `--check` dos dois. Revisão documental sem alteração de versão deve aparecer no changelog vigente.
-- **`main` é produção.** O plugin instalado por quem usa a skill acompanha `main`, e cada release baixada pelos usuários sai de um commit dessa branch: mudança de comportamento chega por PR com CI verde no Windows, `./scripts/preflight.ps1` roda antes de qualquer `git tag` conforme os portões e a reutilização de CI descritos em CONTRIBUTING, não há push direto em `main`, e mudança de comportamento observável exige entrada no CHANGELOG e compatibilidade retroativa. A validação mantida neste repositório usa um único job Windows; a versão de Python e os checks atuais estão em `.github/workflows/test.yml`.
-- Atualize a seção correspondente de `docs/GUIDE.md` junto com o código da rota afetada. O guia é a referência operacional única do produto.
-- Corrija a causa e adicione regressão quando houver bug. Não escreva testes que exijam retirar uma capacidade existente.
-- `status` é o único comando somente leitura: abre o ledger com `recover=False`, não cria a árvore `brolls/` e não pega a trava exclusiva do projeto. Ao mexer nele, preserve esse contrato — nada de recuperar pendência, sincronizar formatos ou escrever para relatar. Comandos de escrita continuam serializados pela trava.
-- Um pin `GB_*_PATH` é promessa, não sugestão: resolva para caminho absoluto e falhe nomeando variável e caminho em vez de voltar à descoberta. A exceção é o `doctor`, que transforma o pin inválido em item de `summary.missing` para continuar diagnosticando.
-- Use mídia sintética e mocks em testes automatizados. Ensaios de rede ficam fora da fonte e registram URL pública, versão utilizada, resultado, dimensão/duração e limites.
-- Valide comandos documentados com `--help` e links relativos. Documentos operacionais que usam frontmatter mantêm `type`, `status`, `created`, `updated` e `tags`; no SKILL esses campos ficam em `metadata`.
-- Não execute publicação, push ou instalação pessoal da skill como parte automática de uma revisão. Faça essas ações somente quando incluídas no pedido do usuário. A árvore do repositório é a fonte oficial da entrega.
+- The executable version comes from `scripts/getbrolls/__init__.py`. Change the version with `python3 scripts/bump_version.py X.Y.Z [--date YYYY-MM-DD]`, which writes in one pass `scripts/getbrolls/__init__.py`, `package.json`, `package-lock.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `SKILL.md`, README, `docs/QUALITY.md` and the CHANGELOG stub; `--check` only verifies and exits 1 on any divergence, writing nothing.
+- The root `SKILL.md` is the canonical source; the mirror in `skills/scenequarry/SKILL.md` is **generated**, never edited by hand. `python3 scripts/gen_skill_mirror.py` writes it (`--check` compares and exits 1 on divergence); that generator, not manual sync, keeps `description` identical and the content equal with `${CLAUDE_PLUGIN_ROOT}` paths. CI and `scripts/check.sh`/`check.ps1` run both `--check`s. A documentation revision without a version change goes into the current changelog.
+- Agent-facing documentation (SKILL, AGENTS, routers, `references/`, `commands/`) is written in English. Replies to the user follow the user's language.
+- **`main` is production.** The plugin installed by skill users follows `main`, and every release users download comes from a commit on that branch: behavior changes arrive by PR with green Windows CI, `./scripts/preflight.ps1` runs before any `git tag` under the gates and CI reuse described in CONTRIBUTING, there is no direct push to `main`, and an observable behavior change requires a CHANGELOG entry and backward compatibility. The maintained validation uses a single Windows job; the current Python version and checks are in `.github/workflows/test.yml`.
+- Update the matching `docs/GUIDE.md` section together with the code of the affected route. The guide is the product's single operational reference.
+- Fix the cause and add a regression test for a bug. Never write tests that require removing an existing capability.
+- `status` is the only read-only command: it opens the ledger with `recover=False`, creates no `brolls/` tree and takes no exclusive project lock. When touching it, keep that contract — no pending recovery, format sync or writes to report. Write commands stay serialized by the lock.
+- A `GB_*_PATH` pin is a promise, not a hint: resolve it to an absolute path and fail naming the variable and path instead of falling back to discovery. The exception is `doctor`, which turns an invalid pin into a `summary.missing` item to keep diagnosing.
+- Use synthetic media and mocks in automated tests. Network trials stay outside the source and record public URL, version used, result, dimensions/duration and limits.
+- Validate documented commands with `--help` and relative links. Operational documents with frontmatter keep `type`, `status`, `created`, `updated` and `tags`; in SKILL those fields live under `metadata`.
+- Publishing, pushing or personally installing the skill happens only when the user's request includes it, never as an automatic part of a review. The repository tree is the official source of the delivery.
 
-## Verificação
+## Verification
 
-Durante o desenvolvimento e antes da integração, siga [Desenvolvimento e verificação](CONTRIBUTING.md#desenvolvimento-e-verificação) para escolher o escopo das verificações e reutilizar evidências válidas. Os comandos abaixo descrevem a bateria completa, não uma obrigação de repeti-la após cada edição.
+During development and before integration, follow [Development and verification](CONTRIBUTING.md#desenvolvimento-e-verificação) to choose the scope of checks and reuse valid evidence. The commands below describe the full battery, not an obligation to repeat it after every edit.
 
 ```sh
 bash scripts/install.sh --check
@@ -85,8 +91,8 @@ python3 scripts/gb.py doctor
 python3 -m unittest discover -s tests -v
 ```
 
-No Windows PowerShell, troque o primeiro comando por `powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -Check` e use `python` nos dois seguintes.
+In Windows PowerShell, replace the first command with `powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -Check` and use `python` in the next two.
 
-`--check` valida pré-requisitos do instalador; não instala bibliotecas nem testa sessão/rede. `doctor` informa disponibilidade; `doctor --live` faz buscas/refresh limitados e pode consumir quota. Nenhum deles substitui teste de aquisição, prévia e decodificação da fonte afetada.
+`--check` validates installer prerequisites; it installs no libraries and tests no session or network. `doctor` reports availability; `doctor --live` runs bounded searches/refreshes and may spend quota. Neither replaces an acquisition, preview and decode test of the affected source.
 
-Consulte [QUALITY](docs/QUALITY.md) antes de afirmar que algo foi validado. Distingua testes locais, ensaios reais e verificação de descoberta nativa do agente. Não transforme uma falha de URL/sessão em afirmação de indisponibilidade permanente da plataforma.
+Consult [QUALITY](docs/QUALITY.md) before claiming something was validated. Distinguish local tests, real trials and verification of the agent's native discovery. Never turn a URL/session failure into a claim of permanent platform unavailability.

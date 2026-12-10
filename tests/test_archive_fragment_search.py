@@ -1619,8 +1619,8 @@ class CatalogConfiguration(unittest.TestCase):
             self.assertNotIn("fixture-value", json.dumps(providers.capabilities()))
             self.assertNotIn("fixture-value", redact("fixture-value"))
             x_capabilities = providers.capabilities()["x"]
-            self.assertTrue(x_capabilities["search"])
-            self.assertFalse(x_capabilities["configured"])
+            self.assertFalse(x_capabilities["search"], "X search went with the Grok route; posts resolve by URL")
+            self.assertTrue(x_capabilities["manual"])
             self.assertFalse(x_capabilities["billing_fallback"])
             path.write_text("UNKNOWN_SETTING=value", encoding="utf-8")
             with self.assertRaises(ValueError):
