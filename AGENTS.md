@@ -12,6 +12,8 @@ tags: [scenequarry, documentation]
 
 Este arquivo é o índice central para agentes e mantenedores: tudo que um agente precisa encontrar está roteado abaixo. Cada assunto tem um destino único; não duplique a instrução aqui nem no destino.
 
+No projeto GeoSpoiler este repositório fica em `tools/scenequarry`; a documentação comum do pipeline (fluxo, glossário, formato de bit) está em `../../AGENTS.md`.
+
 | Preciso de | Destino |
 |---|---|
 | Operar a skill (coletar, prever, revisar, entregar) | [SKILL.md](SKILL.md) — contrato de operação e fonte canônica; no plugin do Claude Code a skill descoberta é o espelho [skills/scenequarry/SKILL.md](skills/scenequarry/SKILL.md). |
