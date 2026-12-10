@@ -13,7 +13,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
 import _isolation  # noqa: F401
-import test_ai_grok_public as grok_helpers
+import test_ai_flow_public as flow_helpers
 from _media import skip_unless_ffmpeg, synth_image, synth_video
 from test_ai_timing_public import FIXTURE_TIMEOUT_S, SENTENCE, _words
 
@@ -59,14 +59,13 @@ def video_capabilities():
 class OpenRouterPublicTests(unittest.TestCase):
     base: str
     token: str
-    call = grok_helpers.GrokPublicTests.call
-    ai = grok_helpers.GrokPublicTests.ai
-    plant = grok_helpers.GrokPublicTests.plant
-    start_server = grok_helpers.GrokPublicTests.start_server
-    http = grok_helpers.GrokPublicTests.http
-    reply = grok_helpers.GrokPublicTests.reply
-    launch_native_still = grok_helpers.GrokPublicTests.launch_still
-    server_restart = grok_helpers.GrokPublicTests.server_restart
+    call = flow_helpers.FlowPublicTests.call
+    ai = flow_helpers.FlowPublicTests.ai
+    plant = flow_helpers.FlowPublicTests.plant
+    start_server = flow_helpers.FlowPublicTests.start_server
+    http = flow_helpers.FlowPublicTests.http
+    launch_native_still = flow_helpers.FlowPublicTests.launch_still
+    server_restart = flow_helpers.FlowPublicTests.server_restart
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -77,8 +76,8 @@ class OpenRouterPublicTests(unittest.TestCase):
         plan = {
             "scenario": SENTENCE,
             "style": "Restrained illustration",
-            "still_provider": {"route": "grok-subscription", "model": "grok-imagine-image-quality"},
-            "native_video": {"model": "grok-imagine-video-1.5", "tool": "reference_to_video"},
+            "still_provider": {"route": "antigravity-subscription"},
+            "native_video": {"model": flow_helpers.FLOW_MODEL, "tool": "image_to_video"},
             "beats": [
                 {
                     "id": "scarcity",
@@ -101,10 +100,10 @@ class OpenRouterPublicTests(unittest.TestCase):
         self.clip_bytes = clip.read_bytes()
         self.requests = []
         self.responses = []
+        self.retrieve_hook = None
         self.addCleanup(patch.stopall)
         patch.dict(os.environ, {"GETBROLLS_AI_INLINE": "1", "GETBROLLS_AI_TIMEOUT": FIXTURE_TIMEOUT_S}).start()
-        patch("getbrolls.ai_grok._credentials", return_value=("synthetic-oauth", "1.0.52")).start()
-        patch("getbrolls.ai_grok._opener").start().return_value.open.side_effect = self.reply
+        flow_helpers.native_fakes(self)
         self.start_server()
         patch.dict(os.environ, {"OPENROUTER_API_KEY": "synthetic-private-key"}).start()
         patch("getbrolls.ai_openrouter._opener").start().return_value.open.side_effect = self.reply
@@ -114,6 +113,17 @@ class OpenRouterPublicTests(unittest.TestCase):
             "video": {"model": "test/video", "resolution": "1080p", "duration": 6},
         }
         ledger.save("test-paid-setup")
+
+    def reply(self, request, **kwargs):
+        del kwargs
+        self.requests.append(request)
+        result = self.responses.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return io.BytesIO(json.dumps(result).encode() if isinstance(result, dict) else result)
+
+    def posts(self):
+        return sum(row.get_method() == "POST" for row in self.requests)
 
     def prepare(self, *, kind="image", nonce="paid-1", **values):
         body = {"action": "prepare-paid", "kind": kind, "beat": "scarcity", "requestId": nonce, **values}

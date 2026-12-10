@@ -1026,7 +1026,7 @@
     return setup && typeof setup === "object" ? setup : {};
   }
   function aiVideoLimits() {
-    return "480p and 720p are not native Full HD. A short clip does not cover the recorded interval. Motion follows the selected treatment. The approved still is the first frame. Speech and music stay off unless requested. Narration stays a separate recording.";
+    return "720p is not Full HD; a 1080p download is measured, not assumed. A short clip does not cover the recorded interval. Motion follows the selected treatment. The approved still is the first frame. Speech and music stay off unless requested. Narration stays a separate recording.";
   }
   function aiDraftFor(card) {
     return aiDrafts[aiAttr(card, "data-ai-beat")] || null;
@@ -1044,7 +1044,7 @@
       else card.append(note);
     }
     const setup = aiNativeSetup();
-    const message = setup.message || "Native Grok video is unverified. Record the model and tool in project setup. No model was guessed.";
+    const message = setup.message || "Video goes through a Google Flow handoff. Record the Flow model and tool in project setup. No model was guessed.";
     note.textContent = message + " " + aiVideoLimits();
   }
   function aiStoreVideoNote(draft, card) {
@@ -1165,7 +1165,7 @@
       box.append(meta);
     }
     const short = video.coverage === "short" ? " Duration is shorter than the recorded interval." : "";
-    const native = video.native_full_hd === false ? " Native 480p/720p is not native Full HD." : "";
+    const native = video.native_full_hd === false ? " A 720p clip is not native Full HD." : "";
     const stale = video.context_current === false ? " This retained clip is not verified against the current narration and approved input." : "";
     meta.textContent = (video.width || "") + "×" + (video.height || "") + " " + (video.resolution || "")
       + " · " + (video.fps == null ? "unknown" : video.fps) + " fps"
@@ -1210,14 +1210,14 @@
     const draft = aiDraftFor(card);
     const still = draft && aiApprovedStill(card, draft);
     if (!still || !draft.timing || !draft.timing.resolved) return;
-    const route = aiField(card, "data-ai-sequence-route") || "grok-subscription";
+    const route = aiField(card, "data-ai-sequence-route") || "flow-handoff";
     const payload = { action: "prepare-sequence", route, beat: draft.beat, expected: draft.fingerprint, version: still.id };
-    if (route === "grok-subscription") {
+    if (route === "flow-handoff") {
       const setup = aiNativeSetup();
       payload.model = aiField(card, "data-ai-video-model").trim() || setup.model;
       payload.tool = aiField(card, "data-ai-video-tool") || setup.tool;
-      payload.resolution = aiField(card, "data-ai-video-resolution") || "480p";
-      payload.clip_duration_s = Number(aiField(card, "data-ai-sequence-duration") || 6);
+      payload.resolution = aiField(card, "data-ai-video-resolution") || "720p";
+      payload.clip_duration_s = Number(aiField(card, "data-ai-sequence-duration") || 8);
     }
     ["speech", "music", "atmosphere", "effects"].forEach((name) => {
       payload[name] = !!(card.querySelector("[data-ai-" + name + "]") || {}).checked;
@@ -1238,11 +1238,11 @@
     const route = document.createElement("select");
     route.setAttribute("data-ai-sequence-route", "");
     route.setAttribute("aria-label", "Sequence route");
-    [["grok-subscription", "Grok subscription"], ["openrouter", "OpenRouter paid"]].forEach(([value, label]) => {
+    [["flow-handoff", "Google Flow handoff"], ["openrouter", "OpenRouter paid"]].forEach(([value, label]) => {
       const option = document.createElement("option"); option.value = value; option.textContent = label; route.append(option);
     });
     const duration = document.createElement("input");
-    duration.type = "number"; duration.value = "6"; duration.min = "1"; duration.max = "15";
+    duration.type = "number"; duration.value = "8"; duration.min = "4"; duration.max = "8"; duration.step = "2";
     duration.setAttribute("data-ai-sequence-duration", "");
     duration.setAttribute("aria-label", "Native clip limit in seconds; paid route uses configured duration");
     const prepare = document.createElement("button");
@@ -1327,7 +1327,7 @@
       recover.addEventListener("click", () => { if (recover.disabled) return; recover.disabled = true; aiSequencePost(card, { action: "resume-sequence", sequence: sequence.id, signature: sequence.signature }); });
       plan.append(recover);
     }
-    if (sequence.state === "planned" && sequence.route === "grok-subscription") {
+    if (sequence.state === "planned" && sequence.route === "flow-handoff") {
       const launch = document.createElement("button"); launch.type = "button";
       launch.setAttribute("data-ai-sequence-launch", ""); launch.textContent = "Generate these " + sequence.clips.length + " clips";
       launch.disabled = !aiLive() || aiAttr(card, "data-ai-stale") === "true" || choices.some((id, index) => id !== sequence.clips[index].still.id);
@@ -1461,7 +1461,7 @@
     const chosenTool = toolField && toolField.value ? toolField.value : "";
     const tool = chosenTool || (typeof setup.tool === "string" ? setup.tool : "");
     if (!model || (tool !== "reference_to_video" && tool !== "image_to_video")) {
-      aiNote(card, "data-ai-video-note", setup.message || "Native Grok video is unverified. Record the model and tool in project setup. No model was guessed.");
+      aiNote(card, "data-ai-video-note", setup.message || "Video goes through a Google Flow handoff. Record the Flow model and tool in project setup. No model was guessed.");
       return;
     }
     const still = aiApprovedStill(card, draft);
@@ -1470,7 +1470,7 @@
       return;
     }
     const resolutionField = card.querySelector("[data-ai-video-resolution]");
-    const resolution = resolutionField && resolutionField.value ? resolutionField.value : "480p";
+    const resolution = resolutionField && resolutionField.value ? resolutionField.value : "720p";
     const sound = {
       speech: !!(card.querySelector("[data-ai-speech]") || {}).checked,
       music: !!(card.querySelector("[data-ai-music]") || {}).checked,
@@ -1605,13 +1605,13 @@
     box.setAttribute("data-ai-video-box", "");
     const resolution = document.createElement("select");
     resolution.setAttribute("data-ai-video-resolution", "");
-    ["480p", "720p"].forEach((name) => {
+    ["720p", "1080p"].forEach((name) => {
       const option = document.createElement("option");
       option.value = name;
       option.textContent = name;
       resolution.append(option);
     });
-    resolution.value = "480p";
+    resolution.value = "720p";
     const flags = [
       ["speech", "data-ai-speech", "Speech"],
       ["music", "data-ai-music", "Music"],

@@ -18,6 +18,9 @@ CLI = ROOT / "scripts" / "gb.py"
 BEAT_ID_RE = re.compile(r"[a-z0-9-]{1,40}")
 FORMATS = ("native", "reels", "horizontal")
 INTENTS = ("literal", "illustrative")
+# Visual route of a beat (references/visual-routes.md): one base layer, optionally with
+# authored graphics over it. "pending" means the managing agent has not decided yet.
+ROUTES = ("pending", "footage", "graphics", "ai", "footage+graphics", "ai+graphics")
 POSTURES = ("per_item_evidence", "user_declaration")
 SOURCES = (
     "archive",
@@ -311,6 +314,12 @@ def resolve_beat(defaults, beat, position):
         # o material dela). Não é "sem candidato ainda" — é pergunta em aberto, e por
         # isso ele sai da conta de cobertura em vez de virar mais uma busca.
         "blocked_reason": _text(beat.get("blocked_reason"), f"{where}.blocked_reason", required=False),
+        "route": _choice(beat.get("route") or "pending", f"{where}.route", ROUTES),
+        "route_reason": _text(beat.get("route_reason"), f"{where}.route_reason", required=False),
+        "chapter": _text(beat.get("chapter"), f"{where}.chapter", required=False),
+        "conclusions": [c for c in beat.get("conclusions") or [] if isinstance(c, str)],
+        "source_sha256": _text(beat.get("source_sha256"), f"{where}.source_sha256", required=False),
+        "text_changed_from": _text(beat.get("text_changed_from"), f"{where}.text_changed_from", required=False),
     }
 
 

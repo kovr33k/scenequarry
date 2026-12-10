@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 import _isolation  # noqa: F401
-import test_ai_grok_public as grok_helpers
+import test_ai_flow_public as flow_helpers
 import test_ai_openrouter_public as paid_helpers
 from _media import skip_unless_ffmpeg
 from test_ai_timing_public import SENTENCE, _words
@@ -19,7 +19,7 @@ from test_ai_timing_public import SENTENCE, _words
 @skip_unless_ffmpeg
 class SequencePublicTests(unittest.TestCase):
     def setUp(self):
-        self.media = grok_helpers.GrokPublicTests()
+        self.media = flow_helpers.FlowPublicTests()
         self.addCleanup(self.media.doCleanups)
         self.media.setUp()
         self.media.approve_and_time()
@@ -31,7 +31,7 @@ class SequencePublicTests(unittest.TestCase):
                 "action": "prepare-sequence",
                 "beat": "scarcity",
                 "version": self.media.still["id"],
-                "route": "grok-subscription",
+                "route": "flow-handoff",
                 "requestId": "sequence-1",
                 "clip_duration_s": 6,
                 **extra,
@@ -79,11 +79,7 @@ class SequencePublicTests(unittest.TestCase):
         media = self.media
         short = self.clip("magenta", 1)
         media.responses = [
-            {"request_id": "short-1"},
-            {"status": "done", "video": {"url": "https://media.example.com/1.mp4"}},
             short,
-            {"request_id": "short-2"},
-            {"status": "done", "video": {"url": "https://media.example.com/2.mp4"}},
             short,
         ]
         self.assertEqual(
@@ -125,11 +121,7 @@ class SequencePublicTests(unittest.TestCase):
         )
         sequence = self.prepare()
         media.responses = [
-            {"request_id": "red-clip"},
-            {"status": "done", "video": {"url": "https://media.example.com/red.mp4"}},
             self.clip("red", 6),
-            {"request_id": "blue-clip"},
-            {"status": "done", "video": {"url": "https://media.example.com/blue.mp4"}},
             self.clip("blue", 3, audio=True),
         ]
         launch = {"action": "launch-sequence", "sequence": sequence["id"], "signature": sequence["signature"]}
@@ -195,7 +187,7 @@ class SequencePublicTests(unittest.TestCase):
             "action": "prepare-sequence",
             "beat": "scarcity",
             "version": media.still["id"],
-            "route": "grok-subscription",
+            "route": "flow-handoff",
             "requestId": "sequence-1",
             "clip_duration_s": 6,
         }
@@ -300,11 +292,7 @@ class SequencePublicTests(unittest.TestCase):
         )
         sequence = self.prepare()
         media.responses = [
-            {"request_id": "fractional-1"},
-            {"status": "done", "video": {"url": "https://media.example.com/1.mp4"}},
             self.clip("cyan", 6),
-            {"request_id": "fractional-2"},
-            {"status": "done", "video": {"url": "https://media.example.com/2.mp4"}},
             self.clip("orange", 3),
         ]
         self.assertEqual(
@@ -502,11 +490,7 @@ class SequencePublicTests(unittest.TestCase):
         graphics = Ledger(media.project, recover=False).data["graphics"]
         sequence = self.prepare()
         media.responses = [
-            {"request_id": "mixed-1"},
-            {"status": "done", "video": {"url": "https://media.example.com/1.mp4"}},
             self.clip("lime", 6),
-            {"request_id": "mixed-2"},
-            {"status": "done", "video": {"url": "https://media.example.com/2.mp4"}},
             self.clip("pink", 3),
         ]
         launch = {"action": "launch-sequence", "sequence": sequence["id"], "signature": sequence["signature"]}

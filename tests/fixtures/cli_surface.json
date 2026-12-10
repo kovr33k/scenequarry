@@ -269,12 +269,12 @@
         {
           "action": "_StoreAction",
           "choices": [
-            "gpt-subscription",
-            "grok-subscription"
+            "antigravity-subscription",
+            "gpt-subscription"
           ],
           "default": null,
           "dest": "route",
-          "help": "Subscription still route; defaults to project setup or GPT",
+          "help": "Subscription still route (GPT through Codex, or Antigravity through agy); defaults to project setup or GPT",
           "nargs": null,
           "option_strings": [
             "--route"
@@ -286,7 +286,7 @@
           "choices": null,
           "default": null,
           "dest": "model",
-          "help": "Explicit native image model for the Grok OAuth route",
+          "help": "Not used by the subscription routes; a separate model is refused",
           "nargs": null,
           "option_strings": [
             "--model"
@@ -400,7 +400,7 @@
           "choices": null,
           "default": null,
           "dest": "model",
-          "help": "Native model name to freeze; the launch will not choose one",
+          "help": "Flow model the editor will select (for example the Veo version shown in Flow); recorded, not chosen",
           "nargs": null,
           "option_strings": [
             "--model"
@@ -413,9 +413,9 @@
             "image_to_video",
             "reference_to_video"
           ],
-          "default": "reference_to_video",
+          "default": "image_to_video",
           "dest": "tool",
-          "help": "Frozen native video tool",
+          "help": "Flow mode: image_to_video (Frames to Video) or reference_to_video (Ingredients to Video)",
           "nargs": null,
           "option_strings": [
             "--tool"
@@ -425,12 +425,12 @@
         {
           "action": "_StoreAction",
           "choices": [
-            "480p",
+            "1080p",
             "720p"
           ],
-          "default": "480p",
+          "default": "720p",
           "dest": "resolution",
-          "help": "Native resolution; 480p and 720p are not Full HD",
+          "help": "Requested Flow resolution; the downloaded file is measured, never assumed",
           "nargs": null,
           "option_strings": [
             "--resolution"
@@ -1363,6 +1363,120 @@
           "nargs": 0,
           "option_strings": [
             "--live"
+          ],
+          "required": false
+        }
+      ]
+    },
+    "dossier-videos": {
+      "help": "List videos and clip timecodes the scenario's dossier cites, per beat, plus the case's topic videos",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "dossier",
+          "help": "Dossier snapshot file or folder (default: found next to the beat file)",
+          "nargs": null,
+          "option_strings": [
+            "--dossier"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "beats",
+          "help": "beats.json (default: the one BRIEF.md was imported from)",
+          "nargs": null,
+          "option_strings": [
+            "--beats"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "materials",
+          "help": "Researcher case materials folder (default: GB_RESEARCHER_ROOT/cases/<case>/materials)",
+          "nargs": null,
+          "option_strings": [
+            "--materials"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "beat",
+          "help": "Only this BRIEF beat id; repeatable",
+          "nargs": null,
+          "option_strings": [
+            "--beat"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "search",
+          "help": "Search the case's topic videos by title and transcript; returns time-coded transcript hits",
+          "nargs": null,
+          "option_strings": [
+            "--search"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": 20,
+          "dest": "limit",
+          "help": "Maximum topic videos or search hits (default 20)",
+          "nargs": null,
+          "option_strings": [
+            "--limit"
           ],
           "required": false
         }
@@ -3059,6 +3173,120 @@
             "--statement"
           ],
           "required": true
+        }
+      ]
+    },
+    "import-beats": {
+      "help": "Import beats from an approved beats.json into BRIEF.md, keeping authored route and target fields",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "beats",
+          "help": "Approved beats.json; it is read, never changed",
+          "nargs": null,
+          "option_strings": [
+            "--beats"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "first",
+          "help": "First beat id to import (default: the first beat)",
+          "nargs": null,
+          "option_strings": [
+            "--from"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "last",
+          "help": "Last beat id to import (default: the last beat)",
+          "nargs": null,
+          "option_strings": [
+            "--to"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "minutes",
+          "help": "Keep only the beats whose estimated narration end fits in this many minutes",
+          "nargs": null,
+          "option_strings": [
+            "--minutes"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": 148.0,
+          "dest": "wpm",
+          "help": "Narration pace for --minutes and the estimate (default 148 words per minute)",
+          "nargs": null,
+          "option_strings": [
+            "--wpm"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "dry_run",
+          "help": "Report the selection without writing BRIEF.md",
+          "nargs": 0,
+          "option_strings": [
+            "--dry-run"
+          ],
+          "required": false
         }
       ]
     },
@@ -5829,36 +6057,6 @@
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
-          ],
-          "required": false
-        }
-      ]
-    },
-    "x-access": {
-      "help": "Inspect retained Grok OAuth prerequisite metadata without invoking Grok, refreshing tokens or using API billing",
-      "options": [
-        {
-          "action": "_HelpAction",
-          "choices": null,
-          "default": "==SUPPRESS==",
-          "dest": "help",
-          "help": "show this help message and exit",
-          "nargs": 0,
-          "option_strings": [
-            "--help",
-            "-h"
-          ],
-          "required": false
-        },
-        {
-          "action": "_StoreAction",
-          "choices": null,
-          "default": null,
-          "dest": "model",
-          "help": "Already selected retained model; does not choose or invoke another model",
-          "nargs": null,
-          "option_strings": [
-            "--model"
           ],
           "required": false
         }

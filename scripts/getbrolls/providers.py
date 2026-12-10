@@ -19,10 +19,8 @@ KEYS = {
 
 
 def capabilities():
-    from .account_catalogs import x_access
     from .broadcasts import NAMES as BROADCASTS
     from .catalogs import NAMES
-    from .grok_oauth import VERIFIED_MODELS
 
     result = {}
     for name in (
@@ -136,28 +134,16 @@ def capabilities():
             "attachment_access": "unverified",
             "manual": False,
         }
-    x_metadata = x_access()
+    # X: no subscription search route since the Grok OAuth search was removed. A post found in an
+    # authorized browser is still imported by URL, with its media supplied as a local original.
     result["x"].update(
         resolve_url=True,
         manual=True,
-        search=True,
-        implementation="supported_discovery; manual_original",
-        transport="retained Grok OIDC / one native X Search call / local original",
-        configured=x_metadata["oauth"] in ("present_unverified", "expired") and x_metadata["model"] in VERIFIED_MODELS,
-        model=x_metadata["model"],
+        search=False,
+        implementation="manual_original",
+        transport="browser-found public post / local original",
+        configured=True,
         preview=False,
-        live="sample_verified",
-        live_observation={
-            "date": "2026-10-05",
-            "version": "2.13.2",
-            "status": "passed_sample",
-            "source_url": "https://x.com/WhiteHouse/status/2008214522977284229",
-            "operations": ["planned_search", "browser_original_view", "manual_media_import", "preview", "decode"],
-            "width": 720,
-            "height": 1280,
-            "duration_s": 51.819,
-            "limitation": "One public post; media acquired separately with yt-dlp and supplied locally. Remote X media acquisition remains unsupported.",
-        },
         media_types=["image", "video"],
         original_post="manual public reference",
         screenshot="separately supplied local image",
@@ -544,10 +530,9 @@ def search(  # noqa: C901, PLR0913 - documented provider dispatch and recoverabl
             query.strip(), limit, media, selected_filters, ledger, resume_history, search_context
         )
     if provider == "x":
-        from .grok_oauth import search as x_search
-
-        return x_search(
-            query.strip(), limit, media, selected_filters, language=language, ledger=ledger, context=search_context
+        raise ProviderError(
+            "X has no search route (the Grok OAuth search was removed). Find the post in a browser and import it "
+            "with resolve --url, supplying its media as a local original."
         )
     if provider in broadcasts.NAMES:
         items = broadcasts.search(provider, query.strip(), limit, media, selected_filters)

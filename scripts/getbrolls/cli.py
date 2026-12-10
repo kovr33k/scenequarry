@@ -22,7 +22,6 @@ SUMMARIES = {
     "providers": "Listar fontes disponíveis, transporte e chaves configuradas",
     "doctor": "Diagnosticar dependências, caminhos fixados e fontes utilizáveis",
     "telegram-login": "Authorize the private Telegram user session in a local interactive terminal, including 2FA",
-    "x-access": "Inspect retained Grok OAuth prerequisite metadata without invoking Grok, refreshing tokens or using API billing",
     "status": "Resumir onde o projeto está por etapa, sem alterar arquivos",
     "search": "Pesquisar candidatos numa fonte e registrá-los no projeto (--shot liga ao beat; --dry-run não grava)",
     "search-plan": "Save an ordered catalog chain for a BRIEF fragment without resetting query allowances",
@@ -45,6 +44,8 @@ SUMMARIES = {
     "rules": "Mostrar as regras editoriais em vigor no projeto",
     "init-brief": "Criar um BRIEF.md editável com o plano deste vídeo",
     "brief": "Mostrar os beats do vídeo e o comando pronto de cada um",
+    "import-beats": "Import beats from an approved beats.json into BRIEF.md, keeping authored route and target fields",
+    "dossier-videos": "List videos and clip timecodes the scenario's dossier cites, per beat, plus the case's topic videos",
     "remember": "Registrar referência aprovada ou rejeitada na memória do projeto",
     "references": "Consultar as referências memorizadas do projeto",
     "learn": "Guardar busca, preferência ou trecho útil na biblioteca entre projetos",
@@ -124,10 +125,8 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         help="Mostrar a versão instalada da skill e sair",
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("providers", "doctor", "graphics-doctor", "telegram-login", "x-access"):
+    for name in ("providers", "doctor", "graphics-doctor", "telegram-login"):
         p = sub.add_parser(name, help=SUMMARIES[name], description=SUMMARIES[name])
-        if name == "x-access":
-            p.add_argument("--model", help="Already selected retained model; does not choose or invoke another model")
         if name == "graphics-doctor":
             p.add_argument(
                 "--project",
@@ -174,6 +173,8 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         "rules",
         "init-brief",
         "brief",
+        "import-beats",
+        "dossier-videos",
         "remember",
         "references",
         "learn",
@@ -498,6 +499,35 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 "--beat",
                 help="Mostrar apenas este beat, pelo id gravado no BRIEF.md",
             )
+        if name == "import-beats":
+            p.add_argument("--beats", required=True, help="Approved beats.json; it is read, never changed")
+            p.add_argument("--from", dest="first", help="First beat id to import (default: the first beat)")
+            p.add_argument("--to", dest="last", help="Last beat id to import (default: the last beat)")
+            p.add_argument(
+                "--minutes",
+                type=float,
+                help="Keep only the beats whose estimated narration end fits in this many minutes",
+            )
+            p.add_argument(
+                "--wpm",
+                type=float,
+                default=148.0,
+                help="Narration pace for --minutes and the estimate (default 148 words per minute)",
+            )
+            p.add_argument("--dry-run", action="store_true", help="Report the selection without writing BRIEF.md")
+        if name == "dossier-videos":
+            p.add_argument("--dossier", help="Dossier snapshot file or folder (default: found next to the beat file)")
+            p.add_argument("--beats", help="beats.json (default: the one BRIEF.md was imported from)")
+            p.add_argument(
+                "--materials",
+                help="Researcher case materials folder (default: GB_RESEARCHER_ROOT/cases/<case>/materials)",
+            )
+            p.add_argument("--beat", action="append", help="Only this BRIEF beat id; repeatable")
+            p.add_argument(
+                "--search",
+                help="Search the case's topic videos by title and transcript; returns time-coded transcript hits",
+            )
+            p.add_argument("--limit", type=int, default=20, help="Maximum topic videos or search hits (default 20)")
         if name == "browser-plan":
             p.add_argument("--url", required=True, help="URL pública da página a capturar")
         if name in ("search-browser", "search-import"):
@@ -1036,10 +1066,10 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         if name == "ai-generate-still":
             p.add_argument(
                 "--route",
-                choices=["gpt-subscription", "grok-subscription"],
-                help="Subscription still route; defaults to project setup or GPT",
+                choices=["gpt-subscription", "antigravity-subscription"],
+                help="Subscription still route (GPT through Codex, or Antigravity through agy); defaults to project setup or GPT",
             )
-            p.add_argument("--model", help="Explicit native image model for the Grok OAuth route")
+            p.add_argument("--model", help="Not used by the subscription routes; a separate model is refused")
             p.add_argument(
                 "--beat",
                 required=True,
@@ -1145,18 +1175,22 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 required=True,
                 help="Stable request identity; a repeated identical launch reuses the saved job",
             )
-            p.add_argument("--model", required=True, help="Native model name to freeze; the launch will not choose one")
+            p.add_argument(
+                "--model",
+                required=True,
+                help="Flow model the editor will select (for example the Veo version shown in Flow); recorded, not chosen",
+            )
             p.add_argument(
                 "--tool",
                 choices=["reference_to_video", "image_to_video"],
-                default="reference_to_video",
-                help="Frozen native video tool",
+                default="image_to_video",
+                help="Flow mode: image_to_video (Frames to Video) or reference_to_video (Ingredients to Video)",
             )
             p.add_argument(
                 "--resolution",
-                choices=["480p", "720p"],
-                default="480p",
-                help="Native resolution; 480p and 720p are not Full HD",
+                choices=["720p", "1080p"],
+                default="720p",
+                help="Requested Flow resolution; the downloaded file is measured, never assumed",
             )
             p.add_argument("--speech", action="store_true", help="Explicitly allow speech; omitted means no speech")
             p.add_argument("--music", action="store_true", help="Explicitly allow music; omitted means no music")

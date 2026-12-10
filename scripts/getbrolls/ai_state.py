@@ -22,8 +22,17 @@ FULL_HD_HEIGHT = 1080
 MAX_BEATS = 1000
 MAX_PROMPT = 32000
 MODES = ("economy", "images")
-ROUTES = ("gpt-subscription", "grok-subscription", "openrouter")
-SUBSCRIPTION_ROUTES = ("gpt-subscription", "grok-subscription")
+ROUTES = ("gpt-subscription", "antigravity-subscription", "openrouter")
+SUBSCRIPTION_ROUTES = ("gpt-subscription", "antigravity-subscription")
+# Video routes: Google Flow is a manual handoff (no subscription API); OpenRouter is paid and explicit.
+VIDEO_ROUTES = ("flow-handoff", "openrouter")
+JOB_ROUTES = (*ROUTES, "flow-handoff")
+# Removed routes stay readable in existing ledgers; nothing new is launched on them.
+RETIRED_ROUTES = ("grok-subscription",)
+RETIRED_MESSAGE = (
+    "The Grok route was removed. Choose gpt-subscription or antigravity-subscription for stills and "
+    "record a Google Flow model for video; existing Grok results stay as they are."
+)
 SHARED_QUALITY = "agreed"
 GROUP_NONCE_LIMIT = 70
 JOB_STATES = (
@@ -122,7 +131,7 @@ def _validate_job(key, job, ai):
     request = job.get("request")
     if not isinstance(request, dict) or job.get("state") not in JOB_STATES:
         raise ValueError("Invalid AI job request or state.")
-    if request.get("beat") not in ai["beats"] or request.get("route") not in ROUTES:
+    if request.get("beat") not in ai["beats"] or request.get("route") not in (*JOB_ROUTES, *RETIRED_ROUTES):
         raise ValueError("Invalid AI job beat or route.")
     if request.get("kind") not in ("image", "video") or fingerprint(request) != job.get("fingerprint"):
         raise ValueError("AI job inputs changed after being frozen.")
@@ -351,7 +360,7 @@ def _validate_native_video(ai):
     text(raw.get("model"), "Native model", 200)
     if raw.get("tool") not in ("reference_to_video", "image_to_video"):
         raise ValueError("Invalid native video tool.")
-    if raw.get("route") not in (None, "grok-subscription"):
+    if raw.get("route") not in (None, "flow-handoff", *RETIRED_ROUTES):
         raise ValueError("Native video setup cannot switch billing route.")
     if raw.get("capability") not in (None, "unverified"):
         raise ValueError("Native video capability is not established.")
@@ -519,7 +528,9 @@ def new_job(ledger, request, nonce, *, correction_of=None):
         if prior["fingerprint"] != frozen:
             raise ValueError("This request identity already belongs to different frozen inputs.")
         return prior
-    if request.get("route") not in ROUTES or request.get("kind") not in ("image", "video"):
+    if request.get("route") in RETIRED_ROUTES:
+        raise ValueError(RETIRED_MESSAGE)
+    if request.get("route") not in JOB_ROUTES or request.get("kind") not in ("image", "video"):
         raise ValueError("Unsupported AI production route or operation.")
     beat_for(ledger, request.get("beat"), request.get("inputs"))
     parent = ai["jobs"].get(correction_of) if correction_of else None
@@ -690,18 +701,12 @@ def _image_route(payload, *, allow_openrouter, setup=None):
     setup = setup if isinstance(setup, dict) else {}
     route = payload.get("route") or setup.get("route") or "gpt-subscription"
     allowed = ROUTES if allow_openrouter else SUBSCRIPTION_ROUTES
+    if route in RETIRED_ROUTES:
+        raise ValueError(RETIRED_MESSAGE)
     if route not in allowed:
         raise ValueError("Unsupported AI still route.")
     model = None
-    if route == "grok-subscription":
-        model = text(
-            payload.get("model") or (setup.get("model") if setup.get("route") == route else None), "Native model", 200
-        )
-        from .ai_grok import IMAGE_MODEL
-
-        if model != IMAGE_MODEL:
-            raise ValueError("This native Grok image model is unverified. No model was substituted.")
-    elif payload.get("model") not in (None, ""):
+    if payload.get("model") not in (None, ""):
         raise ValueError("This still route does not take a separate native model.")
     return route, model
 

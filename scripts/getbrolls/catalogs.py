@@ -15,7 +15,6 @@ from .runtime import record_warning
 NAMES = ("loc", "dvids", "europeana", "nara")
 KEYS = {"dvids": "DVIDS_API_KEY", "europeana": "EUROPEANA_API_KEY", "nara": "NARA_API_KEY"}
 FILTERS = {
-    "x": {"allowed_x_handles", "excluded_x_handles", "from_date", "to_date"},
     "mapillary": {"bbox", "captured_after", "captured_before"},
     "telegram": {"channel", "from_date", "to_date"},
     "gdelt_tv": {"station", "STARTDATETIME", "ENDDATETIME", "timespan"},
@@ -74,10 +73,6 @@ def filters(name, values=None, language=None):
         from .account_catalogs import validate_filters
 
         validate_filters(name, result)
-    if name == "x":
-        from .grok_oauth import validate_filters
-
-        validate_filters(result)
     if name == "un_webtv":
         from .broadcasts import LOCALES
 

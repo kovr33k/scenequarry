@@ -1593,10 +1593,10 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         )
     from getbrolls import providers
 
-    if args.command in ("telegram-login", "x-access"):
-        from .account_catalogs import telegram_login, x_access
+    if args.command == "telegram-login":
+        from .account_catalogs import telegram_login
 
-        return telegram_login() if args.command == "telegram-login" else x_access(model=args.model)
+        return telegram_login()
 
     if args.command == "graphics-doctor":
         from .graphics import doctor_command
@@ -1727,6 +1727,22 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
     if cmd == "brief":
         # Somente leitura, como status: orienta a coleta sem criar nada no projeto.
         return brief_report(args)
+    if cmd == "import-beats":
+        from getbrolls.beats_import import import_beats
+
+        return import_beats(
+            args.project,
+            args.beats,
+            first=args.first,
+            last=args.last,
+            minutes=args.minutes,
+            wpm=args.wpm,
+            dry_run=args.dry_run,
+        )
+    if cmd == "dossier-videos":
+        from getbrolls.dossier_videos import dossier_videos
+
+        return dossier_videos(args)
     if cmd in ("learn", "library"):
         # A biblioteca é pessoal e vive fora do projeto: não depende das regras
         # dele nem passa pelo portão de formato.
@@ -1928,16 +1944,6 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         if shot and not re.fullmatch(SHOT_RE, shot):
             raise ValueError("--shot: use 1–80 letras, números, hífen ou underscore.")
         dry_run = bool(getattr(args, "dry_run", False))
-        if dry_run and args.provider == "x":
-            from .catalogs import filters
-
-            selected_filters = filters("x", getattr(args, "catalog_filter", None), args.language)
-            return {
-                "items": [],
-                "dry_run": True,
-                "would_dispatch": {"catalog": "x", "query": args.query, "filters": selected_filters},
-                "summary": {"line": "Validated X query filters; dry-run did not refresh OAuth or contact Grok."},
-            }
         names = rules["preferred_providers"][args.intent] if args.provider == "auto" else [args.provider]
         if not names:
             raise ValueError(

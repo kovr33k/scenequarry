@@ -362,9 +362,9 @@ def freeze_ordinary_guidance(ledger, beat, nonce, route, *, allow_paid=False):
     if active.get("beat") != beat.get("id") or active.get("fingerprint") != beat.get("fingerprint"):
         raise ValueError(_STALE_GUIDANCE)
     if route not in (
-        {"gpt-subscription", "grok-subscription", "openrouter"}
+        {"gpt-subscription", "antigravity-subscription", "openrouter"}
         if allow_paid
-        else {"gpt-subscription", "grok-subscription"}
+        else {"gpt-subscription", "antigravity-subscription"}
     ):
         raise ValueError(_UNSUPPORTED_ROUTE)
     _require_launch_video(store, active)
@@ -397,9 +397,9 @@ def freeze_shared_guidance(ledger, beat, nonce, route, *, exclude=(), allow_paid
     beat_for(ledger, beat.get("id"), beat.get("fingerprint"))
     rows = shared_guidance(ledger, exclude=exclude)
     if rows and route not in (
-        {"gpt-subscription", "grok-subscription", "openrouter"}
+        {"gpt-subscription", "antigravity-subscription", "openrouter"}
         if allow_paid
-        else {"gpt-subscription", "grok-subscription"}
+        else {"gpt-subscription", "antigravity-subscription"}
     ):
         raise ValueError(_UNSUPPORTED_ROUTE)
     result = []
