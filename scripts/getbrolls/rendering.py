@@ -32,6 +32,7 @@ REVIEW_PANEL = (
     '<button data-decision="rejected" aria-pressed="false"'
     ' title="Reject this clip and exclude it from the final download.">Reject</button>'
     "</div>"
+    '<label class="primary-toggle" hidden><input type="checkbox" data-primary> Primary clip for this beat</label>'
     '<button class="comment-toggle" type="button" aria-expanded="false">Comment</button>'
     '<div class="review-fields" hidden>'
     '<label class="want-other" hidden><input type="checkbox" data-alternative>'
@@ -421,9 +422,26 @@ def _search_preface(ledger, *, compact=False):
     return "".join(parts)
 
 
+def _page(ledger, story_items, index_of, *, ready_only):
+    from .ai import storyboard_section as ai_storyboard_section
+    from .beat_board import beat_board
+    from .graphics import storyboard_section as graphics_storyboard_section
+    from .narration import storyboard_section as narration_storyboard_section
+    from .storyboard import render_page
+
+    boards = graphics_storyboard_section(ledger) + narration_storyboard_section(ledger) + ai_storyboard_section(ledger)
+    by_beat = beat_board(ledger, index_of)
+    if not by_beat:
+        return render_page(story_items, extra_html=_search_preface(ledger, compact=ready_only) + boards)
+    # Beats first; the agent's search log lives inside each beat, the flat gallery folds below.
+    board_html, unassigned = by_beat
+    return render_page(story_items, extra_html=board_html + boards + unassigned, by_beat=True)
+
+
 def render(ledger, *, ready_only=False):
     records = []
     story_items = []
+    index_of = {}
     credits_lines = [
         "---",
         "type: credits",
@@ -484,6 +502,7 @@ def render(ledger, *, ready_only=False):
         records.append(
             {
                 "id": c["id"],
+                "shot": c.get("shot"),
                 "signature": signature(c),
                 "state": "pending",
                 "title": c["title"],
@@ -513,6 +532,7 @@ def render(ledger, *, ready_only=False):
             }
         )
         content += REVIEW_PANEL
+        index_of[c["id"]] = len(story_items)
         story_items.append(
             {
                 "title": c["title"],
@@ -528,26 +548,10 @@ def render(ledger, *, ready_only=False):
                 "narration": None,
             }
         )
-    from .ai import storyboard_section as ai_storyboard_section
-    from .graphics import storyboard_section as graphics_storyboard_section
     from .ledger import atomic_write
-    from .narration import storyboard_section as narration_storyboard_section
     from .review import enhance
-    from .storyboard import render_page
 
-    atomic_write(
-        ledger.root / "review.html",
-        enhance(
-            render_page(
-                story_items,
-                extra_html=_search_preface(ledger, compact=ready_only)
-                + graphics_storyboard_section(ledger)
-                + narration_storyboard_section(ledger)
-                + ai_storyboard_section(ledger),
-            ),
-            ledger,
-            records,
-        ),
-    )
+    page = _page(ledger, story_items, index_of, ready_only=ready_only)
+    atomic_write(ledger.root / "review.html", enhance(page, ledger, records))
     atomic_write(ledger.root / "credits.md", "\n".join(credits_lines))
     return str(ledger.root / "review.html")

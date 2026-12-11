@@ -1482,6 +1482,16 @@ The Storyboard interface, preview/contact-sheet labels, and print/export control
 
 A standalone review artifact, independent of the landing page. `gb.py review` generates `brolls/review.html` with embedded CSS and JavaScript, system fonts, and images/GIFs in `previews/`.
 
+### Storyboard by beat
+
+When `BRIEF.md` has beats, the page opens with one row per beat in script order:
+
+- the beat's voice window (from Voiceover's `voice.json`, see [Voice timing from Voiceover](#voice-timing-from-voiceover)), its text, route and a voice player; `review` copies each voiced take to `previews/voice/` so the local server can play it, and a take Voiceover flagged says so;
+- up to three clips the agent proposed for the beat (its confirmed suitable options first), plus the beat's current graphic and AI still; a clip card opens the clip viewer over the page, a graphic or still's Review button jumps to its full card below;
+- folded: the beat's other candidates (raw search hits included, without repeating a proposed video) and the agent's search log.
+
+Clips whose `shot` is not a BRIEF beat fold under "Not tied to a beat", and the flat gallery of every collected clip folds at the bottom. In the clip viewer an approved clip can be marked **Primary clip for this beat**; one beat keeps at most one primary (`review.primary` after `import-review`; two primaries for one beat keep both decisions and drop both marks). A project without BRIEF beats keeps the flat layout.
+
 To serve that generated page locally, start the background server and open a returned URL. Stop it when review is finished. Windows PowerShell:
 
 ```powershell

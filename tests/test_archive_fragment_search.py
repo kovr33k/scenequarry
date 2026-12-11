@@ -911,9 +911,10 @@ class SuitableOptions(unittest.TestCase):
         call(self.project, "review", "--ready-only")
         page = (self.project / "brolls/review.html").read_text(encoding="utf-8")
         gallery = gallery_markup(page)
-        self.assertLess(page.index("search-options"), page.index('<div class="gallery">'))
+        # The fixture has BRIEF beats: the search log folds inside its beat, above the flat gallery.
+        self.assertLess(page.index('class="beat-log"'), page.index('<div class="gallery">'))
         for heading in (
-            "Search options",
+            "Details: agent search log",
             "Raw hits",
             "Confirmed suitable options",
             "Viewing evidence",

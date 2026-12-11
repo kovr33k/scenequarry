@@ -74,8 +74,23 @@
       state: STATES.includes(prior?.state) ? prior.state : "pending",
       comment: typeof prior?.comment === "string" ? prior.comment : "",
       suggestion: typeof prior?.suggestion === "string" ? prior.suggestion : "",
+      primary: prior?.primary === true && prior?.state === "approved",
       updatedAt: typeof prior?.updatedAt === "string" ? prior.updatedAt : undefined,
     };
+  }
+  // One primary clip per beat; the beat cards show which one.
+  function paintPrimaryTags() {
+    document.querySelectorAll(".beat-pick[data-index]").forEach((card) => {
+      const item = items[Number(card.dataset.index)];
+      const marked = !!item && decisions[item.id]?.primary === true;
+      let tag = card.querySelector(".primary-tag");
+      if (marked && !tag) {
+        tag = document.createElement("span");
+        tag.className = "primary-tag";
+        tag.textContent = "Primary";
+        card.querySelector(".thumbs")?.append(tag);
+      } else if (!marked && tag) tag.remove();
+    });
   }
   function graphicsScope(value, fallback) {
     if (value === "shared") return "shared";
@@ -340,6 +355,7 @@
     card.append(tag);
   });
   const pendingOnly = document.querySelector("#pending-only");
+  paintPrimaryTags();
 
   // Storyboard animation modes: static / hover / on.
   const thumbs = [...document.querySelectorAll("[data-animated-thumb]")];
@@ -350,7 +366,9 @@
     const shot = img.closest(".shot");
     const playing =
       !reduced &&
-      (storyboardMode === "on"
+      (shot.classList.contains("beat-pick")
+        ? shot.matches(":hover") || shot === document.activeElement
+        : storyboardMode === "on"
         ? visible.has(img)
         : storyboardMode === "hover" && (shot.matches(":hover") || shot === document.activeElement));
     const src = playing ? img.dataset.animatedThumb : img.dataset.still;
@@ -401,7 +419,9 @@
   }
   function paintGallery() {
     cards.forEach((card, i) => {
-      const d = decisions[items[i].id];
+      // Beat cards and gallery cards both name their shot by data-index.
+      const item = items[card.dataset.index != null ? Number(card.dataset.index) : i];
+      const d = item && decisions[item.id];
       const tag = card.querySelector(".status-tag");
       if (!tag || !d) return;
       tag.textContent = LABELS[d.state];
@@ -3109,7 +3129,9 @@
       wantOther = panel.querySelector(".want-other"),
       alternative = panel.querySelector("[data-alternative]"),
       other = panel.querySelector(".other-url"),
-      confirm = panel.querySelector(".confirm-review");
+      confirm = panel.querySelector(".confirm-review"),
+      primaryLabel = panel.querySelector(".primary-toggle"),
+      primary = panel.querySelector("[data-primary]");
     let pending = null;
     comment.value = d.comment;
     suggestion.value = d.suggestion;
@@ -3146,7 +3168,24 @@
         ),
       );
       status.textContent = d.state === "pending" ? "" : LABELS[d.state] + (d.updatedAt ? " · saved in this browser" : "");
+      if (d.state !== "approved") d.primary = false;
+      if (primaryLabel) primaryLabel.hidden = d.state !== "approved" || !item.shot;
+      if (primary) primary.checked = d.primary === true;
+      paintPrimaryTags();
     }
+    if (primary)
+      primary.onchange = () => {
+        d.primary = primary.checked;
+        if (d.primary)
+          for (const other of items)
+            if (other.id !== item.id && other.shot === item.shot && decisions[other.id]?.primary) {
+              decisions[other.id].primary = false;
+              decisions[other.id].updatedAt = new Date().toISOString();
+            }
+        d.updatedAt = new Date().toISOString();
+        paint();
+        persist();
+      };
     toggle.onclick = () => {
       pending = null;
       confirm.hidden = true;

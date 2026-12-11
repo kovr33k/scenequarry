@@ -13,12 +13,14 @@ ICON_NEXT = _ICON.format(_CHEVRON.format("m6 3 5 5-5 5"))
 ICON_PLAY = _ICON.format('<path d="M5 3.5v9l7.5-4.5z" fill="currentColor"/>')
 
 
-def render_page(
+def render_page(  # noqa: PLR0913 - page text defaults plus the beat-board switch, all keyword-passed by callers
     items,
     title="Storyboard",
     subtitle="Review clips and leave feedback.",
     note="Approval means you want this clip. Before publishing your video, check each source's license using the original link on its card.",
     extra_html="",
+    *,
+    by_beat=False,
 ):
     def esc(value):
         return escape(str(value or ""), quote=True)
@@ -76,8 +78,18 @@ def render_page(
         '<button type="button" data-storyboard-mode="on" aria-pressed="false">GIF on</button></div>'
         '<label><input type="checkbox" id="pending-only"> Pending only</label></div>'
     )
+    viewer = f"""<div class="tools" id="tools"><div class="selection"><button id="prev" aria-label="Previous shot">{ICON_PREV}</button><select id="select" aria-label="Select shot">{"".join(options)}</select><button id="next" aria-label="Next shot">{ICON_NEXT}</button></div><div class="modes" role="group" aria-label="View"><button data-mode="side" aria-pressed="true">Side by side</button><button data-mode="material" aria-pressed="false">Material only</button></div></div><div class="viewer" id="viewer"></div><div class="caption" id="caption" aria-live="polite"></div>"""
+    flat = f"""<div class="gallery-head"><h2>Storyboard</h2>{gallery_tools}</div><div class="gallery">{"".join(gallery)}</div>"""
+    if by_beat:
+        # The clip viewer opens over the beat list; the flat gallery stays available, folded.
+        viewer = (
+            '<dialog class="shot-dialog" id="shot-dialog" aria-label="Clip review">'
+            '<button type="button" class="dialog-close" data-close-dialog aria-label="Close">Close</button>'
+            f"{viewer}</dialog>"
+        )
+        flat = f'<details class="all-clips"><summary>All collected clips ({len(items)})</summary>{flat}</details>'
     board = (
-        f"""<div class="tools" id="tools"><div class="selection"><button id="prev" aria-label="Previous shot">{ICON_PREV}</button><select id="select" aria-label="Select shot">{"".join(options)}</select><button id="next" aria-label="Next shot">{ICON_NEXT}</button></div><div class="modes" role="group" aria-label="View"><button data-mode="side" aria-pressed="true">Side by side</button><button data-mode="material" aria-pressed="false">Material only</button></div></div><div class="viewer" id="viewer"></div><div class="caption" id="caption" aria-live="polite"></div><div class="gallery-head"><h2>Storyboard</h2>{gallery_tools}</div><div class="gallery">{"".join(gallery)}</div>{"".join(templates)}"""
+        f"""{viewer}{flat}{"".join(templates)}"""
         if items
         else (
             ""

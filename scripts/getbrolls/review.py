@@ -48,6 +48,27 @@ def legacy_review_epoch(candidate):
     ).hexdigest()
 
 
+def _one_primary_per_beat(changes, items, skip):
+    """Two primary clips for one beat is ambiguous: keep both decisions, drop both marks."""
+    updated = {c["id"]: c for c in changes}
+    marked = {}
+    for c in (updated.get(row["id"], row) for row in items):
+        if (c.get("review") or {}).get("primary"):
+            marked.setdefault(c.get("shot"), []).append(c)
+    for shot, clips in marked.items():
+        if len(clips) < 2:  # noqa: PLR2004 - one primary per beat is the rule itself
+            continue
+        for c in clips:
+            if c["id"] in updated:
+                c["review"].pop("primary", None)
+        skip(
+            shot,
+            "primary_conflict",
+            f"Beat {shot} had more than one primary clip; the decisions were kept and the primary "
+            "mark was dropped. Mark one clip as primary and save again.",
+        )
+
+
 def project_id(ledger):
     # Stable when project folder is copied to another reviewer/computer.
     if "project_id" not in ledger.data:
@@ -300,6 +321,9 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
             "at": now(),
             "signature": signature(c),
         }
+        # "Primary for this beat" only means something on an approved clip.
+        if item.get("primary") is True and state == "approved":
+            c["review"]["primary"] = True
         if state == "approved":
             from .rules import allowed
 
@@ -331,6 +355,7 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
             c["state"] = "awaiting_approval"
         item_log.append((c["id"], state))
         changes.append(c)
+    _one_primary_per_beat(changes, ledger.data["items"], skip)
     from .graphics import apply_alignment_review_import, apply_graphics_review_import
 
     graphics_working, graphics_applied, graphics_skipped, graphics_unchanged = apply_graphics_review_import(
