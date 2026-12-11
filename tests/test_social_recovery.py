@@ -299,6 +299,43 @@ class SegmentTransportTests(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 60, "A held pipe must not keep the command waiting")
 
 
+class SegmentLengthTests(unittest.TestCase):
+    """A whole-video scan and an interval ending at the video's last second get a shorter file."""
+
+    def download(self, tmp, delivered, start=0.0, end=60.0, **kwargs):
+        from getbrolls import social
+
+        def fake_run(arguments, **_):
+            Path(arguments[arguments.index("-o") + 1]).write_bytes(b"mp4")
+            return "", []
+
+        target = Path(tmp) / "out.mp4"
+        with (
+            patch.object(social, "run", side_effect=fake_run),
+            patch("getbrolls.media.probe", return_value={"duration_s": delivered, "fps": 25.0}),
+            patch("getbrolls.media.run", return_value=None),
+        ):
+            return social.download_segment("https://www.youtube.com/watch?v=abcdefghijk", target, start, end, **kwargs)
+
+    def test_scan_accepts_a_video_shorter_than_announced(self):
+        from getbrolls import social
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(self.download(tmp, 41.0, tolerant=True).is_file())
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(social.ProviderError):
+            self.download(tmp, 41.0)
+
+    def test_an_interval_ending_at_the_last_second_is_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(self.download(tmp, 9.4, start=50.0, end=60.0).is_file())
+
+    def test_a_longer_file_than_requested_is_still_refused(self):
+        from getbrolls import social
+
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(social.ProviderError):
+            self.download(tmp, 12.0, start=50.0, end=60.0)
+
+
 class SocialErrorTests(unittest.TestCase):
     def test_ip_block_is_reported_without_signed_urls(self):
         import subprocess

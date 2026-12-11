@@ -128,6 +128,29 @@ class AICoreTests(unittest.TestCase):
         with runtime.project_lock(self.project, timeout=0.05):
             self.assertEqual("queued", self.stored()["jobs"][self.job["id"]]["state"])
 
+    def test_a_waiting_command_says_once_that_it_is_waiting(self):
+        import contextlib
+        import io
+
+        err = io.StringIO()
+        with (
+            runtime.project_lock(self.project),
+            contextlib.redirect_stderr(err),
+            self.assertRaisesRegex(ValueError, "Outro comando"),
+            runtime.project_lock(self.project, timeout=0.2, announce=True),
+        ):
+            self.fail("A competing writer must never enter")
+        self.assertEqual(1, err.getvalue().count("Waiting for another command"), err.getvalue())
+        quiet = io.StringIO()
+        with (
+            runtime.project_lock(self.project),
+            contextlib.redirect_stderr(quiet),
+            self.assertRaisesRegex(ValueError, "Outro comando"),
+            runtime.project_lock(self.project, timeout=0.05),
+        ):
+            self.fail("A competing writer must never enter")
+        self.assertEqual("", quiet.getvalue())
+
     def test_cli_commands_wait_for_a_busy_project_within_a_bounded_window(self):
         cases = {None: 600.0, "": 600.0, "5": 5.0, "-3": 0.0, "99999": 3600.0, "soon": 600.0}
         for raw, expected in cases.items():

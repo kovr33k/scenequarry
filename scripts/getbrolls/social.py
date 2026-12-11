@@ -156,12 +156,20 @@ def _classify_ytdlp_error(exc):
     elif _LOGIN_RE.search(detail):
         category = "login_required"
         message = "A fonte exige uma sessão de acesso. Use o navegador autorizado conforme o guia da plataforma."
+    elif "nchallenge" in detail or "n challenge" in detail or "n-challenge" in detail:
+        category = "n_challenge"
+        message = (
+            "YouTube's n-challenge was not solved by this yt-dlp; update it "
+            "(python -m pip install -r requirements.txt) and retry."
+        )
     elif _UNAVAILABLE_RE.search(detail):
         category = "unavailable"
         message = "Vídeo indisponível, privado ou removido."
     else:
         category = "unknown"
-        message = "yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma."
+        message = (
+            "yt-dlp could not extract this source; check that it is still available and follow the platform guide."
+        )
     error = ProviderError(_with_tail(message, stderr))
     # Category returned alongside the error (not attached to it — ProviderError is owned
     # by http.py) so `run()` can log it as `class=` without re-parsing stderr or changing
@@ -672,7 +680,13 @@ def _segment_selection(url, source_url):
     return selection
 
 
-def download_segment(url, target, start, end, *, source_url=None):
+# A video's announced length is rounded; an interval that ends at its last second
+# comes back up to this much shorter.
+SEGMENT_END_SLACK_S = 1.0
+
+
+def download_segment(url, target, start, end, *, source_url=None, tolerant=False):  # noqa: PLR0913 - keyword-only options
+    """`tolerant`: a whole-video scan accepts a file shorter than announced."""
     from .media import probe
     from .media import run as media_run
 
@@ -717,8 +731,13 @@ def download_segment(url, target, start, end, *, source_url=None):
                 "yt-dlp delivered audio without video for this interval; on YouTube a failed n-challenge "
                 "is the usual cause. Update yt-dlp (python -m pip install -r requirements.txt) and retry."
             ) from exc
-        if abs(info["duration_s"] - (end - start)) > max(0.25, 2 / (info["fps"] or 10)):
-            raise ProviderError("O trecho social não corresponde ao intervalo solicitado.")
+        wanted = end - start
+        margin = max(0.25, 2 / (info["fps"] or 10))
+        short_ok = tolerant or wanted - info["duration_s"] <= SEGMENT_END_SLACK_S
+        if info["duration_s"] - wanted > margin or (wanted - info["duration_s"] > margin and not short_ok):
+            raise ProviderError(
+                f"The downloaded section lasts {info['duration_s']:.2f} s, not the requested {wanted:.2f} s."
+            )
         media_run(["ffmpeg", "-v", "error", "-i", str(output), "-f", "null", "-"])
         # Exclusive publication also protects a target created while downloading.
         with output.open("rb") as source, target.open("xb") as dest:

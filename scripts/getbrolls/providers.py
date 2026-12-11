@@ -1052,7 +1052,9 @@ def _nasa_details(ident):
 
 def resolve(url, archive_file=None, catalog_file=None):  # noqa: C901, PLR0912, PLR0911 - existing size; one branch per recognized source host/URL shape
     if not public_url(url):
-        raise ProviderError("Forneça URL pública HTTPS sem credenciais")
+        from .http import url_refusal
+
+        raise ProviderError(url_refusal(url))
     p = urlsplit(url)
     host = p.hostname.lower()
     path = p.path.strip("/")

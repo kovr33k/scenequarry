@@ -147,7 +147,20 @@ class Ledger:
         for c in self.data["items"]:
             if c["id"] == ident:
                 return c
-        raise ValueError("Candidato não encontrado neste projeto.")
+        raise ValueError("Candidato não encontrado neste projeto." + self._other_beat_hint(ident))
+
+    def _other_beat_hint(self, ident):
+        """The same video registered for another beat: say how to reuse it for this one."""
+        base, _, shot = str(ident).partition(":shot:")
+        if not shot:
+            return ""
+        for c in self.data["items"]:
+            if c["id"].partition(":shot:")[0] == base and c.get("source_url"):
+                return (
+                    f" This video is registered as {c['id']}; to use it for beat {shot}, register it for that beat "
+                    f"with `resolve --url {c['source_url']} --shot {shot}`."
+                )
+        return ""
 
     def add(self, c):
         if any(x["id"] == c["id"] for x in self.data["items"]):
@@ -172,6 +185,16 @@ class Ledger:
             return old
         self.data["items"].append(c)
         return c
+
+    def add_hit(self, c):
+        """A search hit: a known id keeps the registered record (resolve or an earlier pass
+        may carry richer provenance and review state) instead of aborting the whole search.
+        Returns (record, already_registered)."""
+        for existing in self.data["items"]:
+            if existing["id"] == c["id"]:
+                return existing, True
+        self.data["items"].append(c)
+        return c, False
 
     def save(self, operation, c=None):
         self.save_many(operation, [c] if c else [])

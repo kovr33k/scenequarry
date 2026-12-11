@@ -293,8 +293,13 @@ FLOW_SUMMARIES = {
     ),
     "resolve": lambda r: f"Registrei o candidato {_identifier(r)}: estado {r.get('state')}.",
     "preview": lambda r: (
-        f"Generated a static reference only for {_identifier(r)}: "
-        f"state {r.get('state')}, approval {(r.get('approval') or {}).get('status')}."
+        (
+            f"Generated a static reference only for {_identifier(r)}: "
+            if (r.get("preview") or {}).get("poster_path")
+            else f"Recorded a reference for {_identifier(r)} without an image file; "
+            "the Storyboard shows the source's embed: "
+        )
+        + f"state {r.get('state')}, approval {(r.get('approval') or {}).get('status')}."
         if r.get("state") == "reference_only"
         else f"Generated the preview for {_identifier(r)}: "
         f"state {r.get('state')}, approval {(r.get('approval') or {}).get('status')}."
@@ -1979,6 +1984,8 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             if not names:
                 return {"items": [], "errors": [], "note": photo_note if media == "image" else video_note}
 
+        known = []
+
         def sweep(query, retry=False):
             """Uma varredura pelos provedores escolhidos, com esta query exata."""
             items, errors, excluded = [], [], 0
@@ -2033,9 +2040,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                         # `status` é do vídeo, não do que o agente experimentou.
                         items.append(c)
                         continue
-                    added = ledger.add(c)
-                    ledger.save("search", added)
-                    items.append(added)
+                    items.append(_register_hit(ledger, c, known))
                 logs.event(
                     _log,
                     logging.INFO,
@@ -2093,6 +2098,8 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         }
         if retry:
             result["retry"] = retry
+        if known:
+            result["already_registered"] = known
         if dry_run:
             result["note"] = (
                 "Busca de diagnóstico: nada foi registrado no projeto. Repita sem "
@@ -2204,11 +2211,11 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             if not args.file:
                 raise ValueError("--source-url/--creator são exclusivos de --file.")
             if args.source_url:
-                from getbrolls.http import public_url
+                from getbrolls.http import public_url, url_refusal
 
                 url = public_url(args.source_url)
                 if not url:
-                    raise ValueError("Fonte deve ser URL HTTPS pública sem credenciais.")
+                    raise ValueError("--source-url: " + url_refusal(args.source_url))
                 c["source_url"] = url
             if args.creator:
                 c["creator"]["name"] = args.creator
@@ -2484,7 +2491,13 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             c["state"] = "reference_only"
             # Sem um arquivo de imagem ninguém decide nada, e `status` nem conta o item
             # como tendo prévia. A miniatura pública da fonte já basta para isso.
-            reference_poster(ledger, c)
+            poster = reference_poster(ledger, c)
+            if args.reference_only and not poster and not c["preview"].get("embed_url"):
+                # Raised before the save: the candidate keeps its earlier state.
+                raise ValueError(
+                    "No static reference could be made: the source offers no public thumbnail or embed. "
+                    "Nothing was changed."
+                )
             preview_mode = "reference_only"
         if c["preview"].get("warning"):
             record_warning("PREVIEW_LIMITATION", c["preview"]["warning"])
@@ -2572,7 +2585,11 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             offset = c.get("local_start_s", 0)
             start = c["segment"]["start_s"] - offset
             end = c["segment"]["end_s"] - offset
-            if start < 0 or (c.get("local_duration_s") is not None and end > c["local_duration_s"] + 0.1):
+            from .social import SEGMENT_END_SLACK_S
+
+            # A section that ends at the video's last second comes back slightly shorter.
+            slack = SEGMENT_END_SLACK_S if (c.get("acquisition") or {}).get("method") == "yt-dlp" else 0.1
+            if start < 0 or (c.get("local_duration_s") is not None and end > c["local_duration_s"] + slack):
                 raise ValueError("Gere uma nova prévia para este intervalo antes da coleta.")
             cut(src, ledger.root / rel, start, end)
         finally:
@@ -3119,12 +3136,37 @@ def _scan_note(start, end, duration, ceiling, has_segment=False):
     )
 
 
+def _register_hit(ledger, c, known):
+    """Save a new search hit; a known id keeps the record registered earlier and is listed in `known`."""
+    added, registered = ledger.add_hit(c)
+    if not registered:
+        ledger.save("search", added)
+    elif added["id"] not in known:
+        known.append(added["id"])
+    return added
+
+
+def _select_catalog_file(c):
+    """Search rows of keyed catalogs carry no file; select it the way `inspect` does."""
+    from . import catalogs
+    from .acquisition import direct_media
+
+    if c["provider"] not in catalogs.NAMES or c.get("media_url"):
+        return
+    fresh = catalogs.refresh(c)
+    if not direct_media(fresh):
+        raise ValueError(fresh["acquisition"].get("restriction") or "Catalog original is unavailable.")
+    c.update(fresh)
+
+
 def scan_candidate(ledger, c, config):  # noqa: C901 - existing size; contact-sheet setup with one branch per cache/state check
     """Contact sheet de baixa resolução do vídeo inteiro; não escolhe intervalo nenhum."""
     from .media import scan_sheet
 
     if c.get("media", {}).get("kind") == "image":
         raise ValueError("Imagem estática não tem o que varrer; gere a prévia normal.")
+    # A scan does not need a manual `inspect` first.
+    _select_catalog_file(c)
     duration = c["media"].get("duration_s")
     if not duration and c["provider"] != "local":
         from .acquisition import direct_media

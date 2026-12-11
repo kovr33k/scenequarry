@@ -225,6 +225,37 @@ def cache_direct_media(ledger, candidate, refresh=True):  # noqa: C901, PLR0915 
     return final
 
 
+# Over-cap originals fall back to a provider transcode no taller than this.
+TRANSCODE_MAX_HEIGHT = 1080
+
+
+def download_https_media(fresh, target, *, fallback=None):
+    """Download the original; when it is over the cap, the tallest Full-HD-or-smaller transcode."""
+    from . import http
+
+    try:
+        http.download(fresh["media_url"], target)
+    except http.DownloadTooLargeError as too_big:
+        rows = [
+            row
+            for row in (fresh.get("representations") or fallback or [])
+            if isinstance(row, dict)
+            and row.get("role") == "derivative"
+            and str(row.get("mime") or "").startswith("video/")
+            and isinstance(row.get("height"), int)
+            and row["height"] <= TRANSCODE_MAX_HEIGHT
+            and row.get("url")
+        ]
+        for row in sorted(rows, key=lambda r: r["height"], reverse=True):
+            try:
+                http.download(row["url"], target)
+            except http.DownloadTooLargeError:
+                continue
+            return row["url"]
+        raise http.ProviderError(str(too_big) + " The provider offers no smaller transcode under the cap.") from None
+    return fresh["media_url"]
+
+
 def prepare_source(ledger, candidate, start, end, tolerant=False):  # noqa: C901, PLR0912, PLR0915 - source-readiness states plus explicit provider access refusal
     """Deixa a mídia de trabalho pronta para [start, end] em tempo da fonte.
 
@@ -281,10 +312,12 @@ def prepare_source(ledger, candidate, start, end, tolerant=False):  # noqa: C901
             from .social import download_segment
 
             media_url = c.get("media_url") if c["provider"] == "ec_audiovisual" else None
+            # Only a scan asks for tolerance; intervals keep the plain call.
+            scan = {"tolerant": True} if tolerant else {}
             if media_url:
-                download_segment(media_url, target, start, end, source_url=c["source_url"])
+                download_segment(media_url, target, start, end, source_url=c["source_url"], **scan)
             else:
-                download_segment(c["source_url"], target, start, end)
+                download_segment(c["source_url"], target, start, end, **scan)
             offset = start
         elif c["acquisition"].get("method") in ("mapillary", "telethon"):
             from .account_catalogs import acquire
@@ -292,19 +325,27 @@ def prepare_source(ledger, candidate, start, end, tolerant=False):  # noqa: C901
             acquire(c, target)
             offset = 0
         elif c["acquisition"].get("method") == "https":
-            from .http import download
             from .providers import refresh
 
             fresh = refresh(c)
             if not fresh.get("media_url"):
                 raise ValueError("Arquivo do provedor não está mais disponível.")
-            download(fresh["media_url"], target)
+            used = download_https_media(fresh, target, fallback=c.get("representations"))
+            if used != fresh["media_url"]:
+                record_warning(
+                    "WORKING_FROM_TRANSCODE",
+                    "The original is over the download cap; this preview works on the provider's smaller "
+                    "transcode " + used + ". Fetch delivers from the same transcode.",
+                )
             offset = 0
         else:
             method = c["acquisition"].get("method")
             raise ValueError(f"Esta fonte requer importação do original local (method={method!r}).")
         info = probe(target)
-        if end - offset > info["duration_s"] + 0.1 and not tolerant:
+        from .social import SEGMENT_END_SLACK_S
+
+        slack = SEGMENT_END_SLACK_S if c["acquisition"].get("method") == "yt-dlp" else 0.1
+        if end - offset > info["duration_s"] + slack and not tolerant:
             raise ValueError("Original não contém o intervalo solicitado.")
         sha = digest(target)
         final = cache / (id_stem(c["id"]) + "-" + sha + ".mp4")

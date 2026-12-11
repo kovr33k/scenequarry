@@ -256,6 +256,15 @@ def _esc(value):
     return html.escape(str(value if value is not None else ""), quote=True)
 
 
+def _rights_text(record):
+    """Rights status, with the licence the source declares; recording permission stays the editor's `permit`."""
+    status = _esc(record.get("rights"))
+    licence = record.get("licence")
+    if licence and record.get("rights") != "permitted":
+        return f"{status} (source licence: {_esc(licence)}; record it with permit)"
+    return status
+
+
 def _raw_hit_items(row):
     if not row["raw_hits"]:
         return ["<li>No raw hits recorded.</li>"]
@@ -263,7 +272,7 @@ def _raw_hit_items(row):
         (
             f'<li class="raw-hit">{_esc(hit.get("title"))} '
             f"<code>{_esc(hit.get('candidate'))}</code> "
-            f"approval {_esc(hit.get('approval'))}, rights {_esc(hit.get('rights'))}</li>"
+            f"approval {_esc(hit.get('approval'))}, rights {_rights_text(hit)}</li>"
         )
         for hit in row["raw_hits"]
     ]
@@ -345,7 +354,7 @@ def _decision_items(row):
     return [
         (
             f'<li class="pending-decision"><code>{_esc(decision["candidate"])}</code> '
-            f"approval {_esc(decision.get('approval'))}, rights {_esc(decision.get('rights'))}</li>"
+            f"approval {_esc(decision.get('approval'))}, rights {_rights_text(decision)}</li>"
         )
         for decision in row["pending_human_decisions"]
     ]

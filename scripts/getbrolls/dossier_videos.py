@@ -350,6 +350,12 @@ def _fold(text):
     return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
 
 
+def _matches(tokens, text):
+    """Query words that begin a word of `text`: "nuclear" finds "nucleares", "ister" never finds "Minister"."""
+    words = re.findall(r"\w+", _fold(text))
+    return {t for t in tokens if any(word.startswith(t) for word in words)}
+
+
 def _transcript_lines(path):
     """[(seconds, text)] from a `[HH:MM:SS]` transcript; headers above the first stamp are skipped."""
     lines, clock = [], None
@@ -386,7 +392,7 @@ def _transcript_hits(entry, tokens):
             )
 
     for clock, line in _transcript_lines(Path(entry["transcript"])):
-        matched = {t for t in tokens if t in _fold(line)}
+        matched = _matches(tokens, line)
         if not matched:
             continue
         if window and clock - window[-1][0] > MERGE_GAP_S:
@@ -403,7 +409,7 @@ def search_pool(pool, query, limit):
         raise ValueError("--search needs at least one word of three or more letters.")
     hits = []
     for entry in pool.values():
-        title_score = sum(1 for t in tokens if t in _fold(entry.get("title") or ""))
+        title_score = len(_matches(tokens, entry.get("title") or ""))
         if title_score:
             hits.append(
                 {

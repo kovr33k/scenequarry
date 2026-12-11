@@ -660,6 +660,10 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 help="Another fragment candidate that is a repost, near-identical trim, or the same shot",
             )
         if name == "search":
+            p.epilog = (
+                "With a saved search-plan for the --shot, record `search-assess` for each planned query "
+                "before the next query on that fragment."
+            )
             p.add_argument(
                 "--resume-history",
                 action="store_true",

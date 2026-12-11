@@ -150,5 +150,21 @@ class DossierVideoTests(unittest.TestCase):
         self.assertEqual(1, len({row["id"]: row for row in result["beats"]}["said-it"]["videos"]))
 
 
+class PoolSearchWordTests(unittest.TestCase):
+    def test_query_words_match_word_starts_not_substrings(self):
+        from getbrolls.dossier_videos import search_pool
+
+        pool = {
+            "a": {"key": "a", "url": "https://www.youtube.com/watch?v=aaaaaaaaaaa", "title": "Prime Minister speech"},
+            "b": {
+                "key": "b",
+                "url": "https://www.youtube.com/watch?v=bbbbbbbbbbb",
+                "title": "Armas nucleares en Europa",
+            },
+        }
+        self.assertEqual([], search_pool(pool, "ister", 10))
+        self.assertEqual(["b"], [hit["key"] for hit in search_pool(pool, "nuclear", 10)])
+
+
 if __name__ == "__main__":
     unittest.main()
