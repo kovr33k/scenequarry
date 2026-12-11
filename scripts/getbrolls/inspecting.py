@@ -22,7 +22,7 @@ _CUE_RE = re.compile(
     r"(?P<end>(?:\d{1,3}:)?\d{1,2}:\d{2}[.,]\d{1,3})"
 )
 _TAG_RE = re.compile(r"<[^>]*>")
-# "00:10 chegada da poeira" / "1:05 — céu laranja": time at the start of the line.
+# "00:10 dust arrives" / "1:05 — orange sky": time at the start of the line.
 _DESCRIPTION_RE = re.compile(r"^\s*\[?((?:\d{1,3}:)?\d{1,2}:\d{2})\]?\s*[-–—:.)]?\s*(?P<text>.+?)\s*$")
 
 
