@@ -870,7 +870,7 @@ class GraphicsStoryboardUiTests(unittest.TestCase):
             page = (Path(tmp) / "brolls" / "review.html").read_text(encoding="utf-8")
             self.assertTrue("<select data-graphics-display" in page, "single-version card keeps the uniform selector")
             self.assertIn("<select data-graphics-compare disabled", page)
-            self.assertIn('class="graphics-vo-status">Без озвучки', page)
+            self.assertIn('class="graphics-vo-status">No voice-over', page)
             self.assertNotIn("Does this graphics version work?", page)
             self.assertIn("Needs changes</button>", page)
             self.assertEqual(1, page.count('<details class="graphics-details">'))

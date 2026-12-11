@@ -7226,7 +7226,7 @@ def storyboard_section(ledger):  # noqa: PLR0915 - One ordered section preserves
         has_vo = isinstance(vo_ref, str) and vo_ref.startswith("previews/")
         parts.append(
             f'<h3 class="graphics-card-title">{_esc(title)}'
-            f'<span class="graphics-vo-status"{" hidden" if has_vo else ""}>Без озвучки</span></h3>'
+            f'<span class="graphics-vo-status"{" hidden" if has_vo else ""}>No voice-over</span></h3>'
         )
         parts.extend(_storyboard_version_tools(complete_versions, current_id))
         details = [f'<span class="timing-basis {_esc(basis)}"{" hidden" if not badge else ""}>{_esc(badge)}</span>']
