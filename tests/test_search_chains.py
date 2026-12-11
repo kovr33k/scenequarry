@@ -248,6 +248,24 @@ class SearchChains(unittest.TestCase):
         self.assertEqual(["commons", "youtube"], [entry["catalog"] for entry in rows["closing"]["catalogs"]])
         self.assertEqual("Narração original do encerramento", rows["closing"]["context"]["narration"])
 
+    def test_plan_without_catalogs_shows_the_saved_chain(self):
+        plan_chain(self.project, ["archive", "commons"])
+        before = (self.project / "brolls" / "manifest.json").read_bytes()
+        shown = call(self.project, "search-plan", "--shot", "opening")
+        self.assertEqual(
+            ["archive", "commons"], [entry["catalog"] for entry in shown["search_progress"][0]["catalogs"]]
+        )
+        self.assertEqual(before, (self.project / "brolls" / "manifest.json").read_bytes())
+
+    def test_search_help_says_planned_queries_need_an_assessment(self):
+        import contextlib
+        import io
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            parse_args(["search", "--help"])
+        self.assertIn("search-assess", out.getvalue())
+
     def test_plan_errors_reject_bad_chains_without_saving(self):
         with self.assertRaisesRegex(OperationError, "one to five"):
             call(self.project, "search-plan", "--shot", "opening")

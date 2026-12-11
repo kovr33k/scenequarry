@@ -72,6 +72,21 @@ def public_url(url):
     return url
 
 
+def url_refusal(url):
+    """Why `public_url` refused a link, in words that point to the way forward."""
+    p = urllib.parse.urlsplit(url) if isinstance(url, str) else None
+    if p is not None and p.scheme == "http" and p.hostname and not (p.username or p.password):
+        return (
+            "Only https links can be downloaded; this one is http. Use an https mirror, "
+            "or download the file yourself and register it with `resolve --file`."
+        )
+    return "A public https link without credentials or signed parameters is required."
+
+
+class DownloadTooLargeError(ProviderError):
+    """The file is larger than the transport cap; a smaller representation may still fit."""
+
+
 # Characters RFC 3986 lets a URL path carry unescaped. "%" joins them so a path that
 # is already percent-encoded is recognised as fine and never encoded a second time.
 PATH_SAFE = "/~:@!$&'()*+,;=-._"
@@ -429,7 +444,7 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
     """Stream only public HTTPS to an exclusive file; remove partials on failure."""
     if not public_url(url):
         logs.event(_logger, logging.WARNING, "request_refused", host=_host_of(url), reason="not_public_url")
-        raise ProviderError("URL de mídia pública sem credenciais obrigatória")
+        raise ProviderError(url_refusal(url))
     host = _host_of(url)
     # Defensive for every host, not only NASA: a path with a space (or any other
     # character outside RFC 3986) would otherwise reach http.client and be refused.
@@ -448,7 +463,7 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
         cap = max_bytes / (1024 * 1024)
         actual = f"{size / (1024 * 1024):.1f} MB" if size else "tamanho acima do teto"
         logs.event(_logger, logging.WARNING, "download_aborted", host=host, reason="size_cap", limit_mb=round(cap))
-        return ProviderError(
+        return DownloadTooLargeError(
             f"Mídia excede limite de download: o arquivo tem {actual} e o teto desta "
             f"coleta é {cap:.0f} MB. Escolha um trecho menor com `preview --start/--end` "
             "antes do `fetch`, ou use uma variante de resolução mais baixa da mesma fonte."
@@ -515,8 +530,11 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
         body = b""
         with contextlib.suppress(OSError, ValueError):
             body = error.read(300)
+        retry_after = _retry_after_seconds((getattr(error, "headers", None) or {}).get("Retry-After"), cap=None)
         error.close()
-        detail = stderr_tail(body.decode("utf-8", errors="replace")) if body else ""
+        text = body.decode("utf-8", errors="replace") if body else ""
+        # An HTML error page is noise in a CLI message; plain-text detail stays.
+        detail = "" if text.lstrip().startswith("<") else stderr_tail(text)
         suffix = f": {detail}" if detail else ""
         logs.event(
             _logger,
@@ -530,6 +548,9 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
             cache="off",
             attempt=1,
         )
+        if error.code == 429:  # noqa: PLR2004 - HTTP 429 Too Many Requests
+            wait = f"retry after {retry_after} s" if retry_after is not None else "wait a few minutes and retry"
+            raise ProviderError(f"Download rate-limited by {host} (HTTP 429); {wait}.") from None
         raise ProviderError(f"Provedor retornou HTTP {error.code} ao baixar mídia{suffix}") from None
     except (urllib.error.URLError, TimeoutError) as error:
         reason = getattr(error, "reason", None) or error

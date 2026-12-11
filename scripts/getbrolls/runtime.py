@@ -190,7 +190,7 @@ def stderr_tail(stderr, limit=6):
 
 
 @contextlib.contextmanager
-def project_lock(project, *, timeout: float = 0):
+def project_lock(project, *, timeout: float = 0, announce: bool = False):
     if not project:
         yield
         return
@@ -198,12 +198,21 @@ def project_lock(project, *, timeout: float = 0):
     root.mkdir(parents=True, exist_ok=True)
     with (root / ".command.lock").open("a+", encoding="utf-8") as lock:
         deadline = time.monotonic() + timeout
+        announced = False
         while True:
             try:
                 _acquire_lock(lock)
                 break
             except BlockingIOError:
                 remaining = deadline - time.monotonic()
+                if announce and not announced and remaining > 0:
+                    # A silent wait of minutes looks like a hang to the person or agent watching.
+                    announced = True
+                    print(
+                        f"Waiting for another command that holds the project lock (up to {timeout:.0f} s)…",
+                        file=sys.stderr,
+                        flush=True,
+                    )
                 if remaining <= 0:
                     raise ValueError(
                         "Outro comando está usando este projeto. Aguarde terminar antes de repetir."
@@ -256,7 +265,7 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
     result = None
     failure = None
     try:
-        with project_lock(None if read_only else project, timeout=command_lock_wait()):
+        with project_lock(None if read_only else project, timeout=command_lock_wait(), announce=True):
             result = execute(args)
             event["status"] = "success"
             if event["warnings"] and isinstance(result, dict):
@@ -288,7 +297,8 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
             )
         elif isinstance(exc, ProviderError):
             event["error_code"] = getattr(exc, "error_code", "INVALID_DATA")
-            event["message"] = redact(exc) + ("" if args.command == "telegram-login" else " Confira docs/RULES.md.")
+            # Provider errors are transport/access facts; the editorial rules template does not fix them.
+            event["message"] = redact(exc)
             current = ACTIVE.get()
             if current is not None:
                 current["warnings"].append({"code": "PROVIDER_ERROR", "message": redact(exc)})

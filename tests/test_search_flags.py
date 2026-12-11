@@ -143,6 +143,25 @@ class DryRun(unittest.TestCase):
             self.assertNotIn("nada foi registrado", result.get("note") or "")
 
 
+class KnownCandidates(unittest.TestCase):
+    """A hit whose id was registered earlier (by resolve or a previous search) must not abort the search."""
+
+    def test_a_known_id_with_other_metadata_keeps_the_registered_record_and_the_rest_are_added(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(providers, "search", return_value=found(1)):
+                audited(args(tmp, shot="abertura"), execute)
+            registered = manifest(tmp)["items"][0]
+            renamed = found(2)
+            renamed[0]["title"] = "Same video, title as the provider returns it now"
+            with patch.object(providers, "search", return_value=renamed):
+                result = audited(args(tmp, shot="abertura"), execute)
+            saved = {c["id"]: c for c in manifest(tmp)["items"]}
+            self.assertEqual(2, len(saved))
+            self.assertEqual(registered["title"], saved[registered["id"]]["title"])
+            self.assertEqual([registered["id"]], result["already_registered"])
+            self.assertEqual(2, len(result["items"]))
+
+
 YTDLP_FLAT = {
     "entries": [
         {

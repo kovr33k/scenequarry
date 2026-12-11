@@ -848,6 +848,7 @@ def _raw_hits(plan, items, shot):
                 "source_url": candidate.get("source_url"),
                 "approval": (candidate.get("approval") or {}).get("status"),
                 "rights": (candidate.get("rights") or {}).get("status"),
+                "licence": (candidate.get("rights") or {}).get("license_name"),
             }
         )
     return hits
@@ -912,6 +913,7 @@ def _pending_decisions(options, items):
                     "option_id": option["option_id"],
                     "approval": approval or "pending",
                     "rights": (candidate.get("rights") or {}).get("status"),
+                    "licence": (candidate.get("rights") or {}).get("license_name"),
                 }
             )
     return pending
@@ -1419,6 +1421,10 @@ def _record_shortfall(ledger, args, fingerprint):
 def plan_command(ledger, args, rules):
     beat, context, fingerprint = _fragment(args.project, args.shot, rules)
     mode = _plan_mode(args)
+    current = ledger.data.get("search_plans", {}).get(args.shot)
+    if mode == "chain" and not getattr(args, "provider", None) and current:
+        # No catalogs named: show the saved chain instead of refusing.
+        return _plan_result(args, current, ledger.data.get("items", []))
     if mode == "advance":
         return _advance(ledger, args, fingerprint)
     if mode == "shortfall":
@@ -1609,7 +1615,7 @@ def _dispatch(ledger, plan, args, rules, query):
         row["narration"] = plan["context"]["narration"]
         row["format"] = format_report(row, rules)
         _annotate_dispatch(row, plan)
-        added.append(ledger.add(row))
+        added.append(ledger.add_hit(row)[0])
     attempt.update(
         status="results" if added else "empty",
         outcome="results" if added else "empty_results",
