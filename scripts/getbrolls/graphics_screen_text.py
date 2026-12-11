@@ -4,8 +4,8 @@ The templates keep the English text as their fallback. A render in another suppo
 language records the language and the exact strings in its frozen props, so a version
 keeps showing what it was rendered with even after the dictionary changes. The
 language comes from BRIEF.md `source.language`, which import-beats fills from the
-approved beat file. Russian is not offered yet: the bundled IBM Plex Sans files carry
-Latin glyphs only, so Cyrillic would fall back to a system font.
+approved beat file. A Russian render also freezes the Cyrillic IBM Plex Sans files, so
+Cyrillic text never falls back to a system font.
 """
 
 import re
@@ -53,8 +53,29 @@ TEXT = {
             "Marcador hueco: ilustración, no un lugar real"
         ),
     },
+    "ru": {
+        "claim_synthetic": "Синтетическое черновое значение",
+        "claim_sourced": "По записанным источникам",
+        "claim_unverified": "Утверждение сценария не проверено",
+        "estimated_timing": "Черновой оценочный тайминг",
+        "estimated_draft": "Черновик · без тайминга озвучки",
+        "timeline_eyebrow": "ХРОНОЛОГИЯ",
+        "timeline_synthetic": "Синтетические вехи",
+        "timeline_sourced": "Даты и подписи по записанным источникам",
+        "timeline_unverified": "Даты сценария не проверены",
+        "timeline_spacing": "Интервалы условные; длительность событий не показана.",
+        "map_eyebrow": "ГЕОГРАФИЯ",
+        "map_synthetic": "Синтетическая география",
+        "map_sourced": "Геометрия выбранных источников; оформление по записанным данным",
+        "map_projection": "Равнопромежуточная проекция; площади не сравниваются.",
+        "map_legend": (
+            "Сплошная: выбранная территория / признанная граница · Янтарный пунктир: заявленная территория · "
+            "Полый маркер: иллюстрация, не реальное место"
+        ),
+    },
 }
 SUPPORTED = tuple(TEXT)
+CYRILLIC = ("ru",)
 
 TEMPLATE_KEYS = {
     "numeric-stat": ("claim_synthetic", "claim_sourced", "claim_unverified", "estimated_timing"),
@@ -83,6 +104,11 @@ def _stock_notes():
             SYNTHETIC_CLAIM_NOTE: "Valor sintético de borrador.",
             UNVERIFIED_CLAIM_NOTE: "Dato del guion sin verificar; no investigado ni publicado como hecho.",
             SOURCED_CLAIM_NOTE: "Según las fuentes registradas para este gráfico.",
+        },
+        "ru": {
+            SYNTHETIC_CLAIM_NOTE: "Синтетическое черновое значение.",
+            UNVERIFIED_CLAIM_NOTE: "Утверждение сценария не проверено; не исследовано и не подаётся как факт.",
+            SOURCED_CLAIM_NOTE: "По записанным источникам для этой графики.",
         },
     }
 

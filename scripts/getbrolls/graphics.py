@@ -84,6 +84,12 @@ FONT_FILES = (
     "ibm-plex-sans-latin-400-normal.woff",
     "ibm-plex-sans-latin-700-normal.woff",
 )
+# Frozen only with Cyrillic screen text; versions without them stay valid.
+CYRILLIC_FONT_FILES = (
+    "ibm-plex-sans-cyrillic-400-normal.woff",
+    "ibm-plex-sans-cyrillic-700-normal.woff",
+)
+FONT_SETS = (FONT_FILES, FONT_FILES + CYRILLIC_FONT_FILES)
 TEMPLATES = {"numeric-stat": "NumericStat", "timeline": "Timeline", "map": "MapScene", "custom": "CustomScene"}
 TIMELINE_TEMPLATE_FILES = (
     "index.jsx",
@@ -1271,6 +1277,19 @@ def _validate_parent_chain(ver_id, versions):
         current = parent
 
 
+def font_files(language):
+    """The IBM Plex Sans files a render freezes: Latin always, Cyrillic for Cyrillic screen text."""
+    from .graphics_screen_text import CYRILLIC
+
+    return FONT_FILES + CYRILLIC_FONT_FILES if language in CYRILLIC else FONT_FILES
+
+
+def _validate_font_hashes(value):
+    _validate_hash_map(value)
+    if not any(set(value) == set(names) for names in FONT_SETS):
+        raise ValueError
+
+
 def _validate_hash_map(value, required_keys=None):
     if not isinstance(value, dict):
         raise ValueError
@@ -1379,8 +1398,10 @@ def _validate_fingerprints(version, assignment, style, props):
     _validate_runtime(runtime)
     if not isinstance(runtime, dict):
         raise ValueError
-    font_keys = FONT_FILES if runtime["kind"] == "remotion" else ()
-    _validate_hash_map(fingerprints.get("fonts"), font_keys)
+    if runtime["kind"] == "remotion":
+        _validate_font_hashes(fingerprints.get("fonts"))
+    else:
+        _validate_hash_map(fingerprints.get("fonts"), ())
     _validate_inputs_map(fingerprints.get("inputs"), _assignment_input_refs(assignment))
     _validate_optional_fingerprints(fingerprints, version, assignment)
 
@@ -4999,10 +5020,10 @@ def _require_templates(names=TEMPLATE_FILES, *, template="numeric-stat", root=No
     return hashes
 
 
-def _font_sources():
+def _font_sources(names=FONT_FILES):
     font_root = PACKAGE_ROOT / "node_modules" / "@fontsource" / "ibm-plex-sans" / "files"
     sources = {}
-    for name in FONT_FILES:
+    for name in names:
         src = font_root / name
         if not src.is_file():
             raise ValueError(
@@ -5449,6 +5470,9 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
     if timeline_reasons:
         raise ValueError("Timeline is not ready: " + "; ".join(timeline_reasons))
     ref_pairs = _confine_refs(ledger.root, _assignment_input_refs(occ), prefixes=INPUT_PREFIXES)
+    from .graphics_screen_text import localize, screen_language
+
+    screen = screen_language(ledger.root.parent)
     font_hashes = {}
     font_sources = {}
     license_src = None
@@ -5466,7 +5490,7 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
             raise ValueError(
                 "scripts/graphics/package.json or package-lock.json is missing; freeze cannot record the actual runtime."
             )
-        font_sources, license_src = _font_sources()
+        font_sources, license_src = _font_sources(font_files(screen["language"]))
         font_hashes = {name: digest(path) for name, path in font_sources.items()}
         browser = _require_browser(status)
     scene_id = occ["scene_id"]
@@ -5485,9 +5509,6 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
     style = copy.deepcopy(
         next(item for item in graphics["style_revisions"] if item["revision"] == occ["style_revision"])
     )
-    from .graphics_screen_text import localize, screen_language
-
-    screen = screen_language(ledger.root.parent)
     props = localize(_clip_props(occ, graphics["profile"]["fps"]), occ["template"], screen["language"])
     input_hashes = {rel: digest(path) for rel, path in ref_pairs}
     mapping = _input_mapping(ref_pairs, input_hashes)

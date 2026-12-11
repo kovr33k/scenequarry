@@ -67,6 +67,11 @@ class ScreenLanguageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual({"language": DEFAULT, "requested": None}, screen_language(_project(tmp, "")))
 
+    def test_russian_is_offered_with_its_own_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual({"language": "ru", "requested": "ru-RU"}, screen_language(_project(tmp, "ru-RU")))
+        self.assertEqual("ХРОНОЛОГИЯ", localize(_props(), "timeline", "ru")["screen_text"]["timeline_eyebrow"])
+
     def test_language_without_template_text_keeps_english_and_says_what_was_asked(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual({"language": DEFAULT, "requested": "fr-FR"}, screen_language(_project(tmp, "fr-FR")))
@@ -122,6 +127,25 @@ class ValidateTests(unittest.TestCase):
         for props in bad_cases:
             with self.assertRaises(ValueError):
                 graphics._validate_clip_props(props)
+
+
+class FontTests(unittest.TestCase):
+    def test_only_cyrillic_text_brings_the_cyrillic_font_files(self):
+        self.assertEqual(graphics.FONT_FILES, graphics.font_files("es"))
+        self.assertEqual(graphics.FONT_FILES + graphics.CYRILLIC_FONT_FILES, graphics.font_files("ru"))
+
+    def test_frozen_versions_accept_either_font_set_and_nothing_else(self):
+        digest = "0" * 64
+        for names in (graphics.FONT_FILES, graphics.FONT_FILES + graphics.CYRILLIC_FONT_FILES):
+            graphics._validate_font_hashes(dict.fromkeys(names, digest))
+        with self.assertRaises(ValueError):
+            graphics._validate_font_hashes(dict.fromkeys(graphics.CYRILLIC_FONT_FILES, digest))
+
+    def test_templates_load_cyrillic_faces_as_optional(self):
+        for name in ("LocalFonts.jsx", "NumericStat.jsx"):
+            source = (ROOT / "scripts" / "graphics" / "src" / name).read_text(encoding="utf-8")
+            self.assertIn("cyrillic", source, name)
+            self.assertIn("allSettled", source, name)
 
 
 class TemplateFallbackTests(unittest.TestCase):
