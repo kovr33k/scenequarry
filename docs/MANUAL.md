@@ -2,496 +2,496 @@
 type: documentation
 status: current
 created: 2026-09-23
-updated: 2026-11-12
+updated: 2026-12-12
 tags: [scenequarry, manual, tutorial, commands]
 ---
 
 # 🎬 SceneQuarry: manual + tutorial
 
-Versão 2.5.0. Feito pra **videomaker que está começando a mexer com código**.
+Version 2.5.0. Made for **video makers who are just starting to touch code**.
 
-Você pede o B-roll, vê a prévia, aprova, e **só o trecho aprovado** é baixado, com a fonte anotada.
+You ask for the B-roll, watch the preview, approve it, and **only the approved excerpt** is downloaded, with its source recorded.
 
-## ⚡ Se ler só isso, já dá pra usar
+## ⚡ If you read only this, you can already use it
 
-- 💬 **No Claude Code, é só pedir:** `/scenequarry` + o que você precisa + a pasta do vídeo. O agente roda os comandos por você.
-- 🔒 **Nada é baixado sem duas coisas:** você **aprovar** o trecho e **registrar os direitos** de uso.
-- 🧭 **Se perdeu?** Peça `/scenequarry-status` (ou rode o `status`). Ele diz o próximo passo.
+- 💬 **In Claude Code, just ask:** `/scenequarry` + what you need + the video's folder. The agent runs the commands for you.
+- 🔒 **Nothing is downloaded without two things:** you **approve** the excerpt and **record the usage rights**.
+- 🧭 **Lost?** Ask for `/scenequarry-status` (or run `status`). It tells you the next step.
 
-## 📖 Dicionário rápido
+## 📖 Quick dictionary
 
-**Do vídeo:**
+**About the video:**
 
-| Palavra | O que é | Pensa assim |
+| Word | What it is | Think of it as |
 |---|---|---|
-| **Projeto** | A pasta do seu vídeo (`--project`) | A pasta do projeto no Premiere/DaVinci |
-| **Beat** | Um momento do vídeo que precisa de B-roll | Um marcador na timeline |
-| **Candidato** | Um vídeo encontrado que *pode* servir | Um clipe no bin, ainda não usado |
-| **ID** | O código do candidato (ex.: `youtube:abc123`) | O nome do clipe |
-| **Trecho** | O pedaço que você quer, em segundos | O in e o out |
+| **Project** | Your video's folder (`--project`) | The project folder in Premiere/DaVinci |
+| **Beat** | A moment of the video that needs B-roll | A marker on the timeline |
+| **Candidate** | A video found that *may* work | A clip in the bin, not used yet |
+| **ID** | The candidate's code (e.g. `youtube:abc123`) | The clip's name |
+| **Excerpt** | The piece you want, in seconds | The in and the out |
 
-**Do código:**
+**About the code:**
 
-| Palavra | O que é |
+| Word | What it is |
 |---|---|
-| **Terminal** | A janela onde você digita comandos. No Mac: app *Terminal*. No Windows: *PowerShell* |
-| **Comando** | Uma linha que você cola no terminal e aperta Enter |
-| **Flag** | As opções que começam com `--`. Ex.: `--project` diz *qual* projeto |
-| **JSON** | O formato da resposta. Um texto organizado em `"chave": valor`, que tanto você quanto um script conseguem ler |
-| **Script** | Um arquivo com vários comandos em sequência, que roda sozinho |
+| **Terminal** | The window where you type commands. On the Mac: the *Terminal* app. On Windows: *PowerShell* |
+| **Command** | A line you paste into the terminal and press Enter |
+| **Flag** | The options that start with `--`. E.g. `--project` says *which* project |
+| **JSON** | The answer's format. Text organized as `"key": value`, which both you and a script can read |
+| **Script** | A file with several commands in sequence, which runs on its own |
 
-## 🧭 O caminho inteiro em 8 passos
+## 🧭 The whole path in 8 steps
 
 ```text
-1 🩺 conferir → 2 📝 planejar → 3 🔎 buscar → 4 👀 prévia
-                                                   ↓
-8 📦 entregar ← 7 ⬇️ baixar ← 6 📄 direitos ← 5 ✅ aprovar
+1 🩺 check → 2 📝 plan → 3 🔎 search → 4 👀 preview
+                                              ↓
+8 📦 deliver ← 7 ⬇️ download ← 6 📄 rights ← 5 ✅ approve
 ```
 
-É igual a um fluxo de edição: **ingest → seleção → aprovação do cliente → export**.
+It is just like an editing workflow: **ingest → selection → client approval → export**.
 
-## 🚀 Tutorial: seu primeiro B-roll em 5 minutos
+## 🚀 Tutorial: your first B-roll in 5 minutes
 
-Usa a NASA, que não pede chave. **Rode um por vez, na ordem.**
+It uses NASA, which asks for no key. **Run one at a time, in order.**
 
-**Como ler os blocos de código:**
-- Linha que começa com `#` é **explicação**: não precisa copiar.
-- Troque `/caminho/meu-video` pela pasta do seu vídeo e `<ID>` pelo código que a busca devolver. **Mantenha as aspas.**
-- Rode **dentro da pasta da skill** (onde está o `scripts/gb.py`). Instalou como plugin do Claude Code? A pasta é a do plugin: veja [instalação](GUIDE.md#installation).
-- No Windows, escreva `python` no lugar de `python3`.
+**How to read the code blocks:**
+- A line that starts with `#` is an **explanation**: no need to copy it.
+- Replace `/path/my-video` with your video's folder and `<ID>` with the code the search returns. **Keep the quotes.**
+- Run **inside the skill folder** (where `scripts/gb.py` is). Installed it as a Claude Code plugin? The folder is the plugin's: see [installation](GUIDE.md#installation).
+- On Windows, write `python` instead of `python3`.
 
 ```bash
-# ── PASSO 1: BUSCAR ─────────────────────────────────────────
-# O QUE FAZ: procura 3 vídeos do lançamento do Artemis no acervo da NASA.
-# VOCÊ RECEBE: uma lista. Cada item tem um "id". Copie o id do que quiser.
-python3 scripts/gb.py search --provider nasa --query "Artemis launch" --limit 3 --project /caminho/meu-video
+# ── STEP 1: SEARCH ──────────────────────────────────────────
+# WHAT IT DOES: looks for 3 videos of the Artemis launch in NASA's collection.
+# YOU GET: a list. Each item has an "id". Copy the id of the one you want.
+python3 scripts/gb.py search --provider nasa --query "Artemis launch" --limit 3 --project /path/my-video
 
-# ── PASSO 2: PRÉVIA ─────────────────────────────────────────
-# O QUE FAZ: gera um GIF do segundo 0 ao 4 desse vídeo.
-# VOCÊ RECEBE: o GIF e uma folha de quadros em brolls/previews/.
-python3 scripts/gb.py preview --candidate "<ID>" --start 0 --end 4 --project /caminho/meu-video
+# ── STEP 2: PREVIEW ─────────────────────────────────────────
+# WHAT IT DOES: generates a GIF from second 0 to 4 of that video.
+# YOU GET: the GIF and a contact sheet in brolls/previews/.
+python3 scripts/gb.py preview --candidate "<ID>" --start 0 --end 4 --project /path/my-video
 
-# ── PASSO 3: STORYBOARD ─────────────────────────────────────
-# O QUE FAZ: monta a página de aprovação e abre no navegador.
-# VOCÊ RECEBE: um link. Abra, clique em Aprovar e depois em "Salvar decisões".
-python3 scripts/gb.py review --project /caminho/meu-video
-python3 scripts/gb.py serve --background --project /caminho/meu-video
+# ── STEP 3: STORYBOARD ──────────────────────────────────────
+# WHAT IT DOES: builds the approval page and opens it in the browser.
+# YOU GET: a link. Open it, click Approve and then "Save decisions".
+python3 scripts/gb.py review --project /path/my-video
+python3 scripts/gb.py serve --background --project /path/my-video
 
-# ── PASSO 4: TRAZER A APROVAÇÃO ─────────────────────────────
-# O QUE FAZ: lê o que você salvou no navegador e fecha a página.
-python3 scripts/gb.py import-review --by "Seu nome" --project /caminho/meu-video
-python3 scripts/gb.py serve --stop --project /caminho/meu-video
+# ── STEP 4: BRING THE APPROVAL IN ───────────────────────────
+# WHAT IT DOES: reads what you saved in the browser and closes the page.
+python3 scripts/gb.py import-review --by "Your name" --project /path/my-video
+python3 scripts/gb.py serve --stop --project /path/my-video
 
-# ── PASSO 5: DIREITOS ───────────────────────────────────────
-# O QUE FAZ: registra os termos de uso padrão da NASA para esse vídeo.
-python3 scripts/gb.py permit --candidate "<ID>" --preset nasa --project /caminho/meu-video
+# ── STEP 5: RIGHTS ──────────────────────────────────────────
+# WHAT IT DOES: records NASA's standard usage terms for that video.
+python3 scripts/gb.py permit --candidate "<ID>" --preset nasa --project /path/my-video
 
-# ── PASSO 6: BAIXAR E ENTREGAR ──────────────────────────────
-# O QUE FAZ: corta só o trecho aprovado, confere o arquivo e organiza.
-# VOCÊ RECEBE: a pasta entrega/, pronta pra arrastar pro editor.
-python3 scripts/gb.py fetch --candidate "<ID>" --project /caminho/meu-video
-python3 scripts/gb.py verify --project /caminho/meu-video
-python3 scripts/gb.py deliver --project /caminho/meu-video
+# ── STEP 6: DOWNLOAD AND DELIVER ────────────────────────────
+# WHAT IT DOES: cuts only the approved excerpt, checks the file and organizes it.
+# YOU GET: the entrega/ folder, ready to drag into the editor.
+python3 scripts/gb.py fetch --candidate "<ID>" --project /path/my-video
+python3 scripts/gb.py verify --project /path/my-video
+python3 scripts/gb.py deliver --project /path/my-video
 ```
 
-✅ **Pronto:** o corte está em `entrega/`, com um `ORIGEM.md` dizendo de onde veio. Como este teste não usou BRIEF, ele cai na pasta `00-sem-beat/`.
+✅ **Done:** the cut is in `entrega/`, with an `ORIGEM.md` saying where it came from. Since this test used no BRIEF, it lands in the `00-sem-beat/` folder.
 
 ---
 
-# 📚 Todos os comandos, passo a passo
+# 📚 Every command, step by step
 
-Consulte quando precisar. Cada bloco é um passo do caminho.
+Look things up when you need them. Each block is one step of the path.
 
-## 1 🩺 Conferir
+## 1 🩺 Check
 
-> 💬 **No chat:** `/scenequarry-setup` instala e confere · `/scenequarry-status` diz onde você parou.
+> 💬 **In the chat:** `/scenequarry-setup` installs and checks · `/scenequarry-status` says where you stopped.
 
 ```bash
 # ── providers ───────────────────────────────────────────────
-# O QUE FAZ: lista de onde dá pra puxar vídeo (YouTube, NASA, Pexels…).
-# VOCÊ RECEBE: cada fonte, se está ligada e se precisa de chave de API.
-# QUANDO USAR: pra saber quais fontes estão disponíveis na sua máquina.
+# WHAT IT DOES: lists where video can be pulled from (YouTube, NASA, Pexels…).
+# YOU GET: each source, whether it is on and whether it needs an API key.
+# WHEN TO USE: to know which sources are available on your machine.
 python3 scripts/gb.py providers
 
 # ── doctor ──────────────────────────────────────────────────
-# O QUE FAZ: confere se FFmpeg, Node, yt-dlp e o resto estão instalados.
-# VOCÊ RECEBE: o que está ok e o que falta, com o nome do que instalar.
-# QUANDO USAR: na primeira vez e sempre que algo der erro.
-# DEU CERTO QUANDO: "summary.missing" vem vazio: [].
+# WHAT IT DOES: checks that FFmpeg, Node, yt-dlp and the rest are installed.
+# YOU GET: what is fine and what is missing, with the name of what to install.
+# WHEN TO USE: the first time and whenever something fails.
+# IT WORKED WHEN: "summary.missing" comes back empty: [].
 python3 scripts/gb.py doctor
 
 # ── doctor --live ───────────────────────────────────────────
-# O QUE FAZ: igual ao doctor, mas faz buscas de teste de verdade nas fontes.
-# ATENÇÃO: gasta cota das APIs pagas por uso (Pexels, Pixabay).
+# WHAT IT DOES: like doctor, but runs real test searches on the sources.
+# CAREFUL: it spends quota of the pay-per-use APIs (Pexels, Pixabay).
 python3 scripts/gb.py doctor --live
 
 # ── status ──────────────────────────────────────────────────
-# O QUE FAZ: mostra em que etapa o projeto está.
-# VOCÊ RECEBE: quantos candidatos, prévias, aprovados, baixados…
-#              e o PRÓXIMO COMANDO já pronto pra copiar (em "summary.do").
-# QUANDO USAR: sempre que se perder. Só lê, não altera nada.
-python3 scripts/gb.py status --project /caminho/meu-video
+# WHAT IT DOES: shows which stage the project is at.
+# YOU GET: how many candidates, previews, approvals, downloads…
+#          and the NEXT COMMAND ready to copy (in "summary.do").
+# WHEN TO USE: whenever you get lost. It only reads; it changes nothing.
+python3 scripts/gb.py status --project /path/my-video
 ```
 
-## 2 📝 Planejar (opcional, mas recomendado)
+## 2 📝 Plan (optional, but recommended)
 
-> Pensa como a **pré-produção**: RULES é o padrão do canal, BRIEF é o roteiro deste vídeo.
-> 💬 **No chat:** `/scenequarry-brief` faz uma entrevista de até 7 perguntas e escreve o BRIEF por você.
+> Think of it as **pre-production**: RULES is the channel's standard, BRIEF is this video's script.
+> 💬 **In the chat:** `/scenequarry-brief` runs an interview of up to 7 questions and writes the BRIEF for you.
 
 ```bash
 # ── init-rules ──────────────────────────────────────────────
-# O QUE FAZ: cria o arquivo RULES.md na pasta do projeto.
-# DENTRO DELE: formato do vídeo, fontes preferidas e sites bloqueados.
-# --format: reels (vertical 9:16) · horizontal (16:9) · native (formato original)
-# QUANDO USAR: uma vez, no começo do projeto.
-python3 scripts/gb.py init-rules --format reels --project /caminho/meu-video
+# WHAT IT DOES: creates the RULES.md file in the project folder.
+# INSIDE IT: the video format, preferred sources and blocked sites.
+# --format: reels (vertical 9:16) · horizontal (16:9) · native (original format)
+# WHEN TO USE: once, at the start of the project.
+python3 scripts/gb.py init-rules --format reels --project /path/my-video
 
 # ── rules ───────────────────────────────────────────────────
-# O QUE FAZ: mostra as regras que estão valendo agora neste projeto.
-python3 scripts/gb.py rules --project /caminho/meu-video
+# WHAT IT DOES: shows the rules in force right now in this project.
+python3 scripts/gb.py rules --project /path/my-video
 
 # ── init-brief ──────────────────────────────────────────────
-# O QUE FAZ: cria o BRIEF.md, o plano do vídeo dividido em beats.
-# DEPOIS: abra e preencha (veja "📐 Os arquivos que você edita" lá embaixo).
-python3 scripts/gb.py init-brief --project /caminho/meu-video
+# WHAT IT DOES: creates BRIEF.md, the video's plan divided into beats.
+# AFTERWARDS: open and fill it in (see "📐 The files you edit" further down).
+python3 scripts/gb.py init-brief --project /path/my-video
 
 # ── brief ───────────────────────────────────────────────────
-# O QUE FAZ: lê o BRIEF e, pra cada beat, monta o comando de busca pronto.
-# VOCÊ RECEBE: os beats, o que falta cobrir e os comandos pra copiar.
-python3 scripts/gb.py brief --project /caminho/meu-video
+# WHAT IT DOES: reads the BRIEF and, for each beat, builds the ready search command.
+# YOU GET: the beats, what is left to cover and the commands to copy.
+python3 scripts/gb.py brief --project /path/my-video
 
 # ── brief --validate ────────────────────────────────────────
-# O QUE FAZ: só confere se o BRIEF está preenchido certo.
-# VOCÊ RECEBE: a lista de erros, ou nada se estiver tudo certo.
-# QUANDO USAR: toda vez que editar o BRIEF na mão.
-python3 scripts/gb.py brief --validate --project /caminho/meu-video
+# WHAT IT DOES: only checks that the BRIEF is filled in correctly.
+# YOU GET: the list of errors, or nothing if everything is right.
+# WHEN TO USE: every time you edit the BRIEF by hand.
+python3 scripts/gb.py brief --validate --project /path/my-video
 
 # ── brief --beat ────────────────────────────────────────────
-# O QUE FAZ: mostra um beat só, com o comando pronto dele.
-# O ID DO BEAT é o "id" que está no BRIEF (ex.: "abertura").
-python3 scripts/gb.py brief --beat "<ID_DO_BEAT>" --project /caminho/meu-video
+# WHAT IT DOES: shows a single beat, with its ready command.
+# THE BEAT ID is the "id" in the BRIEF (e.g. "opening").
+python3 scripts/gb.py brief --beat "<BEAT_ID>" --project /path/my-video
 ```
 
-## 3 🔎 Buscar
+## 3 🔎 Search
 
-> Aqui é o **ingest**: cada resultado entra no projeto como candidato. **Nada é baixado ainda.**
-> 💡 Busque com **poucas palavras** e **no idioma do vídeo** (vídeo gringo, busca em inglês).
+> This is the **ingest**: each result enters the project as a candidate. **Nothing is downloaded yet.**
+> 💡 Search with **few words** and **in the video's language** (a foreign video, search in English).
 
 ```bash
 # ── search ──────────────────────────────────────────────────
-# O QUE FAZ: pesquisa na fonte e salva os resultados como candidatos.
+# WHAT IT DOES: searches the source and saves the results as candidates.
 # --provider: youtube · nasa · commons · pexels · pixabay
-# --limit: quantos resultados (padrão 8).
-# VOCÊ RECEBE: uma lista ("items"). Cada item tem "id", título, canal e duração.
-python3 scripts/gb.py search --provider youtube --query "Sua busca" --project /caminho/meu-video
+# --limit: how many results (default 8).
+# YOU GET: a list ("items"). Each item has an "id", title, channel and duration.
+python3 scripts/gb.py search --provider youtube --query "Your search" --project /path/my-video
 
 # ── search --shot ───────────────────────────────────────────
-# O QUE FAZ: igual, mas já liga os resultados a um beat do BRIEF.
-# POR QUE: assim a entrega sai organizada por beat no final.
-python3 scripts/gb.py search --provider youtube --query "Sua busca" --shot "<ID_DO_BEAT>" --project /caminho/meu-video
+# WHAT IT DOES: the same, but links the results to a BRIEF beat right away.
+# WHY: so the delivery comes out organized by beat at the end.
+python3 scripts/gb.py search --provider youtube --query "Your search" --shot "<BEAT_ID>" --project /path/my-video
 
 # ── search --dry-run ────────────────────────────────────────
-# O QUE FAZ: só espia o resultado, sem salvar nada no projeto.
-# QUANDO USAR: pra testar se a busca está boa antes de valer.
-python3 scripts/gb.py search --provider youtube --query "Sua busca" --dry-run --project /caminho/meu-video
+# WHAT IT DOES: only peeks at the result, saving nothing in the project.
+# WHEN TO USE: to test whether the search is good before it counts.
+python3 scripts/gb.py search --provider youtube --query "Your search" --dry-run --project /path/my-video
 
 # ── resolve --url ───────────────────────────────────────────
-# O QUE FAZ: registra um vídeo pelo link, sem precisar buscar.
-# VALE PARA: YouTube · Instagram · TikTok · Wikimedia Commons · NASA
-# QUANDO USAR: quando você já sabe exatamente qual vídeo quer.
-python3 scripts/gb.py resolve --url "URL_PUBLICA" --project /caminho/meu-video
+# WHAT IT DOES: registers a video by its link, with no search needed.
+# WORKS FOR: YouTube · Instagram · TikTok · Wikimedia Commons · NASA
+# WHEN TO USE: when you already know exactly which video you want.
+python3 scripts/gb.py resolve --url "PUBLIC_URL" --project /path/my-video
 
 # ── resolve --file ──────────────────────────────────────────
-# O QUE FAZ: registra um vídeo ou imagem que já está no seu computador.
-# DICA: use --creator "Autor" e --source-url "link" pra anotar a origem.
-python3 scripts/gb.py resolve --file "/caminho/arquivo.mp4" --project /caminho/meu-video
+# WHAT IT DOES: registers a video or image that is already on your computer.
+# TIP: use --creator "Author" and --source-url "link" to record the origin.
+python3 scripts/gb.py resolve --file "/path/file.mp4" --project /path/my-video
 
 # ── inspect --candidate ─────────────────────────────────────
-# O QUE FAZ: raio-x do vídeo: duração, capítulos e legendas.
-# QUANDO USAR: antes de escolher o trecho, pra não assistir tudo.
-python3 scripts/gb.py inspect --candidate "<ID>" --project /caminho/meu-video
+# WHAT IT DOES: an x-ray of the video: duration, chapters and captions.
+# WHEN TO USE: before choosing the excerpt, so you do not watch it all.
+python3 scripts/gb.py inspect --candidate "<ID>" --project /path/my-video
 
 # ── inspect --url --query ───────────────────────────────────
-# O QUE FAZ: procura pela legenda em que minuto falam do assunto.
-# VOCÊ RECEBE: os trechos mais prováveis, com início e fim em segundos.
-# QUANDO USAR: vídeo de 1 hora e você só precisa de 5 segundos dele.
-python3 scripts/gb.py inspect --url "URL_PUBLICA" --query "O que encontrar no video" --project /caminho/meu-video
+# WHAT IT DOES: searches the captions for the minute where the subject comes up.
+# YOU GET: the most likely excerpts, with start and end in seconds.
+# WHEN TO USE: a 1-hour video when you only need 5 seconds of it.
+python3 scripts/gb.py inspect --url "PUBLIC_URL" --query "What to find in the video" --project /path/my-video
 
 # ── browser-plan ────────────────────────────────────────────
-# O QUE FAZ: planeja o print de uma página (notícia, site) pelo navegador.
-# QUANDO USAR: quando o B-roll é uma manchete ou uma tela de site.
-python3 scripts/gb.py browser-plan --url "URL_DA_PAGINA" --project /caminho/meu-video
+# WHAT IT DOES: plans a screenshot of a page (news, site) through the browser.
+# WHEN TO USE: when the B-roll is a headline or a website screen.
+python3 scripts/gb.py browser-plan --url "PAGE_URL" --project /path/my-video
 ```
 
-## 4 👀 Prévia e Storyboard
+## 4 👀 Preview and Storyboard
 
-> É o **offline**: você vê o trecho em movimento, leve, antes de baixar em alta.
-> 💬 **No chat:** `/scenequarry-review` monta, manda o link e importa suas decisões.
+> This is the **offline edit**: you see the excerpt in motion, lightweight, before downloading it in high quality.
+> 💬 **In the chat:** `/scenequarry-review` builds it, sends the link and imports your decisions.
 
 ```bash
 # ── preview ─────────────────────────────────────────────────
-# O QUE FAZ: gera o GIF do trecho escolhido (aqui, do segundo 10 ao 15).
-# LIMITE: no máximo 10 segundos por prévia.
-# OPCIONAIS: --narration (a fala do roteiro) e --reason (por que escolheu).
-#            Os dois aparecem no Storyboard pra quem for aprovar.
-# VOCÊ RECEBE: GIF, pôster e folha de quadros em brolls/previews/.
-python3 scripts/gb.py preview --candidate "<ID>" --start 10 --end 15 --narration "Fala exata do roteiro" --reason "Motivo da escolha" --project /caminho/meu-video
+# WHAT IT DOES: generates the GIF of the chosen excerpt (here, from second 10 to 15).
+# LIMIT: at most 10 seconds per preview.
+# OPTIONAL: --narration (the script's line) and --reason (why you chose it).
+#           Both appear in the Storyboard for whoever approves.
+# YOU GET: GIF, poster and contact sheet in brolls/previews/.
+python3 scripts/gb.py preview --candidate "<ID>" --start 10 --end 15 --narration "Exact script line" --reason "Reason for the choice" --project /path/my-video
 
 # ── preview --scan ──────────────────────────────────────────
-# O QUE FAZ: gera uma folha com quadros do vídeo inteiro, cada um com o tempo.
-# QUANDO USAR: pra achar o in/out certo e depois gerar o GIF só dele.
-python3 scripts/gb.py preview --candidate "<ID>" --scan --project /caminho/meu-video
+# WHAT IT DOES: generates a sheet with frames of the whole video, each with its time.
+# WHEN TO USE: to find the right in/out and then generate the GIF of only that.
+python3 scripts/gb.py preview --candidate "<ID>" --scan --project /path/my-video
 
 # ── preview --reference-only ────────────────────────────────
-# O QUE FAZ: gera só uma imagem parada de referência, sem baixar o vídeo.
-python3 scripts/gb.py preview --candidate "<ID>" --reference-only --project /caminho/meu-video
+# WHAT IT DOES: generates only a still reference image, without downloading the video.
+python3 scripts/gb.py preview --candidate "<ID>" --reference-only --project /path/my-video
 
 # ── review ──────────────────────────────────────────────────
-# O QUE FAZ: monta o Storyboard (brolls/review.html) com todas as prévias.
-# QUANDO USAR: depois de gerar as prévias.
-python3 scripts/gb.py review --project /caminho/meu-video
+# WHAT IT DOES: builds the Storyboard (brolls/review.html) with every preview.
+# WHEN TO USE: after generating the previews.
+python3 scripts/gb.py review --project /path/my-video
 
 # ── serve --background ──────────────────────────────────────
-# O QUE FAZ: abre o Storyboard no navegador.
-# VOCÊ RECEBE: um link, em "urls". Normalmente http://localhost:8767/review.html;
-#              se a porta estiver ocupada, vem outra. Use o link que aparecer.
-# NA PÁGINA: em cada trecho → Aprovar · Pedir ajuste · Reprovar.
-#            No fim → "Salvar decisões".
-# ATENÇÃO: abra PELO LINK e salve ANTES de fechar a aba.
-python3 scripts/gb.py serve --background --project /caminho/meu-video
+# WHAT IT DOES: opens the Storyboard in the browser.
+# YOU GET: a link, in "urls". Usually http://localhost:8767/review.html;
+#          if the port is taken, you get another one. Use the link that appears.
+# ON THE PAGE: on each excerpt → Approve · Ask for an adjustment · Reject.
+#              At the end → "Save decisions".
+# CAREFUL: open it THROUGH THE LINK and save BEFORE closing the tab.
+python3 scripts/gb.py serve --background --project /path/my-video
 
 # ── serve --stop ────────────────────────────────────────────
-# O QUE FAZ: fecha o Storyboard.
-python3 scripts/gb.py serve --stop --project /caminho/meu-video
+# WHAT IT DOES: closes the Storyboard.
+python3 scripts/gb.py serve --stop --project /path/my-video
 ```
 
-## 5 ✅ Aprovar
+## 5 ✅ Approve
 
-> É a **aprovação do cliente**. Primeira trava: sem ela, nada baixa.
+> This is the **client approval**. The first lock: without it, nothing downloads.
 
 ```bash
 # ── import-review ───────────────────────────────────────────
-# O QUE FAZ: traz pro projeto o que você decidiu no Storyboard.
-# --by: seu nome, que fica registrado como quem aprovou.
-# QUANDO USAR: logo depois de clicar em "Salvar decisões".
-python3 scripts/gb.py import-review --by "Seu nome" --project /caminho/meu-video
+# WHAT IT DOES: brings into the project what you decided in the Storyboard.
+# --by: your name, recorded as whoever approved.
+# WHEN TO USE: right after clicking "Save decisions".
+python3 scripts/gb.py import-review --by "Your name" --project /path/my-video
 
 # ── import-review --file ────────────────────────────────────
-# O QUE FAZ: igual, escolhendo um arquivo de decisões específico.
-# QUANDO USAR: se salvou mais de uma vez e quer uma versão anterior.
-python3 scripts/gb.py import-review --file "/caminho/decisoes.json" --by "Seu nome" --project /caminho/meu-video
+# WHAT IT DOES: the same, choosing a specific decisions file.
+# WHEN TO USE: if you saved more than once and want an earlier version.
+python3 scripts/gb.py import-review --file "/path/decisions.json" --by "Your name" --project /path/my-video
 
 # ── approve ─────────────────────────────────────────────────
-# O QUE FAZ: aprova um trecho sem abrir o Storyboard.
-# REGISTRA: quem aprovou (--by) e a frase exata da aprovação (--statement).
-# APROVAR TUDO: troque --candidate "<ID>" por --all
-#               (só se você viu todas as prévias).
-python3 scripts/gb.py approve --candidate "<ID>" --by "Seu nome" --channel chat --statement "Frase exata da aprovacao recebida" --project /caminho/meu-video
+# WHAT IT DOES: approves an excerpt without opening the Storyboard.
+# RECORDS: who approved (--by) and the approval's exact sentence (--statement).
+# APPROVE EVERYTHING: replace --candidate "<ID>" with --all
+#                     (only if you saw every preview).
+python3 scripts/gb.py approve --candidate "<ID>" --by "Your name" --channel chat --statement "Exact sentence of the approval received" --project /path/my-video
 
 # ── reject ──────────────────────────────────────────────────
-# O QUE FAZ: descarta o candidato e guarda o motivo.
-# POR QUE O MOTIVO: daqui a meses você sabe por que aquele trecho saiu.
-python3 scripts/gb.py reject --candidate "<ID>" --reason "Motivo do descarte" --project /caminho/meu-video
+# WHAT IT DOES: discards the candidate and keeps the reason.
+# WHY THE REASON: months from now you will know why that excerpt was dropped.
+python3 scripts/gb.py reject --candidate "<ID>" --reason "Reason for discarding" --project /path/my-video
 ```
 
-## 6 📄 Direitos de uso
+## 6 📄 Usage rights
 
-> Segunda trava. Registra **de quem é o material**. **Escolha UMA das três opções.**
-> ⚠️ A ferramenta só **registra**. Ela não confere licença. Quem responde pelo uso é você.
+> The second lock. It records **whose material it is**. **Choose ONE of the three options.**
+> ⚠️ The tool only **records**. It does not check licenses. You answer for the use.
 
 ```bash
-# ── Opção A: permit --evidence ──────────────────────────────
-# O QUE FAZ: registra as condições que você leu na página da fonte.
-# QUANDO USAR: você foi na página do vídeo e viu a licença.
-python3 scripts/gb.py permit --candidate "<ID>" --evidence "Condições de uso reais dessa fonte" --project /caminho/meu-video
+# ── Option A: permit --evidence ─────────────────────────────
+# WHAT IT DOES: records the conditions you read on the source's page.
+# WHEN TO USE: you went to the video's page and saw the license.
+python3 scripts/gb.py permit --candidate "<ID>" --evidence "Real usage conditions of this source" --project /path/my-video
 
-# ── Opção B: permit --preset ────────────────────────────────
-# O QUE FAZ: usa o texto de termos padrão da fonte.
-# VALORES: youtube · nasa · commons · pexels · pixabay
-# ATENÇÃO: mesmo assim, confira a página do vídeo.
-python3 scripts/gb.py permit --candidate "<ID>" --preset youtube --project /caminho/meu-video
+# ── Option B: permit --preset ───────────────────────────────
+# WHAT IT DOES: uses the source's standard terms text.
+# VALUES: youtube · nasa · commons · pexels · pixabay
+# CAREFUL: even so, check the video's page.
+python3 scripts/gb.py permit --candidate "<ID>" --preset youtube --project /path/my-video
 
-# ── Opção C: permit --declared-by ───────────────────────────
-# O QUE FAZ: registra que você assume a responsabilidade pelo uso.
-# EXIGE: nome e sobrenome + uma frase com pelo menos 20 caracteres.
-python3 scripts/gb.py permit --candidate "<ID>" --declared-by "Seu Nome" --declaration-text "Frase dizendo que você assume o uso" --project /caminho/meu-video
+# ── Option C: permit --declared-by ──────────────────────────
+# WHAT IT DOES: records that you take responsibility for the use.
+# REQUIRES: first name and surname + a sentence of at least 20 characters.
+python3 scripts/gb.py permit --candidate "<ID>" --declared-by "Your Name" --declaration-text "Sentence saying you take responsibility for the use" --project /path/my-video
 ```
 
-## 7 ⬇️ Baixar
+## 7 ⬇️ Download
 
 ```bash
 # ── fetch ───────────────────────────────────────────────────
-# O QUE FAZ: baixa e corta só o trecho aprovado (1080p quando a fonte tem).
-# VAI PARA: brolls/clips/
-# SE RECUSAR: falta aprovar (passo 5) ou registrar os direitos (passo 6).
-python3 scripts/gb.py fetch --candidate "<ID>" --project /caminho/meu-video
+# WHAT IT DOES: downloads and cuts only the approved excerpt (1080p when the source has it).
+# GOES TO: brolls/clips/
+# IF IT REFUSES: the approval (step 5) or the rights record (step 6) is missing.
+python3 scripts/gb.py fetch --candidate "<ID>" --project /path/my-video
 
 # ── verify ──────────────────────────────────────────────────
-# O QUE FAZ: confere se cada arquivo baixado está inteiro e abre.
-# COMO: compara uma "impressão digital" do arquivo (hash) e tenta decodificar.
-# DEU CERTO QUANDO: o "count" bate com o número de trechos baixados.
-python3 scripts/gb.py verify --project /caminho/meu-video
+# WHAT IT DOES: checks that each downloaded file is complete and opens.
+# HOW: it compares a "fingerprint" of the file (hash) and tries to decode it.
+# IT WORKED WHEN: the "count" matches the number of downloaded excerpts.
+python3 scripts/gb.py verify --project /path/my-video
 ```
 
-## 8 📦 Entregar
+## 8 📦 Deliver
 
 ```bash
 # ── deliver --dry-run ───────────────────────────────────────
-# O QUE FAZ: mostra como a pasta de entrega vai ficar, sem criar nada.
-python3 scripts/gb.py deliver --dry-run --project /caminho/meu-video
+# WHAT IT DOES: shows how the delivery folder will look, creating nothing.
+python3 scripts/gb.py deliver --dry-run --project /path/my-video
 
 # ── deliver ─────────────────────────────────────────────────
-# O QUE FAZ: organiza tudo em entrega/, uma pasta por beat.
-# CADA PASTA TEM: o corte, a folha de quadros e o ORIGEM.md (fonte, autor, trecho e hash).
-# SEM BRIEF: tudo vai para a pasta 00-sem-beat/.
-# É DAQUI que você arrasta pro editor.
-python3 scripts/gb.py deliver --project /caminho/meu-video
+# WHAT IT DOES: organizes everything in entrega/, one folder per beat.
+# EACH FOLDER HAS: the cut, the contact sheet and ORIGEM.md (source, author, excerpt and hash).
+# WITHOUT A BRIEF: everything goes to the 00-sem-beat/ folder.
+# THIS is where you drag from into the editor.
+python3 scripts/gb.py deliver --project /path/my-video
 ```
 
-**Como a pasta do projeto fica no final:**
+**How the project folder looks at the end:**
 
 ```text
-meu-video/
-├── RULES.md            # regras do projeto (passo 2)
-├── BRIEF.md            # plano do vídeo (passo 2)
-├── entrega/            # ⭐ SEUS ARQUIVOS FINAIS, uma pasta por beat
-│   ├── README.md       # explica a pasta
-│   └── 01-abertura/    # número do beat + id (sem BRIEF: 00-sem-beat/)
-│       ├── 01-abertura.mp4
+my-video/
+├── RULES.md            # project rules (step 2)
+├── BRIEF.md            # the video's plan (step 2)
+├── entrega/            # ⭐ YOUR FINAL FILES, one folder per beat
+│   ├── README.md       # explains the folder
+│   └── 01-opening/     # beat number + id (without a BRIEF: 00-sem-beat/)
+│       ├── 01-opening.mp4
 │       ├── contact-sheet.jpg
 │       └── ORIGEM.md
-└── brolls/             # bastidores: não precisa mexer
-    ├── manifest.json   # a "ficha" de todos os candidatos
-    ├── review.html     # o Storyboard
-    ├── previews/       # GIFs e folhas de quadros
-    ├── clips/          # cortes finais
-    ├── credits.md      # créditos de tudo que foi usado
-    └── getbrolls.log   # registro de cada passo (pra achar erro)
+└── brolls/             # behind the scenes: no need to touch it
+    ├── manifest.json   # the "record card" of every candidate
+    ├── review.html     # the Storyboard
+    ├── previews/       # GIFs and contact sheets
+    ├── clips/          # final cuts
+    ├── credits.md      # credits for everything used
+    └── getbrolls.log   # a record of each step (to find errors)
 ```
 
 ---
 
 # ➕ Extras
 
-## 🧠 Memória: a ferramenta aprende com você
+## 🧠 Memory: the tool learns from you
 
 ```bash
 # ── remember ────────────────────────────────────────────────
-# O QUE FAZ: guarda um trecho que funcionou (approved) ou não (rejected).
-# VALE PARA: este projeto.
-python3 scripts/gb.py remember --candidate "<ID>" --decision approved --reason "Motivo real da aprovacao" --by "Seu nome" --project /caminho/meu-video
-python3 scripts/gb.py remember --candidate "<ID>" --decision rejected --reason "Motivo real do descarte" --by "Seu nome" --project /caminho/meu-video
+# WHAT IT DOES: keeps an excerpt that worked (approved) or did not (rejected).
+# APPLIES TO: this project.
+python3 scripts/gb.py remember --candidate "<ID>" --decision approved --reason "Real reason for the approval" --by "Your name" --project /path/my-video
+python3 scripts/gb.py remember --candidate "<ID>" --decision rejected --reason "Real reason for discarding" --by "Your name" --project /path/my-video
 
 # ── references ──────────────────────────────────────────────
-# O QUE FAZ: mostra tudo que foi guardado com remember neste projeto.
-python3 scripts/gb.py references --project /caminho/meu-video
+# WHAT IT DOES: shows everything kept with remember in this project.
+python3 scripts/gb.py references --project /path/my-video
 
 # ── learn ───────────────────────────────────────────────────
-# O QUE FAZ: guarda aprendizados que valem pra TODOS os seus projetos.
-# --outcome hit (a busca rendeu) ou miss (não rendeu)
-python3 scripts/gb.py learn --query "Busca realizada" --provider youtube --outcome hit --project /caminho/meu-video
-# Guarda um gosto seu (ex.: "prefiro imagens sem texto na tela")
-python3 scripts/gb.py learn --preference "Preferencia editorial informada" --by "Seu nome" --project /caminho/meu-video
-# Guarda uma anotação livre
-python3 scripts/gb.py learn --note "Aprendizado desta coleta" --project /caminho/meu-video
+# WHAT IT DOES: keeps lessons that apply to ALL your projects.
+# --outcome hit (the search paid off) or miss (it did not)
+python3 scripts/gb.py learn --query "Search performed" --provider youtube --outcome hit --project /path/my-video
+# Keeps a taste of yours (e.g. "I prefer images without on-screen text")
+python3 scripts/gb.py learn --preference "Stated editorial preference" --by "Your name" --project /path/my-video
+# Keeps a free note
+python3 scripts/gb.py learn --note "Lesson from this collection" --project /path/my-video
 
 # ── library ─────────────────────────────────────────────────
-# O QUE FAZ: procura no que você já guardou (buscas, gostos, trechos).
-# QUANDO USAR: antes de começar a buscar num projeto novo.
-python3 scripts/gb.py library --search "Termo para consultar" --project /caminho/meu-video
+# WHAT IT DOES: searches what you already kept (searches, tastes, excerpts).
+# WHEN TO USE: before starting to search in a new project.
+python3 scripts/gb.py library --search "Term to look up" --project /path/my-video
 ```
 
-## 📥 Fila: vários Reels/TikToks sem tomar bloqueio
+## 📥 Queue: several Reels/TikToks without getting blocked
 
-> Baixar 50 Reels de uma vez é o jeito mais rápido de tomar bloqueio. A fila espaça os downloads.
-> Padrão: Instagram a cada 45–120 s, TikTok/YouTube a cada 15–40 s, no máximo 20 por hora e 60 por dia.
+> Downloading 50 Reels at once is the fastest way to get blocked. The queue spaces the downloads out.
+> Default: Instagram every 45–120 s, TikTok/YouTube every 15–40 s, at most 20 per hour and 60 per day.
 
 ```bash
 # ── queue add ───────────────────────────────────────────────
-# O QUE FAZ: coloca um ou mais links na fila. Link repetido é ignorado.
+# WHAT IT DOES: puts one or more links in the queue. A repeated link is ignored.
 # --provider: instagram · tiktok · youtube
-python3 scripts/gb.py queue --action add --provider instagram --url "URL_DO_REEL" --project /caminho/meu-video
+python3 scripts/gb.py queue --action add --provider instagram --url "REEL_URL" --project /path/my-video
 
 # ── queue next ──────────────────────────────────────────────
-# O QUE FAZ: entrega o próximo link, se já puder.
-# VOCÊ RECEBE: {"item": {...}} → pode baixar esse agora
-#          ou: {"item": null, "wait_seconds": 83} → espere 83 s e peça de novo
-python3 scripts/gb.py queue --action next --provider instagram --project /caminho/meu-video
+# WHAT IT DOES: hands you the next link, if it is already allowed.
+# YOU GET: {"item": {...}} → you can download this one now
+#      or: {"item": null, "wait_seconds": 83} → wait 83 s and ask again
+python3 scripts/gb.py queue --action next --provider instagram --project /path/my-video
 
 # ── queue mark ──────────────────────────────────────────────
-# O QUE FAZ: diz à fila como foi o item que você pegou no next.
-# ✅ Baixou:
-python3 scripts/gb.py queue --action mark --id "<ID_DA_FILA>" --done --project /caminho/meu-video
-# ❌ Falhou (se o motivo tiver 403, 429 ou "login", a fila pausa de 30 min até 4 h):
-python3 scripts/gb.py queue --action mark --id "<ID_DA_FILA>" --failed --reason "Motivo da falha" --project /caminho/meu-video
-# ⏭️ Pulou:
-python3 scripts/gb.py queue --action mark --id "<ID_DA_FILA>" --skipped --reason "Motivo para pular" --project /caminho/meu-video
+# WHAT IT DOES: tells the queue how the item you took with next went.
+# ✅ Downloaded:
+python3 scripts/gb.py queue --action mark --id "<QUEUE_ID>" --done --project /path/my-video
+# ❌ Failed (if the reason has 403, 429 or "login", the queue pauses for 30 min up to 4 h):
+python3 scripts/gb.py queue --action mark --id "<QUEUE_ID>" --failed --reason "Reason for the failure" --project /path/my-video
+# ⏭️ Skipped:
+python3 scripts/gb.py queue --action mark --id "<QUEUE_ID>" --skipped --reason "Reason for skipping" --project /path/my-video
 
 # ── queue status ────────────────────────────────────────────
-# O QUE FAZ: mostra quantos faltam, quantos foram e se está em pausa.
-python3 scripts/gb.py queue --action status --project /caminho/meu-video
+# WHAT IT DOES: shows how many are left, how many went and whether it is paused.
+python3 scripts/gb.py queue --action status --project /path/my-video
 ```
 
-## ❓ Ajuda
+## ❓ Help
 
 ```bash
-# Lista todos os comandos
+# Lists every command
 python3 scripts/gb.py --help
 
-# Mostra a versão instalada
+# Shows the installed version
 python3 scripts/gb.py --version
 
-# Mostra tudo o que um comando aceita (troque "search" por qualquer um)
+# Shows everything a command accepts (replace "search" with any of them)
 python3 scripts/gb.py search --help
 ```
 
 ---
 
-# 🧩 Como ler a resposta dos comandos
+# 🧩 How to read the commands' answers
 
-Todo comando responde em **JSON**. Pensa como o **relatório de render**: um texto organizado que diz o que aconteceu.
+Every command answers in **JSON**. Think of it as the **render report**: organized text that says what happened.
 
 ```json
 {
   "summary": {
-    "line": "Coletei o corte final de nasa:abc em clips/abc.mp4."
+    "line": "Collected the final cut of nasa:abc at clips/abc.mp4."
   }
 }
 ```
 
-**Três regras que valem pra todos os comandos:**
+**Three rules that hold for every command:**
 
-- 🟢 **`summary.line`** é sempre uma frase em português dizendo o que acabou de acontecer. **Se for ler uma coisa só, leia essa.**
-- 🧭 No **`status`**, o **`summary.do`** traz o próximo passo:
-  - `command`: o comando pronto pra copiar.
-  - `why`: por que é esse o próximo passo.
-  - `blocking_human`: `true` quando o próximo passo depende de **você** (aprovar, dar uma informação).
-- 🔴 **Deu erro?** A mensagem sai na última linha, também em JSON, com `error` (o que houve) e `error_code` (o tipo do erro).
+- 🟢 **`summary.line`** is always one sentence in English saying what just happened. **If you read only one thing, read that.**
+- 🧭 In **`status`**, **`summary.do`** brings the next step:
+  - `command`: the command ready to copy.
+  - `why`: why that is the next step.
+  - `blocking_human`: `true` when the next step depends on **you** (approving, giving some information).
+- 🔴 **An error?** The message comes out on the last line, also in JSON, with `error` (what happened) and `error_code` (the kind of error).
 
-**Código de saída** (o número que o terminal guarda depois de cada comando, útil em scripts):
+**Exit code** (the number the terminal keeps after each command, useful in scripts):
 
-| Código | Significa |
+| Code | Means |
 |---|---|
-| `0` | Deu certo |
-| `2` | Erro de uso ou de dados: um ID errado, falta aprovação, link fora do ar |
-| `3` | Erro interno (bug). Abra uma issue com o `brolls/diagnostics.jsonl` |
+| `0` | It worked |
+| `2` | A usage or data error: a wrong ID, a missing approval, a link that is down |
+| `3` | An internal error (a bug). Open an issue with `brolls/diagnostics.jsonl` |
 
 ---
 
-# 📐 Os arquivos que você edita
+# 📐 The files you edit
 
-Dois arquivos na pasta do projeto guardam as suas escolhas. Os dois são Markdown com **um bloco JSON dentro**. **Edite só o bloco JSON.**
+Two files in the project folder keep your choices. Both are Markdown with **a JSON block inside**. **Edit only the JSON block.**
 
-## BRIEF.md: o roteiro de B-rolls deste vídeo
+## BRIEF.md: this video's B-roll script
 
-Criado pelo `init-brief` ou pela entrevista do `/scenequarry-brief`.
+Created by `init-brief` or by the `/scenequarry-brief` interview.
 
 ```json
 {
   "version": 1,
   "video": {
-    "title": "Nome do vídeo",
-    "objective": "O que o vídeo precisa provar pra quem assiste",
+    "title": "Video name",
+    "objective": "What the video needs to prove to the viewer",
     "delivery": { "format": "reels", "duration_s": null, "platform": null }
   },
   "rights": { "posture": "per_item_evidence", "stock_allowed": false },
@@ -503,9 +503,9 @@ Criado pelo `init-brief` ou pela entrevista do `/scenequarry-brief`.
   },
   "beats": [
     {
-      "id": "abertura",
-      "narration": "A fala exata deste trecho",
-      "target": "O que precisa aparecer na tela",
+      "id": "opening",
+      "narration": "The exact line of this excerpt",
+      "target": "What needs to appear on screen",
       "queries": [],
       "blocked_reason": null
     }
@@ -513,25 +513,25 @@ Criado pelo `init-brief` ou pela entrevista do `/scenequarry-brief`.
 }
 ```
 
-| Campo | O que você coloca |
+| Field | What you put in |
 |---|---|
-| `video.title` / `video.objective` | **Obrigatórios.** Nome do vídeo e o que ele precisa mostrar |
-| `delivery.format` | `reels` (9:16), `horizontal` (16:9) ou `native` |
-| `rights.posture` | `per_item_evidence` (direitos um por um) ou `user_declaration` (você assume tudo) |
-| `stock_allowed` | `true` libera Pexels/Pixabay. Padrão: `false` (fonte real primeiro) |
-| `defaults` | O que vale pra todo beat: fontes, `intent`, duração sugerida |
-| `intent` | `literal` (a coisa exata citada) ou `illustrative` (ideia genérica) |
-| `beats[].id` | Nome curto do beat: letras minúsculas, números e hífen. Ex.: `abertura` |
-| `beats[].narration` | A fala do trecho, ou `null` |
-| `beats[].target` | **Obrigatório.** O que precisa aparecer na tela |
-| `beats[].queries` | Buscas que já funcionaram. A primeira vira a busca sugerida |
-| `beats[].blocked_reason` | Preencha se o beat depende de algo que só você tem (um arquivo, um link). A ferramenta não busca esse beat até você apagar |
+| `video.title` / `video.objective` | **Required.** The video's name and what it needs to show |
+| `delivery.format` | `reels` (9:16), `horizontal` (16:9) or `native` |
+| `rights.posture` | `per_item_evidence` (rights one by one) or `user_declaration` (you take responsibility for everything) |
+| `stock_allowed` | `true` allows Pexels/Pixabay. Default: `false` (real source first) |
+| `defaults` | What applies to every beat: sources, `intent`, suggested duration |
+| `intent` | `literal` (the exact thing cited) or `illustrative` (a generic idea) |
+| `beats[].id` | The beat's short name: lowercase letters, numbers and hyphens. E.g. `opening` |
+| `beats[].narration` | The excerpt's line, or `null` |
+| `beats[].target` | **Required.** What needs to appear on screen |
+| `beats[].queries` | Searches that already worked. The first becomes the suggested search |
+| `beats[].blocked_reason` | Fill it in if the beat depends on something only you have (a file, a link). The tool does not search for that beat until you clear it |
 
-Depois de editar, rode `brief --validate`.
+After editing, run `brief --validate`.
 
-## RULES.md: o padrão do seu canal
+## RULES.md: your channel's standard
 
-Criado pelo `init-rules`. Vale pra todo o projeto.
+Created by `init-rules`. It applies to the whole project.
 
 ```json
 {
@@ -550,131 +550,131 @@ Criado pelo `init-rules`. Vale pra todo o projeto.
 }
 ```
 
-| Campo | O que você coloca |
+| Field | What you put in |
 |---|---|
-| `video_format` | `native`, `reels` ou `horizontal` |
-| `preferred_providers` | A ordem das fontes pra busca literal e pra busca ilustrativa |
-| `blocked_domains` | Sites que nunca podem entrar. Ex.: `["exemplo.com"]` |
-| `copyright.mode` | `per_item_evidence` ou `user_declaration` |
-| `responsible_person` / `declaration` | Seu nome e a frase, se usar `user_declaration` |
+| `video_format` | `native`, `reels` or `horizontal` |
+| `preferred_providers` | The order of the sources for literal and for illustrative search |
+| `blocked_domains` | Sites that may never come in. E.g. `["example.com"]` |
+| `copyright.mode` | `per_item_evidence` or `user_declaration` |
+| `responsible_person` / `declaration` | Your name and the sentence, if you use `user_declaration` |
 
-> 💡 **Quer uma regra pra todos os projetos?** Crie o arquivo `~/.getbrolls/RULES.md` (`~` é a sua pasta de usuário). A ordem é: global → arquivo em `GB_RULES_FILE` → RULES do projeto. O último vence.
+> 💡 **Want a rule for every project?** Create the file `~/.getbrolls/RULES.md` (`~` is your user folder). The order is: global → the file in `GB_RULES_FILE` → the project's RULES. The last one wins.
 
-## .env: configurações da ferramenta
+## .env: the tool's settings
 
-Arquivo opcional na pasta da skill. Copie o [`.env.example`](../.env.example) pra `.env` e mude só o que quiser. A lista completa, com faixas e padrões, está nesse arquivo.
+An optional file in the skill folder. Copy [`.env.example`](../.env.example) to `.env` and change only what you want. The complete list, with ranges and defaults, is in that file.
 
 ```bash
-# Chaves dos bancos de imagem (grátis nos sites deles)
-PEXELS_API_KEY=sua_chave
-PIXABAY_API_KEY=sua_chave
+# Stock library keys (free on their sites)
+PEXELS_API_KEY=your_key
+PIXABAY_API_KEY=your_key
 
-# Prévia: gif (padrão) ou static (só imagens paradas)
+# Preview: gif (default) or static (still images only)
 GB_PREVIEW_MODE=gif
 
-# Largura do GIF em pixels (160 a 720; padrão 360). Aumente pra ver texto pequeno
+# GIF width in pixels (160 to 720; default 360). Raise it to read small text
 GB_GIF_WIDTH=480
 
-# Duração máxima de uma prévia em segundos (1 a 30; padrão 10)
+# Maximum length of a preview in seconds (1 to 30; default 10)
 GB_PREVIEW_MAX_SECONDS=10
 
-# Entrega com cópias independentes. Sem isso, o arquivo em entrega/ é o MESMO
-# de brolls/clips/ (não ocupa disco a mais) e vem como somente leitura
+# Delivery with independent copies. Without it, the file in entrega/ is the SAME
+# as in brolls/clips/ (it takes no extra disk) and comes read-only
 GB_DELIVERY_COPY=1
 
-# Quanto detalhe vai pro brolls/getbrolls.log: DEBUG, INFO (padrão), WARNING, ERROR, off
+# How much detail goes to brolls/getbrolls.log: DEBUG, INFO (default), WARNING, ERROR, off
 GB_LOG_LEVEL=INFO
 ```
 
 ---
 
-# 🤖 Automação: fazer a ferramenta trabalhar sozinha
+# 🤖 Automation: making the tool work on its own
 
-Como toda resposta é JSON, dá pra **encadear comandos num script**. As receitas abaixo são para o terminal do Mac ou do Linux (bash). Pensa como uma **action do Photoshop** ou um **preset de export em lote**: você monta uma vez e roda quando quiser.
+Since every answer is JSON, you can **chain commands in a script**. The recipes below are for the Mac or Linux terminal (bash). Think of it as a **Photoshop action** or a **batch export preset**: you set it up once and run it whenever you want.
 
-**Você vai precisar do `jq`**, um programinha que lê JSON no terminal:
+**You will need `jq`**, a small program that reads JSON in the terminal:
 
 ```bash
 # Mac
 brew install jq
 ```
 
-## Receita 1: pegar o ID sem copiar na mão
+## Recipe 1: getting the ID without copying it by hand
 
 ```bash
-# O QUE FAZ: busca e guarda o ID do primeiro resultado numa variável.
-# "$( ... )" roda o comando e guarda a resposta.
-# jq -r '.items[0].id' pega o "id" do primeiro item da lista.
-ID=$(python3 scripts/gb.py search --provider nasa --query "Artemis launch" --limit 1 --project /caminho/meu-video | jq -r '.items[0].id')
+# WHAT IT DOES: searches and keeps the first result's ID in a variable.
+# "$( ... )" runs the command and keeps the answer.
+# jq -r '.items[0].id' takes the "id" of the list's first item.
+ID=$(python3 scripts/gb.py search --provider nasa --query "Artemis launch" --limit 1 --project /path/my-video | jq -r '.items[0].id')
 
-# Confere o que veio
+# Check what came back
 echo "$ID"
 
-# Agora usa a variável no lugar de <ID>
-python3 scripts/gb.py preview --candidate "$ID" --start 0 --end 4 --project /caminho/meu-video
+# Now use the variable instead of <ID>
+python3 scripts/gb.py preview --candidate "$ID" --start 0 --end 4 --project /path/my-video
 ```
 
-## Receita 2: perguntar "qual o próximo passo?"
+## Recipe 2: asking "what is the next step?"
 
 ```bash
-# O QUE FAZ: mostra a frase do status e o comando do próximo passo.
-python3 scripts/gb.py status --project /caminho/meu-video | jq -r '.summary.line, .summary.do.command'
+# WHAT IT DOES: shows the status sentence and the next step's command.
+python3 scripts/gb.py status --project /path/my-video | jq -r '.summary.line, .summary.do.command'
 ```
 
-## Receita 3: um script que busca todos os beats de uma vez
+## Recipe 3: a script that searches every beat at once
 
-Crie um arquivo `buscar_beats.sh` com isto:
+Create a `search_beats.sh` file with this:
 
 ```bash
 #!/bin/bash
-# O QUE FAZ: pra cada beat da lista, busca 5 candidatos e liga ao beat.
-# COMO USAR: troque a pasta do projeto e a lista de beats/buscas.
-PROJETO="/caminho/meu-video"
+# WHAT IT DOES: for each beat in the list, searches 5 candidates and links them to the beat.
+# HOW TO USE: change the project folder and the list of beats/searches.
+PROJECT="/path/my-video"
 
-python3 scripts/gb.py search --provider youtube --query "rocket launch" --limit 5 --shot "abertura" --project "$PROJETO"
-python3 scripts/gb.py search --provider nasa --query "Artemis crew" --limit 5 --shot "tripulacao" --project "$PROJETO"
-python3 scripts/gb.py search --provider commons --query "Moon surface" --limit 5 --shot "lua" --project "$PROJETO"
+python3 scripts/gb.py search --provider youtube --query "rocket launch" --limit 5 --shot "opening" --project "$PROJECT"
+python3 scripts/gb.py search --provider nasa --query "Artemis crew" --limit 5 --shot "crew" --project "$PROJECT"
+python3 scripts/gb.py search --provider commons --query "Moon surface" --limit 5 --shot "moon" --project "$PROJECT"
 
-# No fim, mostra onde o projeto parou
-python3 scripts/gb.py status --project "$PROJETO" | jq -r '.summary.line'
+# At the end, show where the project stopped
+python3 scripts/gb.py status --project "$PROJECT" | jq -r '.summary.line'
 ```
 
-E rode:
+And run it:
 
 ```bash
-bash buscar_beats.sh
+bash search_beats.sh
 ```
 
-## Receita 4: parar o script se algo der errado
+## Recipe 4: stopping the script if something goes wrong
 
 ```bash
-# O QUE FAZ: "set -e" faz o script parar no primeiro comando que falhar
-#            (código de saída diferente de 0), em vez de seguir no escuro.
+# WHAT IT DOES: "set -e" makes the script stop at the first command that fails
+#               (an exit code other than 0), instead of carrying on in the dark.
 set -e
-python3 scripts/gb.py fetch --candidate "$ID" --project /caminho/meu-video
-python3 scripts/gb.py verify --project /caminho/meu-video
-python3 scripts/gb.py deliver --project /caminho/meu-video
-echo "Entrega pronta"
+python3 scripts/gb.py fetch --candidate "$ID" --project /path/my-video
+python3 scripts/gb.py verify --project /path/my-video
+python3 scripts/gb.py deliver --project /path/my-video
+echo "Delivery ready"
 ```
 
-> ⚠️ **O que NUNCA automatizar:** a aprovação e os direitos. `approve` e `permit` registram uma **decisão sua**. Um script que aprova tudo sozinho derruba justamente a trava que protege o seu vídeo.
+> ⚠️ **What to NEVER automate:** approval and rights. `approve` and `permit` record **a decision of yours**. A script that approves everything on its own removes exactly the lock that protects your video.
 
 ---
 
-# 🆘 Deu erro?
+# 🆘 Something failed?
 
-| Aconteceu | Faça |
+| What happened | Do this |
 |---|---|
-| `python3` não existe | No Windows, use `python` |
-| `jq` não existe | `brew install jq` (Mac) |
-| Falta alguma ferramenta | Rode `doctor` |
-| `fetch` recusou | Faltou aprovar (passo 5) ou os direitos (passo 6) |
-| Busca vazia | Menos palavras, no idioma do vídeo |
-| "Trecho grande demais" | Prévia aceita no máximo 10 s |
-| Salvei no Storyboard e nada | Rode `import-review` |
-| Não sei onde parei | Rode `status` |
-| Erro estranho | Olhe as últimas linhas do `brolls/getbrolls.log` |
+| `python3` does not exist | On Windows, use `python` |
+| `jq` does not exist | `brew install jq` (Mac) |
+| Some tool is missing | Run `doctor` |
+| `fetch` refused | The approval (step 5) or the rights (step 6) is missing |
+| Empty search | Fewer words, in the video's language |
+| "Excerpt too long" | A preview accepts at most 10 s |
+| I saved in the Storyboard and nothing happened | Run `import-review` |
+| I do not know where I stopped | Run `status` |
+| A strange error | Look at the last lines of `brolls/getbrolls.log` |
 
 ---
 
-Referência completa: [GUIDE.md](GUIDE.md) · Formato do brief: [BRIEF.md](BRIEF.md) · Regras: [RULES.md](RULES.md) · Código da CLI: [`scripts/getbrolls/cli.py`](../scripts/getbrolls/cli.py)
+Complete reference: [GUIDE.md](GUIDE.md) · Brief format: [BRIEF.md](BRIEF.md) · Rules: [RULES.md](RULES.md) · CLI code: [`scripts/getbrolls/cli.py`](../scripts/getbrolls/cli.py)
