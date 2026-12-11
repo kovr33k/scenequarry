@@ -95,6 +95,8 @@ TIMELINE_TEMPLATE_FILES = (
 )
 ASSIGN_CLAIM_STATUSES = ("synthetic", "unverified_scenario")
 CLAIM_STATUSES = ("synthetic", "unverified_scenario", "sourced")
+SYNTHETIC_CLAIM_NOTE = "Synthetic draft value."
+UNVERIFIED_CLAIM_NOTE = "Unverified scenario claim; not researched or published as fact in this slice."
 SOURCED_CLAIM_NOTE = "Sourced from recorded evidence for this occurrence. Original narration is unchanged."
 KEEP_SCENARIO_NOTE = "Editor kept the original scenario; researched values are context, not proof the narration agrees."
 EFFECTS_STREAM_COUNT = 2
@@ -461,7 +463,10 @@ def _validate_occurrence_props(props):
 
 
 def _validate_clip_props(props):
+    from .graphics_screen_text import validate as validate_screen_text
+
     _validate_occurrence_props(props)
+    validate_screen_text(props)
     if not _bounded_prose(props.get("narration")):
         raise ValueError
     if props.get("timing_basis") not in ("estimated", "explicit"):
@@ -4574,11 +4579,7 @@ def _occurrence_display_props(args):
     label = getattr(args, "label", None) or "Synthetic numeric draft"
     if not _bounded_text(value, 500) or not _bounded_text(unit, 500) or not _bounded_text(label, 500):
         raise ValueError("--value, --unit and --label must be non-empty editorial text without control characters.")
-    note = (
-        "Synthetic draft value."
-        if claim == "synthetic"
-        else "Unverified scenario claim; not researched or published as fact in this slice."
-    )
+    note = SYNTHETIC_CLAIM_NOTE if claim == "synthetic" else UNVERIFIED_CLAIM_NOTE
     return {
         "value": value,
         "unit": unit,
@@ -5471,7 +5472,10 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
     style = copy.deepcopy(
         next(item for item in graphics["style_revisions"] if item["revision"] == occ["style_revision"])
     )
-    props = _clip_props(occ, graphics["profile"]["fps"])
+    from .graphics_screen_text import localize, screen_language
+
+    screen = screen_language(ledger.root.parent)
+    props = localize(_clip_props(occ, graphics["profile"]["fps"]), occ["template"], screen["language"])
     input_hashes = {rel: digest(path) for rel, path in ref_pairs}
     mapping = _input_mapping(ref_pairs, input_hashes)
     if "material_use" in occ:
@@ -5623,7 +5627,7 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
         )
         record["render_progress"] = {"phase": "rendered", "sha256": digest(staging)}
         ledger.save("graphics-render-verified")
-        return _publish_render_result(ledger, record, occ, info)
+        return {**_publish_render_result(ledger, record, occ, info), "screen_text": screen}
     except (OSError, shutil.Error) as exc:
         message = "Graphics freeze or publish failed: " + str(exc)
         _fail_version(record, occ, ledger, ValueError(message), staging)

@@ -3,8 +3,19 @@ import "./LocalFonts.jsx";
 import {GraphicsAudio} from "./GraphicsAudio.jsx";
 import {GraphicsBackground} from "./GraphicsBackground.jsx";
 
-export const Timeline = ({title, milestones, claim_status, claim_note, timing_basis, sound_cues = [], background = null}) => {
+// English fallback; a render in another language passes its strings as screen_text.
+const SCREEN_TEXT_EN = {
+  timeline_eyebrow: "CHRONOLOGY",
+  timeline_synthetic: "Synthetic dated milestones",
+  timeline_sourced: "Dates and labels tied to saved evidence",
+  timeline_unverified: "Unverified scenario dates",
+  estimated_timing: "Estimated draft timing",
+  timeline_spacing: "Spacing is illustrative; no event duration implied.",
+};
+
+export const Timeline = ({title, milestones, claim_status, claim_note, timing_basis, sound_cues = [], background = null, screen_text = null}) => {
   const frame = useCurrentFrame();
+  const text = {...SCREEN_TEXT_EN, ...(screen_text || {})};
   const active = milestones.reduce((found, item, index) =>
     item.at_frame !== null && item.at_frame <= frame ? index : found, -1);
   const intro = interpolate(frame, [0, 12], [0, 1], {extrapolateLeft: "clamp", extrapolateRight: "clamp"});
@@ -13,7 +24,7 @@ export const Timeline = ({title, milestones, claim_status, claim_note, timing_ba
       <GraphicsBackground background={background} />
       <GraphicsAudio sound_cues={sound_cues} />
       <div style={{position: "absolute", inset: "96px 120px", padding: 54, background: background ? "rgba(28,24,19,0.82)" : "#1c1813", border: "1px solid #2a241c", opacity: intro}}>
-        <div style={{fontSize: 30, color: "#b8874a", letterSpacing: "0.08em"}}>CHRONOLOGY</div>
+        <div style={{fontSize: 30, color: "#b8874a", letterSpacing: "0.08em"}}>{text.timeline_eyebrow}</div>
         <h1 style={{fontSize: title.length > 60 ? 44 : 62, lineHeight: 1.1, height: 164, margin: "18px 0 28px", overflowWrap: "anywhere"}}>{title}</h1>
         <div style={{display: "grid", gridTemplateColumns: `repeat(${Math.max(1, milestones.length)}, 1fr)`, gap: 20, position: "relative"}}>
           <div style={{position: "absolute", top: 171, left: 0, right: 0, height: 2, background: "#554534"}} />
@@ -26,7 +37,7 @@ export const Timeline = ({title, milestones, claim_status, claim_note, timing_ba
             </div>;
           })}
         </div>
-        <p style={{position: "absolute", bottom: 30, left: 54, right: 54, fontSize: 22, color: "#b8874a"}}>{claim_status === "synthetic" ? "Synthetic dated milestones" : claim_status === "sourced" ? claim_note || "Dates and labels tied to saved evidence" : "Unverified scenario dates"}{timing_basis === "estimated" ? " · Estimated draft timing" : ""} · Spacing is illustrative; no event duration implied.</p>
+        <p style={{position: "absolute", bottom: 30, left: 54, right: 54, fontSize: 22, color: "#b8874a"}}>{claim_status === "synthetic" ? text.timeline_synthetic : claim_status === "sourced" ? claim_note || text.timeline_sourced : text.timeline_unverified}{timing_basis === "estimated" ? ` · ${text.estimated_timing}` : ""} · {text.timeline_spacing}</p>
       </div>
     </div>
   );

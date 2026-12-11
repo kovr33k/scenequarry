@@ -266,6 +266,21 @@ def _status_line(result):
     return f"Resumi o projeto: {stages}."
 
 
+def _screen_text_note(screen):
+    """Say which language the template text was rendered in, when it is not plain English."""
+    if not isinstance(screen, dict):
+        return ""
+    if screen.get("language") not in (None, "en"):
+        return " On-screen template text: " + str(screen["language"]) + "."
+    if screen.get("requested"):
+        return (
+            " On-screen template text stays English: BRIEF.md language "
+            + str(screen["requested"])
+            + " has no template text yet."
+        )
+    return ""
+
+
 # Uma linha por comando do fluxo: verbo + objeto + resultado, sempre em PT-BR.
 FLOW_SUMMARIES = {
     "search": lambda r: (
@@ -326,6 +341,7 @@ FLOW_SUMMARIES = {
         + " for review at "
         + str(r.get("review"))
         + ". Not approved."
+        + _screen_text_note(r.get("screen_text"))
     ),
     "graphics-approve": lambda r: (
         "Recorded human approval of graphics "

@@ -35,6 +35,14 @@ const mutedPaper = "#d5c9b5";
 const accent = "#b8874a";
 const rule = "#2a241c";
 
+// English fallback; a render in another language passes its strings as screen_text.
+const SCREEN_TEXT_EN = {
+  claim_synthetic: "Synthetic draft value",
+  claim_sourced: "Sourced from recorded evidence",
+  claim_unverified: "Unverified scenario claim",
+  estimated_timing: "Estimated draft timing",
+};
+
 const progress = (frame, durationInFrames, startFrac, endFrac) => {
   if (durationInFrames <= 1) {
     return 1;
@@ -48,9 +56,10 @@ const progress = (frame, durationInFrames, startFrac, endFrac) => {
   });
 };
 
-export const NumericStat = ({value, unit, label, claim_status, claim_note, narration, timing_basis, sound_cues = [], background = null}) => {
+export const NumericStat = ({value, unit, label, claim_status, claim_note, narration, timing_basis, sound_cues = [], background = null, screen_text = null}) => {
   const frame = useCurrentFrame();
   const {durationInFrames} = useVideoConfig();
+  const text = {...SCREEN_TEXT_EN, ...(screen_text || {})};
   const intro = progress(frame, durationInFrames, 0, 0.22);
   const numberIn = progress(frame, durationInFrames, 0.12, 0.42);
   const unitIn = progress(frame, durationInFrames, 0.28, 0.58);
@@ -59,10 +68,10 @@ export const NumericStat = ({value, unit, label, claim_status, claim_note, narra
   const hasBackground = Boolean(background);
   const claim =
     claim_status === "synthetic"
-      ? "Synthetic draft value"
+      ? text.claim_synthetic
       : claim_status === "sourced"
-        ? "Sourced from recorded evidence"
-        : "Unverified scenario claim";
+        ? text.claim_sourced
+        : text.claim_unverified;
   const extraNote =
     claim_note && !claim_note.replace(/\.$/, "").startsWith(claim) ? ` · ${claim_note}` : "";
   return (
@@ -151,7 +160,7 @@ export const NumericStat = ({value, unit, label, claim_status, claim_note, narra
         >
           {claim_status === "sourced" ? claim_note || claim : claim}
           {claim_status === "sourced" ? "" : extraNote}
-          {estimated ? " · Estimated draft timing" : ""}
+          {estimated ? ` · ${text.estimated_timing}` : ""}
         </div>
       </div>
     </div>
