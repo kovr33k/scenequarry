@@ -2,67 +2,67 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-11-12
+updated: 2026-12-12
 tags: [scenequarry, documentation]
 ---
 
-# Contribuição
+# Contributing
 
-Leia [AGENTS](AGENTS.md) antes de alterar o código e [GUIDE](docs/GUIDE.md#instalação) para preparar dependências. O fluxo YouTube sem API key e o processo Instagram de dois canais fazem parte do contrato do produto.
+Read [AGENTS](AGENTS.md) before changing the code and [GUIDE](docs/GUIDE.md#installation) to set up the dependencies. The YouTube flow without an API key and the two-channel Instagram process are part of the product contract.
 
-## Alterações
+## Changes
 
-Descreva o problema, o comportamento resultante e a validação realizada. Para bugs, reproduza a falha e adicione regressão relevante. Atualize a referência da rota afetada e o CHANGELOG. Comandos de um mesmo projeto devem ser executados serialmente.
+Describe the problem, the resulting behaviour and the validation performed. For bugs, reproduce the failure and add a relevant regression test. Update the reference of the affected route and the CHANGELOG. Commands on the same project must run serially.
 
-Testes automatizados usam mídia sintética e mocks, sem segredos ou conteúdo privado. Ensaios reais de plataforma ficam fora da pasta da skill e registram resultado técnico em [QUALITY](docs/QUALITY.md); falha de rede não deve ser escondida por fixture.
+Automated tests use synthetic media and mocks, without secrets or private content. Real platform trials stay outside the skill folder and record their technical result in [QUALITY](docs/QUALITY.md); a network failure must not be hidden by a fixture.
 
-## Desenvolvimento e verificação
+## Development and verification
 
-- Uma tarefa ou um lote coerente combinado com o mantenedor usa uma branch e um PR, com uma descrição e uma atualização documental coerentes. Correções, testes, documentação e ajustes da mesma entrega continuam nessa branch enquanto ela aguarda integração. Separe trabalhos independentes.
-- Antes de criar uma branch, confira o estado do Git, o diff e as branches/worktrees ativos; reutilize uma branch aberta adequada ao objetivo. Crie outra para uma entrega independente que precise de revisão ou integração separada, ou para a próxima tarefa depois do merge. Parta do `main` atualizado, respeitando dependências explicitamente combinadas.
-- Branch e worktree são escolhas distintas. Use um novo worktree quando uma implementação substancial, refatoração ou trabalho paralelo precisar de isolamento; para ajustes pequenos, aproveite o checkout adequado existente. Siga as instruções aplicáveis aos workflows opcionais ao propor e preparar esse isolamento.
-- Reúna os ajustes da entrega antes de propor a publicação do PR, salvo pedido explícito para abrir um rascunho antes. Publicação e integração continuam sujeitas à autorização do mantenedor.
-- Comece pelo estado do Git, pelo diff e pelas partes afetadas. Use buscas específicas e amplie a leitura para contratos, dependências e chamadores quando necessário; não releia arquivos inteiros apenas por mudança de etapa.
-- Durante a implementação, execute lint e testes relevantes às alterações. Amplie a cobertura quando houver impacto compartilhado em estado, recuperação, segurança, dependências ou configuração. Revisões documentais verificam frontmatter, links e exemplos afetados.
-- Antes da integração, exija a bateria completa prevista no CI para o estado final. Um CI concluído e aprovado para a revisão atual é evidência suficiente dessa bateria; não a duplique localmente apenas para abrir o PR ou redigir o relatório. Mudanças posteriores exigem nova verificação do que afetarem e os checks obrigatórios do PR atualizado. Preserve os portões de release e a validação real ou humana exigida pela rota.
-- Relate comando ou check, revisão verificada, resultado e contagens de testes e skips. Leia o resumo das verificações bem-sucedidas; examine logs detalhados em falhas ou quando o resumo não resolver uma dúvida. Não descreva um teste focado como validação completa.
+- One task, or one coherent batch agreed with the maintainer, uses one branch and one PR, with one coherent description and documentation update. Fixes, tests, documentation and adjustments of the same delivery stay on that branch while it waits for integration. Keep independent work separate.
+- Before creating a branch, check the Git state, the diff and the active branches/worktrees; reuse an open branch that fits the goal. Create another one for an independent delivery that needs separate review or integration, or for the next task after the merge. Start from an up-to-date `main`, respecting explicitly agreed dependencies.
+- Branch and worktree are separate choices. Use a new worktree when a substantial implementation, refactor or parallel work needs isolation; for small adjustments, use the existing suitable checkout. Follow the instructions that apply to the optional workflows when proposing and preparing that isolation.
+- Gather the delivery's adjustments before proposing to publish the PR, unless you are explicitly asked to open a draft earlier. Publication and integration stay subject to the maintainer's authorization.
+- Start from the Git state, the diff and the affected parts. Use specific searches and widen the reading to contracts, dependencies and callers when needed; do not reread whole files just because a stage changed.
+- During implementation, run the lint and the tests relevant to the changes. Widen the coverage when there is a shared impact on state, recovery, security, dependencies or configuration. Documentation reviews check the affected frontmatter, links and examples.
+- Before integration, require the full battery the CI defines, for the final state. A completed and passing CI run for the current revision is enough evidence of that battery; do not duplicate it locally just to open the PR or write the report. Later changes require a new check of what they affect and the required checks of the updated PR. Preserve the release gates and the real or human validation the route requires.
+- Report the command or check, the verified revision, the result and the test and skip counts. Read the summary of successful checks; examine detailed logs on failures or when the summary does not settle a doubt. Do not describe a focused test as full validation.
 
-O tamanho do `SKILL.md` é uma orientação de legibilidade: exceder as referências de palavras emite avisos, sem reprovar testes. Preserve os contratos importantes; reduza repetições e consulte as referências para detalhes. As verificações de conteúdo, frontmatter e sincronização do espelho continuam obrigatórias.
+The size of `SKILL.md` is a readability guideline: going over the word references emits warnings, without failing tests. Preserve the important contracts; cut repetition and point to the references for details. The content, frontmatter and mirror-sync checks stay mandatory.
 
-Comandos para a suíte completa e o diagnóstico de disponibilidade:
+Commands for the full suite and the availability diagnosis:
 
 ```sh
 python3 -m unittest discover -s tests -v
 python3 scripts/gb.py doctor
 ```
 
-Mudanças na revisão visual exigem conferir aprovação/ajuste/sugestão, exportação/importação, impressão e largura móvel conforme o impacto. Revisões apenas documentais precisam validar frontmatter, links e exemplos de CLI, sem refazer downloads desnecessariamente.
+Changes to the visual review require checking approval/adjustment/suggestion, export/import, printing and mobile width according to the impact. Documentation-only reviews must validate frontmatter, links and CLI examples, without repeating downloads needlessly.
 
-## Lint e type check
+## Lint and type check
 
-`ruff` e `pyright` são as únicas dependências de desenvolvimento e ficam pinadas em `requirements-dev.txt`; o runtime da CLI continua sem dependência nenhuma. A configuração das duas está em `pyproject.toml` (`ruff` com E/F/W/I/B/UP em 120 colunas, `pyright` em `basic` sobre `scripts/` e `tests/`).
+`ruff` and `pyright` are the only development dependencies and are pinned in `requirements-dev.txt`; the CLI runtime still has no dependency at all. Both are configured in `pyproject.toml` (`ruff` with E/F/W/I/B/UP at 120 columns, `pyright` in `basic` over `scripts/` and `tests/`).
 
 ```sh
 python3 -m pip install -r requirements-dev.txt
 bash scripts/check.sh
 ```
 
-No Windows, `./scripts/check.ps1` roda a mesma bateria. Os dois executam, em ordem, `ruff check`, `ruff format --check`, `pyright`, `python3 scripts/gen_skill_mirror.py --check` (o espelho da skill em `skills/scenequarry/SKILL.md` é gerado a partir do `SKILL.md` da raiz — nunca edite o espelho à mão), `python3 scripts/check_anchors.py` e a suíte de testes. O CI executa uma única bateria no Windows, com a versão de Python fixada em `.github/workflows/test.yml`; lint, tipos e testes compartilham o mesmo job. A preparação desse job obtém o FFmpeg 9.0.2 Essentials do espelho GitHub de Gyan, indicado pela página de downloads do FFmpeg, e valida o SHA-256 fixado antes de extrair; versão, URL e checksum devem ser atualizados juntos. Isso evita depender do catálogo Chocolatey para verificar um PR. A bateria completa roda nos PRs; o merge em `main` não inicia uma repetição. O check obrigatório do PR deve passar antes da integração. A sintaxe Bash é conferida pelo Git Bash no runner Windows.
+On Windows, `./scripts/check.ps1` runs the same battery. Both run, in order, `ruff check`, `ruff format --check`, `pyright`, `python3 scripts/gen_skill_mirror.py --check` (the skill mirror in `skills/scenequarry/SKILL.md` is generated from the root `SKILL.md` — never edit the mirror by hand), `python3 scripts/check_anchors.py` and the test suite. The CI runs a single battery on Windows, with the Python version pinned in `.github/workflows/test.yml`; lint, types and tests share the same job. That job's setup fetches FFmpeg 9.0.2 Essentials from Gyan's GitHub mirror, linked from the FFmpeg downloads page, and validates the pinned SHA-256 before extracting; version, URL and checksum must be updated together. This avoids depending on the Chocolatey catalog to verify a PR. The full battery runs on PRs; the merge into `main` does not start a repeat. The required PR check must pass before integration. Bash syntax is checked by Git Bash on the Windows runner.
 
-## Dependências e releases
+## Dependencies and releases
 
-Revise `requirements.txt` e `package-lock.json` junto com mudanças nas dependências. Os instaladores usam o conjunto registrado; não faça atualização global nem incorpore bibliotecas no repositório. O Dependabot propõe atualizações por PR; elas exigem testes e, quando afetarem aquisição, ensaio da rota correspondente. As GitHub Actions ficam fixadas por SHA.
+Review `requirements.txt` and `package-lock.json` together with dependency changes. The installers use the recorded set; do not run a global update nor vendor libraries into the repository. Dependabot proposes updates through PRs; they require tests and, when they affect acquisition, a trial of the corresponding route. GitHub Actions are pinned by SHA.
 
-A branch `main` é produção: o plugin instalado por quem usa a skill acompanha essa branch, e cada release baixada por um usuário sai de um commit dela. A branch principal deve exigir `Windows checks` antes do merge — essa proteção é uma configuração do GitHub feita pelo mantenedor, o arquivo do workflow não a ativa; confira o nome do check no PR ao configurar a regra. Siga a política de validação Windows em [AGENTS](AGENTS.md#maintenance). Mudança de comportamento entra por PR com CI verde, nunca por push direto em `main`, e vem acompanhada de entrada no CHANGELOG e de compatibilidade retroativa.
+The `main` branch is production: the plugin installed by whoever uses the skill follows that branch, and every release a user downloads comes from one of its commits. The main branch must require `Windows checks` before merging — that protection is a GitHub setting made by the maintainer, the workflow file does not turn it on; check the check's name on the PR when configuring the rule. Follow the Windows validation policy in [AGENTS](AGENTS.md#maintenance). A behaviour change goes in through a PR with green CI, never through a direct push to `main`, and comes with a CHANGELOG entry and backward compatibility.
 
-Uma correção de código incrementa a versão com `python3 scripts/bump_version.py X.Y.Z --date AAAA-MM-DD`, que sincroniza as fontes de versão e o espelho da skill; `--check` confere sem escrever. Antes de criar a tag, rode `./scripts/preflight.ps1 -Version X.Y.Z -CiRepository OWNER/REPO`. Para conferir outro commit, acrescente `-Ref COMMIT`: o preflight usa um clone local completo temporário, preservando os arquivos rastreados e o histórico. Sem `-CiRepository`, o conjunto completo roda localmente, sem consultar o GitHub. A execução exige PowerShell 7 e as ferramentas do CI instaladas.
+A code fix bumps the version with `python3 scripts/bump_version.py X.Y.Z --date YYYY-MM-DD`, which syncs the version sources and the skill mirror; `--check` verifies without writing. Before creating the tag, run `./scripts/preflight.ps1 -Version X.Y.Z -CiRepository OWNER/REPO`. To check another commit, add `-Ref COMMIT`: the preflight uses a full temporary local clone, preserving the tracked files and the history. Without `-CiRepository`, the full set runs locally, without querying GitHub. Running it requires PowerShell 7 and the CI tools installed.
 
-O preflight sempre confere versão, frontmatter, conteúdo rastreado da entrega, espelho, âncoras e uma seção não vazia do CHANGELOG que comece literalmente com `## <versão> — `. Reutiliza a bateria completa somente quando o GitHub confirma um run concluído e aprovado do workflow Tests, o job `Windows checks` aprovado e um artefato não expirado com a árvore de código realmente testada, o mesmo Python/Windows e a tentativa atual do run. A árvore precisa estar limpa e idêntica, incluindo dependências e configuração; o SHA da ponta do PR sozinho não basta. Alterações, ausência de prova ou falha de consulta exigem os checks completos, incluindo lint, tipos e testes. `-CiRun ID` apenas restringe a busca; não dispensa a comprovação. As notas de release só são gravadas depois de todos os portões passarem.
+The preflight always checks the version, frontmatter, tracked delivery content, mirror, anchors and a non-empty CHANGELOG section that starts literally with `## <version> — `. It reuses the full battery only when GitHub confirms a completed and passing run of the Tests workflow, a passing `Windows checks` job and an unexpired artifact with the code tree actually tested, the same Python/Windows and the run's current attempt. The tree must be clean and identical, including dependencies and configuration; the PR head SHA alone is not enough. Changes, missing proof or a failed query require the full checks, including lint, types and tests. `-CiRun ID` only narrows the search; it does not waive the proof. The release notes are written only after every gate passes.
 
-Só então crie e empurre uma tag `vX.Y.Z` de um commit aprovado de `main`; nunca mova uma tag distribuída. **O push da tag é a decisão manual de publicação do mantenedor.** O workflow Release usa Windows/PowerShell, o mesmo Python do CI e Actions fixadas por SHA. Prepara as ferramentas necessárias para que a bateria completa possa rodar quando faltar evidência reutilizável, executa o preflight contra o commit da tag e publica com `gh` somente após sucesso; tags com hífen são pré-lançamentos. A entrega é o código do repositório e os arquivos-fonte da release, sem instalador ou pacote binário próprio. O wrapper Bash antigo do preflight permanece apenas como entrada de compatibilidade; o release não usa Ubuntu/Bash.
+Only then create and push a `vX.Y.Z` tag from an approved commit of `main`; never move a distributed tag. **Pushing the tag is the maintainer's manual publication decision.** The Release workflow uses Windows/PowerShell, the same Python as the CI and Actions pinned by SHA. It prepares the tools needed so the full battery can run when reusable evidence is missing, runs the preflight against the tag's commit and publishes with `gh` only after success; tags with a hyphen are pre-releases. The delivery is the repository's code and the release's source files, with no installer or binary package of its own. The old Bash preflight wrapper remains only as a compatibility entry point; the release does not use Ubuntu/Bash.
 
-## Arquivos publicados
+## Published files
 
-O próprio repositório é a entrega. Inclua skill, AGENTS, documentação, código e interface necessários para um clone funcional. Dependências são instaladas pelos comandos do GUIDE; não incorpore bibliotecas, fontes externas, binários, ambientes virtuais, cookies, configs CDN, mídia de clientes ou exemplos preenchidos com dados reais.
+The repository itself is the delivery. Include the skill, AGENTS, documentation, code and interface needed for a working clone. Dependencies are installed by the GUIDE commands; do not vendor libraries, external fonts, binaries, virtual environments, cookies, CDN configs, client media or examples filled in with real data.
 
-Código próprio sob MIT, conforme LICENSE. Dependências mantêm suas licenças, descritas em THIRD_PARTY_NOTICES. Publicação, push e atualização de instalação pessoal são ações separadas da revisão local.
+Own code under MIT, as in LICENSE. Dependencies keep their licenses, described in THIRD_PARTY_NOTICES. Publishing, pushing and updating a personal installation are actions separate from the local review.

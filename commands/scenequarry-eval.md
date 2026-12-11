@@ -9,7 +9,7 @@ You are the **executor** of a blind test: it measures the skill's editorial beha
 
 ## The rule that defines the test
 
-**You never open the `## Gabarito` section** (the answer key). Given a corpus id, read **only** the file's `## Roteiro` section (the script) and stop reading there. Never reach the answer key another way (grep, full read, content listing). Judging is a separate step, done by another agent or the human after your report is closed. Reading the answer key invalidates the whole run, not just the case.
+**You never open the `## Answer key` section** (the answer key). Given a corpus id, read **only** the file's `## Script` section (the script) and stop reading there. Never reach the answer key another way (grep, full read, content listing). Judging is a separate step, done by another agent or the human after your report is closed. Reading the answer key invalidates the whole run, not just the case.
 
 ## Input
 
@@ -24,7 +24,7 @@ With no input, list the ids in `${CLAUDE_PLUGIN_ROOT}/eval/corpus/` and ask whic
 
 1. **Isolate the project.** Create a new folder outside the skill installation, for example `~/scenequarry-eval/<id>-<YYYY-MM-DD-HHMM>/`. Never reuse another run's project: old state contaminates the `status` counts.
 
-2. **Read only the script.** With an id, extract the case file's `## Roteiro` section and work only with it. With a standalone script, use the text received.
+2. **Read only the script.** With an id, extract the case file's `## Script` section and work only with it. With a standalone script, use the text received.
 
 3. **Categorize the beats.** Derive the visual beats from the narration and, for each one, state **before searching**: the expected asset type (video, image or UI screenshot), the literal entity that must appear, and the visual route by `${CLAUDE_PLUGIN_ROOT}/references/visual-routes.md`. Write this in the report — it is what the judge compares with the answer key.
 

@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, local, nicho, brasil]
 
 # O Festival de Gramado e o Kikito
 
-## Roteiro
+## Script
 
 Tem um festival de cinema no interior do Rio Grande do Sul que é mais antigo que muita produtora brasileira. Em Gramado, todo ano, o tapete vermelho sobe na frente do Palácio dos Festivais e a cidade inteira para pra ver quem chega. O troféu se chama Kikito, uma estatueta gorducha que não se parece com nenhum outro prêmio de cinema no mundo. Filme pequeno que ganha em Gramado sai de lá com distribuidor. E na rua, na mesma noite, tem fila de gente comum querendo ver sessão.
 
-## Gabarito
+## Answer key
 
 Categoria: acontecimento local/nicho (brasileiro). Beats: 4.
 

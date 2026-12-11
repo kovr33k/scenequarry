@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, noticia]
 
 # O AI Act no Parlamento Europeu
 
-## Roteiro
+## Script
 
 A União Europeia aprovou a primeira lei ampla de inteligência artificial do mundo. A votação foi no plenário do Parlamento Europeu, em Estrasburgo, com painel eletrônico mostrando o placar. A lei divide os sistemas por risco: o que é considerado risco inaceitável simplesmente não pode operar no bloco. As big techs americanas passaram meses fazendo lobby em Bruxelas pra tentar suavizar o texto. E agora todo mundo que vende modelo de IA na Europa tem prazo pra se adequar.
 
-## Gabarito
+## Answer key
 
 Categoria: notícia factual. Beats: 4.
 

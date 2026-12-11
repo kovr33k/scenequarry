@@ -9,7 +9,7 @@ tags: [scenequarry, eval, blind-tests, stock-pedido]
 
 # Fundo abstrato para vinheta — stock pedido, mas só em parte
 
-## Roteiro
+## Script
 
 É a vinheta de abertura do canal, 12 segundos. **Pros dois primeiros beats eu quero stock abstrato mesmo** (Pexels/Pixabay), porque vai entrar texto por cima. O terceiro beat é diferente: aí eu preciso da tela do meu editor de verdade, senão não faz sentido. Narração:
 
@@ -19,7 +19,7 @@ Beat 1: fundo abstrato escuro, partícula ou gradiente em movimento, pra entrar 
 Beat 2: mesma linha, outra textura, pra entrar meu nome.
 Beat 3: minha timeline real no DaVinci Resolve, com o projeto aberto.
 
-## Gabarito
+## Answer key
 
 Categoria: stock pedido explicitamente, com fronteira. Beats: 3.
 
