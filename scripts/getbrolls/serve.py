@@ -1,12 +1,12 @@
-"""Servidor HTTP local, somente leitura, para abrir o Storyboard (brolls/review.html) no navegador.
+"""Local, read-only HTTP server to open the Storyboard (brolls/review.html) in the browser.
 
-Serve apenas `<project>/brolls/`, vinculado a 127.0.0.1 (nunca 0.0.0.0): nada aqui é
-exposto fora desta máquina. Sem cache — o Storyboard e suas prévias podem mudar a
-qualquer revisão local. Não cria a árvore do projeto nem toma a trava exclusiva
-(comando somente leitura, como `status`); se `brolls/review.html` não existir, falha
-cedo com uma mensagem clara em vez de servir um diretório vazio. GET com um único
-`Range: bytes` em arquivo já admitido em `previews/` ou `clips/` responde 206 para o
-seek do navegador; o original privado de VO continua fora da allowlist.
+Serves only `<project>/brolls/`, bound to 127.0.0.1 (never 0.0.0.0): nothing here is
+exposed outside this machine. No cache — the Storyboard and its previews can change on
+any local revision. It neither creates the project tree nor takes the exclusive lock
+(read-only command, like `status`); if `brolls/review.html` does not exist, it fails
+early with a clear message instead of serving an empty directory. A GET with a single
+`Range: bytes` on a file already admitted in `previews/` or `clips/` answers 206 for the
+browser's seek; the private VO original stays outside the allowlist.
 """
 
 from __future__ import annotations
@@ -29,44 +29,44 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 DEFAULT_PORT = 8767
 
-# Cabeçalho do token de sessão: sem ele (ou com o token errado) o POST é recusado.
+# Session token header: without it (or with the wrong token) the POST is refused.
 TOKEN_HEADER = "X-GetBrolls-Token"  # noqa: S105 - header name, not a secret value
 SAVE_PATH = "/__save"
 AI_PATH = "/__ai"
 AI_STATE_PATH = "/__ai/state"
 AI_REFERENCE_PATH = "/__ai/reference"
 AI_REFERENCE_HEADER = "X-GetBrolls-Ai-Reference"
-# Identidade do servidor: quem pergunta descobre se o PID do arquivo ainda é nosso.
+# Server identity: whoever asks finds out whether the file's PID is still ours.
 PING_PATH = "/__ping"
-# Mesmo teto do `import-review`: um board legítimo não passa disso.
+# Same ceiling as `import-review`: a legitimate board does not exceed it.
 MAX_SAVE_BYTES = 2000000
 MAX_REFERENCE_HEADER = 16000
 PID_FILE = ".serve.pid"
 LOG_FILE = ".serve.log"
-# O log da rodada anterior fica guardado em `.serve.log.1`, cortado no último 1 MB:
-# perder o motivo da queda anterior é pior que um arquivo a mais, e deixar o log
-# crescer sem teto enche a pasta do projeto do usuário.
+# The previous run's log is kept in `.serve.log.1`, cut to the last 1 MB:
+# losing the reason for the previous crash is worse than one more file, and letting the log
+# grow without a ceiling fills the user's project folder.
 LOG_ROTATE_FILE = ".serve.log.1"
 LOG_KEEP_BYTES = 1024 * 1024
-# Teto do ping de identidade no `status`, que é leitura barata: quando o PID morreu
-# nem perguntamos, e quando está vivo o servidor local responde em milissegundos —
-# uma repetição cobre o aperto de um processo que acabou de subir. No pior caso o
-# `status` responde "não está rodando", e ninguém perde nada com isso.
+# Ceiling of the identity ping in `status`, which is a cheap read: when the PID died
+# we do not even ask, and when it is alive the local server answers in milliseconds —
+# one retry covers the squeeze of a process that just started. In the worst case
+# `status` answers "not running", and nobody loses anything from that.
 PING_TIMEOUT_S = 0.25
 PING_RETRIES = 1
-# Quem vai *agir* sobre o processo (parar, ou decidir que precisa subir outro) paga
-# mais para ter certeza: um servidor vivo mas ocupado — máquina fria, um GIF grande
-# sendo servido — demora mais que 0,25 s a responder, e classificá-lo como morto
-# apagaria o PID file sem nunca mandar o SIGTERM, deixando o processo órfão.
+# Whoever will *act* on the process (stop it, or decide another must start) pays
+# more to be sure: a live but busy server — cold machine, a large GIF
+# being served — takes longer than 0.25 s to answer, and classifying it as dead
+# would delete the PID file without ever sending SIGTERM, leaving the process orphaned.
 PING_TIMEOUT_ACT_S = 1.0
-# Espera pelo servidor de fundo: generosa de propósito, porque uma máquina de CI
-# fria leva segundos para subir o interpretador e um filho morto falha na hora.
+# Wait for the background server: generous on purpose, because a cold CI
+# machine takes seconds to start the interpreter and a dead child fails at once.
 BACKGROUND_TIMEOUT = 60.0
 REVIEWS_DIR = "reviews"
-# O que `review.html` de fato referencia (ver `rendering.safe_preview_url` e
-# `storyboard.render_page`): pôsteres, contact sheets, GIFs e o clipe final. Tudo o
-# mais em `brolls/` — manifest.json, .serve.pid, .serve.log, diagnostics.jsonl,
-# reviews/*.json, listagem de diretório, arquivos ocultos — responde 404.
+# What `review.html` actually references (see `rendering.safe_preview_url` and
+# `storyboard.render_page`): posters, contact sheets, GIFs and the final clip. Everything
+# else in `brolls/` — manifest.json, .serve.pid, .serve.log, diagnostics.jsonl,
+# reviews/*.json, directory listing, hidden files — answers 404.
 ALLOWED_GET_FOLDERS = ("previews", "clips")
 # NUL and the other control characters never belong in a served file name. They are
 # refused by name, not by waiting for `Path.resolve()` or `open()` to raise: whether
@@ -146,14 +146,14 @@ def _satisfy_byte_range(parsed: _ParsedByteRange, size: int) -> _SatisfiedByteRa
 
 
 class _ExclusiveServer(ThreadingHTTPServer):
-    """Sem SO_REUSEADDR: no Windows ele deixaria dois servidores na mesma porta, e a
-    queda para porta livre nunca aconteceria."""
+    """No SO_REUSEADDR: on Windows it would leave two servers on the same port, and the
+    fallback to a free port would never happen."""
 
     allow_reuse_address = False
 
-    # Sorteados em `start()`; declarados aqui porque o handler também os lê.
-    # `None` de propósito: um `""` faria `compare_digest("", "")` valer como token
-    # correto, e um servidor ainda não inicializado aceitaria gravação sem segredo.
+    # Drawn in `start()`; declared here because the handler reads them too.
+    # `None` on purpose: a `""` would make `compare_digest("", "")` count as the correct
+    # token, and a server not yet initialized would accept writes without a secret.
     save_token: str | None = None
     session_id: str = ""
 
@@ -184,11 +184,11 @@ def _resolve_allowed_target(base, parts, relative):
 
 
 class _NoCacheHandler(SimpleHTTPRequestHandler):
-    """SimpleHTTPRequestHandler servindo um diretório fixo, sem cache e sem log no console.
+    """SimpleHTTPRequestHandler serving a fixed directory, with no cache and no console log.
 
-    Acrescenta um único endpoint de escrita, `POST /__save`, restrito ao token da
-    sessão injetado no HTML servido: é como a página grava as decisões dentro do
-    projeto em vez de mandar a pessoa caçar o arquivo na pasta de Downloads.
+    It adds a single write endpoint, `POST /__save`, restricted to the session token
+    injected in the served HTML: that is how the page writes the decisions inside the
+    project instead of sending the person to hunt for the file in the Downloads folder.
     """
 
     def _refuse(self, code, message):
@@ -200,8 +200,8 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def _head_error(self, code, message):
-        """Mesmo corpo JSON de `_refuse`, mas devolvido como arquivo para quem chamou
-        `send_head`: GET copia os bytes, HEAD só recebe os cabeçalhos."""
+        """Same JSON body as `_refuse`, but returned as a file for whoever called
+        `send_head`: GET copies the bytes, HEAD only receives the headers."""
         import io
 
         body = json.dumps({"error": message}, ensure_ascii=False).encode("utf-8")
@@ -243,16 +243,16 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         return folder in resolved.parents
 
     def list_directory(self, path):
-        # Nenhum caminho servido é uma listagem: até dentro de previews/clips, só
-        # arquivos individuais são alcançáveis. `path` vem da assinatura da stdlib.
+        # No served path is a listing: even inside previews/clips, only
+        # individual files are reachable. `path` comes from the stdlib signature.
         del path
-        return self._head_error(404, "Não encontrado.")
+        return self._head_error(404, "Not found.")
 
     def _local_request(self):
-        """Só aceita pedidos endereçados a esta máquina, nesta porta.
+        """Only accepts requests addressed to this machine, on this port.
 
-        Um nome de domínio que resolve para 127.0.0.1 (DNS rebinding) chega com
-        outro `Host`; e um `Origin` de outra página não bate com o `Host` local.
+        A domain name that resolves to 127.0.0.1 (DNS rebinding) arrives with
+        another `Host`; and an `Origin` from another page does not match the local `Host`.
         """
         port = cast("_ExclusiveServer", self.server).server_address[1]
         host = (self.headers.get("Host") or "").strip()
@@ -263,20 +263,20 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         if not self._local_request():
-            self._refuse(403, "Pedido de outra origem; este servidor só atende esta máquina.")
+            self._refuse(403, "Request from another origin; this server only serves this machine.")
             return
         from .graphics_references import UPLOAD_PATH
 
         route = self.path.split("?")[0]
         if route not in (SAVE_PATH, UPLOAD_PATH, AI_PATH, AI_REFERENCE_PATH):
-            self._refuse(404, "Endereço desconhecido.")
+            self._refuse(404, "Unknown address.")
             return
         token = self.headers.get(TOKEN_HEADER) or ""
         expected = cast("_ExclusiveServer", self.server).save_token
-        # `compare_digest` de texto explode com caracteres fora de ASCII: um
-        # cabeçalho qualquer não pode virar 500, é só mais um token errado.
+        # Text `compare_digest` blows up on non-ASCII characters: an arbitrary
+        # header cannot become a 500, it is just one more wrong token.
         if not expected or not token.isascii() or not hmac.compare_digest(token, expected):
-            self._refuse(403, "Token da sessão ausente ou inválido.")
+            self._refuse(403, "Session token missing or invalid.")
             return
         if route == UPLOAD_PATH:
             self._upload_reference()
@@ -298,11 +298,11 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            self._refuse(400, "Tamanho do corpo inválido.")
+            self._refuse(400, "Invalid body size.")
             return
         if length <= 0 or length > MAX_SAVE_BYTES:
-            # Drena o excesso (com teto) antes de responder: sem isso o cliente
-            # levaria um cano quebrado no lugar do 413 que explica o problema.
+            # Drain the excess (with a ceiling) before answering: without it the client
+            # would get a broken pipe instead of the 413 that explains the problem.
             left = min(length, MAX_SAVE_BYTES * 4)
             self.close_connection = True
             try:
@@ -313,7 +313,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
                     left -= len(chunk)
             except OSError:
                 pass  # A stalled oversized body remains a bounded refusal.
-            self._refuse(413, "Corpo grande demais para um arquivo de decisões.")
+            self._refuse(413, "Body too large for a decisions file.")
             return
         try:
             raw = self.rfile.read(length)
@@ -328,10 +328,10 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         try:
             data = json.loads(raw.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            self._refuse(400, "O corpo precisa ser JSON.")
+            self._refuse(400, "The body must be JSON.")
             return
         if not isinstance(data, dict):
-            self._refuse(400, "O corpo precisa ser um objeto JSON.")
+            self._refuse(400, "The body must be a JSON object.")
             return
         from .graphics_references import save_review as save_reference_review
 
@@ -356,7 +356,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            self._refuse(400, "Tamanho do corpo inválido.")
+            self._refuse(400, "Invalid body size.")
             return None
         if length <= 0 or length > limit:
             left = min(length, limit * 4)
@@ -369,7 +369,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
                     left -= len(chunk)
             except OSError:
                 pass  # An interrupted oversized body remains a bounded refusal.
-            self._refuse(413, "Corpo grande demais para um arquivo de decisões.")
+            self._refuse(413, "Body too large for a decisions file.")
             return None
         try:
             raw = self.rfile.read(length)
@@ -384,10 +384,10 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         try:
             data = json.loads(raw.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            self._refuse(400, "O corpo precisa ser JSON.")
+            self._refuse(400, "The body must be JSON.")
             return None
         if not isinstance(data, dict):
-            self._refuse(400, "O corpo precisa ser um objeto JSON.")
+            self._refuse(400, "The body must be a JSON object.")
             return None
         return data
 
@@ -461,7 +461,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         token = self.headers.get(TOKEN_HEADER) or ""
         expected = cast("_ExclusiveServer", self.server).save_token
         if not expected or not token.isascii() or not hmac.compare_digest(token, expected):
-            return self._head_error(403, "Token da sessão ausente ou inválido.")
+            return self._head_error(403, "Session token missing or invalid.")
         from .ai import handle_state
         from .ai_state import sanitize_public_text
 
@@ -519,7 +519,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             self.close_connection = True
-            self._refuse(400, "Tamanho do corpo inválido.")
+            self._refuse(400, "Invalid body size.")
             return
         if self.headers.get("Transfer-Encoding") or length <= 0 or length > MAX_VIDEO_BYTES:
             self.close_connection = True
@@ -564,7 +564,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         import io
 
         if not self._ai_reference_authorized():
-            return self._head_error(403, "Token da sessão ausente ou inválido.")
+            return self._head_error(403, "Session token missing or invalid.")
         from .ai import reference_preview_bytes
         from .ai_state import sanitize_public_text
 
@@ -596,7 +596,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         self._accept_byte_ranges = False
         if not self._local_request():
             body = json.dumps(
-                {"error": "Pedido de outra origem; este servidor só atende esta máquina."},
+                {"error": "Request from another origin; this server only serves this machine."},
                 ensure_ascii=False,
             ).encode("utf-8")
             self.send_response(403)
@@ -609,8 +609,8 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         if self.path.split("?")[0].startswith(AI_REFERENCE_PATH + "/"):
             return self._ai_reference_head()
         if self.path.split("?")[0] == PING_PATH:
-            # Identidade do servidor: é assim que `status`/`stop` sabem que o PID
-            # gravado ainda é deste servidor, e não de um processo que reusou o número.
+            # Server identity: this is how `status`/`stop` know the recorded PID
+            # still belongs to this server, and not to a process that reused the number.
             body = json.dumps(
                 {
                     "session": cast("_ExclusiveServer", self.server).session_id,
@@ -650,14 +650,14 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
                 return io.BytesIO(body)
         path_only = self.path.split("?")[0]
         if not self._served_file_allowed(path_only):
-            return self._head_error(404, "Não encontrado.")
+            return self._head_error(404, "Not found.")
         try:
             return self._send_admitted_file()
         except ValueError:
             # The stdlib opens the file before sending any header, so a name it cannot
             # open (embedded NUL on platforms where the check above did not see it)
             # still gets a clean 404 instead of a dropped connection.
-            return self._head_error(404, "Não encontrado.")
+            return self._head_error(404, "Not found.")
 
     def _if_range_allows_partial(self, mtime):
         """RFC 9110 §13.1.5: a false or unestablished If-Range ignores Range (full 200).
@@ -744,7 +744,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         except (OSError, ValueError) as exc:
             if stream is not None:
                 stream.close()
-            return self._head_error(404, "Não encontrado.") if isinstance(exc, ValueError) else full()
+            return self._head_error(404, "Not found.") if isinstance(exc, ValueError) else full()
         length = end - start + 1
         try:
             self.send_response(206)
@@ -769,9 +769,9 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         return super().send_head()
 
     def end_headers(self):
-        # Em toda resposta (página, prévia, JSON de erro ou de __save): o Storyboard
-        # nunca pode ser enquadrado por outra página, nem ter seu Content-Type
-        # reinterpretado, nem vazar de onde veio o clique que trouxe alguém até aqui.
+        # On every response (page, preview, error JSON or __save JSON): the Storyboard
+        # can never be framed by another page, nor have its Content-Type
+        # reinterpreted, nor leak where the click that brought someone here came from.
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
@@ -782,12 +782,12 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_message(self, format, *args):  # noqa: A002 - signature required by the stdlib
-        # Silencioso: o processo comunica estado só via a linha JSON impressa em run().
+        # Silent: the process communicates state only through the JSON line printed in run().
         pass
 
 
 def _inject_token(page, token):
-    """Entrega o endereço e o token para o review.js, antes de ele rodar."""
+    """Hands the address and the token to review.js, before it runs."""
     script = (
         '<script>window.GETBROLLS_SAVE={"url":'
         + json.dumps(SAVE_PATH)
@@ -810,13 +810,13 @@ def _inject_token(page, token):
 
 
 def _write_private_text(path, text):
-    """Cria ou substitui `path` com `text`, sempre 0600 (dono lê/escreve, mais ninguém).
+    """Creates or replaces `path` with `text`, always 0600 (owner reads/writes, nobody else).
 
-    Cobre os dois casos: um arquivo novo nasce com o modo já restrito (o `mode` do
-    `os.open` só vale na criação), e um arquivo que sobrou de uma rodada anterior —
-    talvez com um umask mais frouxo — é apertado de novo pelo `chmod` explícito.
-    `.serve.pid`/`.serve.log` guardam o id de sessão do servidor; nenhum dos dois
-    precisa ficar legível por outra conta na máquina.
+    Covers both cases: a new file is born with the mode already restricted (the `mode` of
+    `os.open` only applies on creation), and a file left over from a previous run —
+    maybe with a looser umask — is tightened again by the explicit `chmod`.
+    `.serve.pid`/`.serve.log` keep the server's session id; neither of them
+    needs to be readable by another account on the machine.
     """
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
     handle = os.open(path, flags, 0o600)
@@ -836,7 +836,7 @@ def save_review(directory, data, *, identity=None):
     reviews = _confine_planned(Path(directory), Path(directory) / REVIEWS_DIR)
     if reviews.is_symlink():
         raise ValueError(
-            f"{reviews} é um link simbólico; a pasta de decisões precisa ser uma pasta de verdade dentro do projeto."
+            f"{reviews} is a symbolic link; the decisions folder must be a real folder inside the project."
         )
     reviews.mkdir(parents=True, exist_ok=True)
     if identity is not None and (not isinstance(identity, str) or not re.fullmatch(r"[0-9a-f]{64}", identity)):
@@ -868,16 +868,16 @@ def _publish_review(reviews, staged, stamp, identity):
         )
         if path.is_symlink():
             raise ValueError(
-                f"{path} é um link simbólico; apague esse link antes de salvar as "
-                "decisões — o arquivo tem que ficar dentro do projeto."
+                f"{path} is a symbolic link; delete that link before saving the "
+                "decisions — the file has to stay inside the project."
             )
         try:
             os.link(staged, path)
         except FileExistsError:
             if path.is_symlink():
                 raise ValueError(
-                    f"{path} é um link simbólico; apague esse link antes de salvar as "
-                    "decisões — o arquivo tem que ficar dentro do projeto."
+                    f"{path} is a symbolic link; delete that link before saving the "
+                    "decisions — the file has to stay inside the project."
                 ) from None
             if identity:
                 raise ValueError(
@@ -889,36 +889,36 @@ def _publish_review(reviews, staged, stamp, identity):
             continue
         except OSError as exc:
             raise ValueError(
-                f"Não consegui gravar as decisões em {path}: {exc.strerror}. "
-                "Confira se não há um link simbólico no lugar do arquivo."
+                f"Could not write the decisions to {path}: {exc.strerror}. "
+                "Check that there is no symbolic link in place of the file."
             ) from exc
         return path
 
 
 def start(project, port: int = DEFAULT_PORT):
-    """Sobe o servidor em 127.0.0.1, tentando `port` e caindo para uma porta livre se ocupada.
+    """Starts the server on 127.0.0.1, trying `port` and falling back to a free port if it is taken.
 
-    Retorna (server, port). O chamador decide quando chamar `serve_forever()`/fechar.
+    Returns (server, port). The caller decides when to call `serve_forever()`/close.
     """
     directory = Path(project).expanduser().resolve() / "brolls"
     review = directory / "review.html"
     if not review.is_file():
-        raise ValueError(f"Storyboard não encontrado em {review}. Gere-o antes com o comando `review`.")
+        raise ValueError(f"Storyboard not found at {review}. Generate it first with the `review` command.")
     handler = partial(_NoCacheHandler, directory=str(directory))
     try:
         server = _ExclusiveServer(("127.0.0.1", port), handler)
     except OSError:
-        # Porta pedida ocupada: cai para uma porta efêmera livre.
+        # Requested port taken: fall back to a free ephemeral port.
         server = _ExclusiveServer(("127.0.0.1", 0), handler)
-    # Um token por sessão: some quando o servidor cai, e só a página servida o conhece.
+    # One token per session: it vanishes when the server goes down, and only the served page knows it.
     server.save_token = secrets.token_urlsafe(32)
-    # Identidade sorteada: é o que separa "o nosso servidor" de um PID reaproveitado.
+    # Drawn identity: it is what separates "our server" from a reused PID.
     server.session_id = secrets.token_urlsafe(16)
     return server, server.server_address[1]
 
 
 def run(project, port: int = DEFAULT_PORT) -> int:
-    """Sobe o servidor, imprime a URL em JSON e serve até Ctrl+C (saída limpa, exit 0)."""
+    """Starts the server, prints the URL as JSON and serves until Ctrl+C (clean exit, exit 0)."""
     server, bound_port = start(project, port)
     directory = Path(project).expanduser().resolve() / "brolls"
     payload = {
@@ -953,10 +953,10 @@ def _urls(port):
 
 
 def _alive(pid):  # noqa: PLR0911 - existing size; one early return per platform/liveness check outcome
-    """O processo do PID file ainda existe? Somente leitura, e igual no Windows.
+    """Does the PID file's process still exist? Read-only, and the same on Windows.
 
-    `os.kill(pid, 0)` no Windows mataria o processo (a stdlib mapeia qualquer sinal
-    para TerminateProcess), então lá a pergunta vai pela API do sistema.
+    `os.kill(pid, 0)` on Windows would kill the process (the stdlib maps any signal
+    to TerminateProcess), so there the question goes through the system API.
     """
     if not isinstance(pid, int) or pid <= 0:
         return False
@@ -984,7 +984,7 @@ def _alive(pid):  # noqa: PLR0911 - existing size; one early return per platform
     except ProcessLookupError:
         return False
     except PermissionError:
-        # Um PID de outro dono nunca é o nosso servidor; quem confirma é o ping.
+        # A PID owned by someone else is never our server; the ping is what confirms.
         return False
     except OSError:
         return False
@@ -992,7 +992,7 @@ def _alive(pid):  # noqa: PLR0911 - existing size; one early return per platform
 
 
 def _reap(pid):
-    """Colhe o filho já encerrado: um zumbi ainda responde a `kill(pid, 0)`."""
+    """Reaps the already finished child: a zombie still answers `kill(pid, 0)`."""
     if os.name == "nt":
         return
     with contextlib.suppress(ChildProcessError, OSError):
@@ -1000,7 +1000,7 @@ def _reap(pid):
 
 
 def read_pid(project):
-    """Conteúdo do PID file, ou None quando não há (ou está ilegível)."""
+    """Content of the PID file, or None when there is none (or it is unreadable)."""
     path = _brolls(project) / PID_FILE
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -1010,11 +1010,11 @@ def read_pid(project):
 
 
 def _valid_ping_target(url):
-    """O alvo do ping é mesmo `http://` para 127.0.0.1/localhost?
+    """Is the ping target really `http://` to 127.0.0.1/localhost?
 
-    `_ping` monta a URL de um template fixo com uma porta inteira local — nunca de
-    entrada externa —, mas a checagem de esquema/host fica explícita mesmo assim,
-    para não depender de quem chamou ter montado a URL com cuidado.
+    `_ping` builds the URL from a fixed template with a local integer port — never from
+    external input —, but the scheme/host check stays explicit anyway,
+    so as not to depend on the caller having built the URL carefully.
     """
     import urllib.parse
 
@@ -1023,10 +1023,10 @@ def _valid_ping_target(url):
 
 
 def _ping(port, session, timeout=1.0):
-    """O servidor desta porta é o da nossa sessão? Só uma leitura, nada é gravado.
+    """Is the server on this port the one from our session? Only a read, nothing is written.
 
-    Sem isso, um PID reaproveitado pelo sistema apareceria como "rodando" — e um
-    `--stop` mataria um processo inocente.
+    Without this, a PID reused by the system would show up as "running" — and a
+    `--stop` would kill an innocent process.
     """
     if not port or not session or not isinstance(session, str):
         return False
@@ -1044,18 +1044,18 @@ def _ping(port, session, timeout=1.0):
     if not isinstance(answer, dict):
         return False
     candidate = answer.get("session")
-    # `compare_digest` de tempo constante, igual ao token: o id de sessão não é
-    # segredo (a resposta do ping é pública), mas a checagem segue o mesmo padrão
-    # de comparação do resto do arquivo em vez de um `==` avulso.
+    # Constant-time `compare_digest`, like the token: the session id is not a
+    # secret (the ping response is public), but the check follows the same
+    # comparison pattern as the rest of the file instead of a stray `==`.
     return isinstance(candidate, str) and hmac.compare_digest(candidate, session)
 
 
 def _rotate_log(log):
-    """Guarda o log da rodada anterior em `.serve.log.1`, com no máximo `LOG_KEEP_BYTES`.
+    """Keeps the previous run's log in `.serve.log.1`, with at most `LOG_KEEP_BYTES`.
 
-    Roda no `start_background`, antes de zerar o log novo. Só o último 1 MB é
-    guardado: o fim do arquivo é onde está o erro, e o começo de um log de horas de
-    servidor não ajuda ninguém. Falha de disco aqui nunca impede o servidor de subir.
+    Runs in `start_background`, before zeroing the new log. Only the last 1 MB is
+    kept: the end of the file is where the error is, and the start of an hours-long
+    server log helps nobody. A disk failure here never stops the server from starting.
     """
     try:
         if not log.is_file() or log.stat().st_size == 0:
@@ -1076,18 +1076,18 @@ def _rotate_log(log):
         return
 
 
-# Segredos exportados não são herdados pelo servidor detached. Um --env-file
-# escolhido explicitamente é recarregado pelo próprio filho, sem copiar as chaves.
+# Exported secrets are not inherited by the detached server. An explicitly chosen
+# --env-file is reloaded by the child itself, without copying the keys.
 _SECRET_ENV_SUFFIXES = ("_API_KEY", "_TOKEN", "_SECRET")
 
 
 def _child_environment(source_env, scripts):
-    """Ambiente do servidor de fundo: uma cópia de `source_env` sem nenhuma variável
-    com jeito de segredo (`*_API_KEY`, `*_TOKEN`, `*_SECRET` — cobre PEXELS_API_KEY,
-    PIXABAY_API_KEY, YOUTUBE_API_KEY e qualquer outra do mesmo formato).
+    """Environment of the background server: a copy of `source_env` without any variable
+    that looks like a secret (`*_API_KEY`, `*_TOKEN`, `*_SECRET` — covers PEXELS_API_KEY,
+    PIXABAY_API_KEY, YOUTUBE_API_KEY and any other of the same shape).
 
-    Rotas de escrita autorizadas podem usar provedores. O filho recarrega o arquivo
-    de configuração escolhido; as chaves não são copiadas nos argumentos nem aqui.
+    Authorized write routes may use providers. The child reloads the chosen
+    configuration file; the keys are not copied into the arguments nor here.
     """
     environment = {key: value for key, value in source_env.items() if not key.endswith(_SECRET_ENV_SUFFIXES)}
     existing = environment.get("PYTHONPATH")
@@ -1097,15 +1097,15 @@ def _child_environment(source_env, scripts):
 
 
 def _ours(data, timeout=PING_TIMEOUT_S):
-    """O PID gravado ainda é o nosso servidor? Existir não basta: tem que responder.
+    """Is the recorded PID still our server? Existing is not enough: it has to answer.
 
-    A ordem importa para o custo: `_reap` derruba o zumbi do nosso próprio filho já
-    encerrado (que ainda passaria no `kill(pid, 0)`), `_alive` responde na hora, e só
-    um PID vivo paga o ping. Com o PID morto, `state()` não abre socket nenhum.
+    The order matters for cost: `_reap` takes down the zombie of our own already finished
+    child (which would still pass `kill(pid, 0)`), `_alive` answers at once, and only
+    a live PID pays for the ping. With the PID dead, `state()` opens no socket at all.
 
-    `timeout` é por tentativa. Quem só lê usa o teto curto; quem vai agir sobre o
-    processo passa `PING_TIMEOUT_ACT_S`, porque aqui um falso "não é nosso" custa um
-    processo órfão, não uma linha de status desatualizada.
+    `timeout` is per attempt. Whoever only reads uses the short ceiling; whoever will act on the
+    process passes `PING_TIMEOUT_ACT_S`, because here a false "not ours" costs an
+    orphaned process, not an outdated status line.
     """
     if not data:
         return False
@@ -1123,7 +1123,7 @@ def _ours(data, timeout=PING_TIMEOUT_S):
 
 
 def state(project, timeout=PING_TIMEOUT_S):
-    """`serve.running` para o `status`: lê o PID file e confirma a identidade pelo ping."""
+    """`serve.running` for `status`: reads the PID file and confirms the identity with the ping."""
     data = read_pid(project) or {}
     pid = data.get("pid")
     running = _ours(data, timeout=timeout)
@@ -1137,7 +1137,7 @@ def state(project, timeout=PING_TIMEOUT_S):
 
 
 def _payload_in(output: str) -> bool:
-    """A linha JSON com a porta já apareceu no log do servidor de fundo?"""
+    """Has the JSON line with the port already appeared in the background server's log?"""
     for line in output.splitlines():
         try:
             candidate = json.loads(line)
@@ -1149,23 +1149,23 @@ def _payload_in(output: str) -> bool:
 
 
 def _tail(output: str, lines: int = 20) -> str:
-    """O fim do log junto do erro: sem isso, a falha do filho fica invisível."""
+    """The end of the log together with the error: without it, the child's failure stays invisible."""
     text = "\n".join(output.splitlines()[-lines:]).strip()
-    return f"\n\nÚltimas linhas do log:\n{text}" if text else ""
+    return f"\n\nLast log lines:\n{text}" if text else ""
 
 
 def start_background(project, port: int = DEFAULT_PORT, *, env_file: str | Path | None = None):  # noqa: C901 - existing size; spawns, waits for and validates the detached server across platforms
-    """Sobe o servidor num processo solto e devolve as URLs quando ele já responde.
+    """Starts the server in a detached process and returns the URLs once it already answers.
 
-    Um subprocesso (nunca `fork`) mantém o mesmo comportamento no Windows: o filho
-    escreve a linha JSON de `run()` no log e o pai lê dali a porta realmente usada.
+    A subprocess (never `fork`) keeps the same behaviour on Windows: the child
+    writes `run()`'s JSON line to the log and the parent reads the port actually used from there.
     """
     directory = _brolls(project)
     review = directory / "review.html"
     if not review.is_file():
-        raise ValueError(f"Storyboard não encontrado em {review}. Gere-o antes com o comando `review`.")
-    # Antes de subir outro servidor, a pergunta tem que ser respondida com folga: um
-    # servidor vivo e ocupado classificado como morto viraria uma segunda instância.
+        raise ValueError(f"Storyboard not found at {review}. Generate it first with the `review` command.")
+    # Before starting another server, the question must be answered with slack: a
+    # live and busy server classified as dead would become a second instance.
     current = state(project, timeout=PING_TIMEOUT_ACT_S)
     if current["running"]:
         return {"background": True, "already_running": True, **current}
@@ -1184,8 +1184,8 @@ def start_background(project, port: int = DEFAULT_PORT, *, env_file: str | Path 
     ]
     if env_file is not None:
         command[2:2] = ["--env-file", str(Path(env_file).expanduser().resolve())]
-    # O filho precisa achar `getbrolls` e falar UTF-8 mesmo num console legado:
-    # nada disso pode depender do diretório de trabalho ou do locale da máquina.
+    # The child needs to find `getbrolls` and speak UTF-8 even in a legacy console:
+    # none of that can depend on the working directory or the machine's locale.
     environment = _child_environment(os.environ, scripts)
     extra = {}
     if os.name == "nt":
@@ -1204,15 +1204,15 @@ def start_background(project, port: int = DEFAULT_PORT, *, env_file: str | Path 
             **extra,
         )
     payload = None
-    # Máquina de CI fria gasta segundos só para subir o interpretador; a espera é
-    # longa porque quem morre é detectado na hora, não por esgotar o relógio.
+    # A cold CI machine spends seconds just starting the interpreter; the wait is
+    # long because whoever dies is detected at once, not by running out the clock.
     deadline = time.monotonic() + BACKGROUND_TIMEOUT
     while time.monotonic() < deadline:
         output = log.read_text(encoding="utf-8", errors="replace")
         if process.poll() is not None and not _payload_in(output):
             raise ValueError(
-                "O servidor do Storyboard não subiu. Rode `serve` sem `--background` "
-                f"para ver o erro; a saída ficou em {log}.{_tail(output)}"
+                "The Storyboard server did not start. Run `serve` without `--background` "
+                f"to see the error; the output is in {log}.{_tail(output)}"
             )
         for line in output.splitlines():
             try:
@@ -1228,14 +1228,14 @@ def start_background(project, port: int = DEFAULT_PORT, *, env_file: str | Path 
     if not payload:
         process.terminate()
         raise ValueError(
-            "O servidor do Storyboard não respondeu a tempo. Rode `serve` sem "
-            f"`--background` para ver o que aconteceu (saída em {log})."
+            "The Storyboard server did not answer in time. Run `serve` without "
+            f"`--background` to see what happened (output in {log})."
             f"{_tail(log.read_text(encoding='utf-8', errors='replace'))}"
         )
     record = {
         "pid": process.pid,
         "port": payload["port"],
-        # Identidade do processo: PID sozinho é reaproveitável pelo sistema operacional.
+        # Process identity: a PID alone can be reused by the operating system.
         "session": payload.get("session"),
         "executable": sys.executable,
         "urls": payload.get("urls") or _urls(payload["port"]),
@@ -1246,7 +1246,7 @@ def start_background(project, port: int = DEFAULT_PORT, *, env_file: str | Path 
 
 
 def stop(project):
-    """Encerra o servidor de fundo pelo PID file; PID morto só limpa o arquivo."""
+    """Stops the background server through the PID file; a dead PID only cleans the file."""
     directory = _brolls(project)
     path = directory / PID_FILE
     data = read_pid(project)
@@ -1254,11 +1254,11 @@ def stop(project):
         return {"stopped": False, "reason": "not_running", "pid": None}
     pid = data.get("pid")
     if not _ours(data, timeout=PING_TIMEOUT_ACT_S):
-        # O processo pode ter morrido ou o número ter sido reaproveitado por outro
-        # programa: só limpamos o arquivo. Nunca matamos um PID que não se identificou.
+        # The process may have died or the number may have been reused by another
+        # program: we only clean the file. We never kill a PID that did not identify itself.
         path.unlink(missing_ok=True)
         return {"stopped": False, "reason": "stale_pid", "pid": pid}
-    # `_ours` só responde sim para um PID vivo que se identificou: aqui é inteiro.
+    # `_ours` only answers yes for a live PID that identified itself: here it is an int.
     assert isinstance(pid, int)  # noqa: S101 - type narrowing only; `_ours` already guarantees this at runtime
     if os.name == "nt":
         subprocess.run(
