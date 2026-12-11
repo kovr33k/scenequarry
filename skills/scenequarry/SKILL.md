@@ -49,7 +49,7 @@ Give every beat a `route` — `footage`, `graphics`, `ai`, `footage+graphics` or
 
 ## Step 3 — Search for literal footage
 
-For footage beats of an imported scenario, run `dossier-videos --project <project>` first: per beat, the videos the dossier cites with their noted timecodes and ready commands, then the research case's topic pool (`--search`). A dossier timecode is a note until you inspect it.
+For footage beats of an imported scenario, run `dossier-videos --project <project>` first: per beat, the videos the dossier cites with their noted timecodes and ready commands, then the research case's topic pool (`--search`). A dossier timecode is a note until you inspect it. Once Voiceover has voiced the beats, `voice-timing --project <project>` gives each beat's narration-clock window and word times; time graphics with `graphics-assign --timing explicit --voice-beat <id>`.
 
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" brief --beat <ID> --project <project>` returns the beat's ready command. Every candidate enters with `--shot <beat.id>`. Check `library --search "term"` first: it remembers what worked, without approving or permitting anything. Sources, presets, batches, the planned search chain and special access routes are in [`${CLAUDE_PLUGIN_ROOT}/references/providers.md`](${CLAUDE_PLUGIN_ROOT}/references/providers.md). **Instagram Reel: read [`${CLAUDE_PLUGIN_ROOT}/references/instagram.md`](${CLAUDE_PLUGIN_ROOT}/references/instagram.md) before touching the browser** — that route breaks first.
 

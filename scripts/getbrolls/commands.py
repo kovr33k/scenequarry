@@ -1768,6 +1768,10 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         from getbrolls.dossier_videos import dossier_videos
 
         return dossier_videos(args)
+    if cmd == "voice-timing":
+        from getbrolls.voice_timing import voice_timing
+
+        return voice_timing(args)
     if cmd in ("learn", "library"):
         # A biblioteca é pessoal e vive fora do projeto: não depende das regras
         # dele nem passa pelo portão de formato.

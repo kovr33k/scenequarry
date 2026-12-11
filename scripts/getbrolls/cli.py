@@ -46,6 +46,7 @@ SUMMARIES = {
     "brief": "Mostrar os beats do vídeo e o comando pronto de cada um",
     "import-beats": "Import beats from an approved beats.json into BRIEF.md, keeping authored route and target fields",
     "dossier-videos": "List videos and clip timecodes the scenario's dossier cites, per beat, plus the case's topic videos",
+    "voice-timing": "Read Voiceover's voice.json: each beat's narration-clock window and word times; read-only",
     "remember": "Registrar referência aprovada ou rejeitada na memória do projeto",
     "references": "Consultar as referências memorizadas do projeto",
     "learn": "Guardar busca, preferência ou trecho útil na biblioteca entre projetos",
@@ -175,6 +176,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         "brief",
         "import-beats",
         "dossier-videos",
+        "voice-timing",
         "remember",
         "references",
         "learn",
@@ -528,6 +530,11 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 help="Search the case's topic videos by title and transcript; returns time-coded transcript hits",
             )
             p.add_argument("--limit", type=int, default=20, help="Maximum topic videos or search hits (default 20)")
+        if name == "voice-timing":
+            p.add_argument(
+                "--voice", help="voice.json (default: <episode>/voice/voice.json next to the imported beat file)"
+            )
+            p.add_argument("--beat", action="append", help="Only this beat id; repeatable")
         if name == "browser-plan":
             p.add_argument("--url", required=True, help="URL pública da página a capturar")
         if name in ("search-browser", "search-import"):
@@ -808,6 +815,11 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             p.add_argument("--duration", type=float, help="Estimated duration in seconds; omit --start/--end")
             p.add_argument("--start", type=float, help="Explicit narration-clock start in seconds")
             p.add_argument("--end", type=float, help="Explicit narration-clock end in seconds")
+            p.add_argument(
+                "--voice-beat",
+                help="With --timing explicit: take --start/--end from this beat in Voiceover's voice.json",
+            )
+            p.add_argument("--voice", help="voice.json for --voice-beat (default: next to the imported beat file)")
             p.add_argument("--anchor", action="append", help="Original scenario anchor; repeat as needed")
             p.add_argument("--question", action="append", help="Unresolved question retained with the assignment")
             p.add_argument("--propose-scene", action="append", help="Additional scene proposal text")

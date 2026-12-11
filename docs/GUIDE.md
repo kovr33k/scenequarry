@@ -325,6 +325,16 @@ The research case named in the dossier header supplies the **topic pool**: every
 
 A dossier or transcript timecode is a researcher's note, not an inspected interval. Resolve the video, confirm the moment with `inspect` and `preview`, and present it like any other candidate.
 
+### Voice timing from Voiceover
+
+```powershell
+python scripts/gb.py voice-timing --project <project>
+python scripts/gb.py voice-timing --beat b014 --project <project>
+python scripts/gb.py graphics-assign ... --timing explicit --voice-beat b014 --project <project>
+```
+
+Voiceover owns the episode's word timings and writes them to `<episode>/voice/voice.json`. `voice-timing` only reads that file (default: the `voice/` folder next to the beat file BRIEF.md was imported from; `--voice` overrides) and returns, per BRIEF beat, its window on the narration clock (`start_s`/`end_s`, the episode's voice layout) and word times on the same clock. A take made from older beat text (a different `text_sha256`) is `stale` and gives no timing; an unvoiced beat is `not_voiced`; a take Voiceover's check flagged is listed so you listen before relying on its word times. `graphics-assign --timing explicit --voice-beat <id>` takes `--start/--end` from that beat; use the word times for timeline milestones (`at_s`) or a tighter explicit interval. Inworld narration analysis (`narration-match`) remains for projects without Voiceover.
+
 ## Fontes e transportes
 
 | Fonte | Descoberta | Aquisição |

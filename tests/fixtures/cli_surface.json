@@ -1795,6 +1795,30 @@
           "required": false
         },
         {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "voice_beat",
+          "help": "With --timing explicit: take --start/--end from this beat in Voiceover's voice.json",
+          "nargs": null,
+          "option_strings": [
+            "--voice-beat"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "voice",
+          "help": "voice.json for --voice-beat (default: next to the imported beat file)",
+          "nargs": null,
+          "option_strings": [
+            "--voice"
+          ],
+          "required": false
+        },
+        {
           "action": "_AppendAction",
           "choices": null,
           "default": null,
@@ -6057,6 +6081,72 @@
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
+          ],
+          "required": false
+        }
+      ]
+    },
+    "voice-timing": {
+      "help": "Read Voiceover's voice.json: each beat's narration-clock window and word times; read-only",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "voice",
+          "help": "voice.json (default: <episode>/voice/voice.json next to the imported beat file)",
+          "nargs": null,
+          "option_strings": [
+            "--voice"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "beat",
+          "help": "Only this beat id; repeatable",
+          "nargs": null,
+          "option_strings": [
+            "--beat"
           ],
           "required": false
         }

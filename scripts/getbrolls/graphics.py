@@ -4478,6 +4478,18 @@ def _ensure_style(graphics, note=None):
     return _append_style(graphics, note=note)
 
 
+def _voice_window(ledger, args):
+    """--voice-beat fills explicit --start/--end from Voiceover's voice.json."""
+    beat = getattr(args, "voice_beat", None)
+    if not beat:
+        return
+    if args.timing != "explicit" or args.start is not None or args.end is not None:
+        raise ValueError("--voice-beat needs --timing explicit and replaces --start/--end; give one or the other.")
+    from .voice_timing import beat_window
+
+    args.start, args.end = beat_window(ledger.root.parent, beat, getattr(args, "voice", None))
+
+
 def _timing_from_args(args, fps):
     basis = args.timing
     if basis == "estimated":
@@ -4650,6 +4662,7 @@ def assign_command(ledger, args):
             + previous["template"]
             + ". Use --replace-template to revise its composition while retaining earlier versions."
         )
+    _voice_window(ledger, args)
     timing = _timing_from_args(args, graphics["profile"]["fps"])
     occurrence = {
         "occurrence_id": occ_id,
