@@ -1189,7 +1189,7 @@ def start_background(project, port: int = DEFAULT_PORT, *, env_file: str | Path 
     environment = _child_environment(os.environ, scripts)
     extra = {}
     if os.name == "nt":
-        # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: o servidor sobrevive ao console.
+        # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: the server survives the console.
         extra["creationflags"] = 0x00000008 | 0x00000200
     else:
         extra["start_new_session"] = True

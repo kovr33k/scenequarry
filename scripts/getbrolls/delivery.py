@@ -90,8 +90,8 @@ def _safe(value, field):
 
 def beat_dir_name(nn, beat_id, target):
     """`NN-<beat.id>-<slug(target)>`: stable across runs and safe as a path."""
-    _safe(beat_id, "id do beat")
-    _safe(target, "alvo do beat")
+    _safe(beat_id, "beat id")
+    _safe(target, "beat target")
     prefix = f"{int(nn):02d}"
     parts = [prefix, slug(beat_id), slug(target)]
     name = "-".join(p for p in parts if p)
@@ -749,7 +749,7 @@ def copy_independent(src, dest):
         raise ValueError(
             f"{dest} already exists with content different from the collected file: it looks like your "
             "edit and I do not overwrite it. Rename or delete that file and run `deliver` "
-            "de novo."
+            "again."
         )
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dest)
@@ -1908,7 +1908,7 @@ def _put_generated_text(dest, text):
         raise ValueError(
             f"{dest} already exists with content different from the collected file: it looks like your "
             "edit and I do not overwrite it. Rename or delete that file and run `deliver` "
-            "de novo."
+            "again."
         )
     from .ledger import atomic_write
 
@@ -1942,7 +1942,7 @@ def _preflight_graphics_dest(entrega_root, dest, *, same):
         raise ValueError(
             f"{dest} already exists with content different from the collected file: it looks like your "
             "edit and I do not overwrite it. Rename or delete that file and run `deliver` "
-            "de novo."
+            "again."
         )
 
 

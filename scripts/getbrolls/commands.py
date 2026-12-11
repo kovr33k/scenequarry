@@ -676,7 +676,7 @@ def brief_report(args):
     problems += [f'Beat "{entry["id"]}" has no registered candidate yet.' for entry in missing]
     return {
         "summary": {
-            "line": f'Brief de "{data["video"]["title"]}": '
+            "line": f'Brief "{data["video"]["title"]}": '
             + _count(len(listed), "beat", "beats")
             + f", {covered} with a candidate and {len(missing)} without"
             + (f", {len(blocked)} stalled waiting for you." if blocked else "."),

@@ -149,7 +149,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             p.add_argument(
                 "--live",
                 action="store_true",
-                help="Testar buscas reais/refresh; pode consumir quota de API",
+                help="Test real searches/refresh; may consume API quota",
             )
     for name in (
         "status",
