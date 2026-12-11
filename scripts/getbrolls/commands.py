@@ -25,46 +25,46 @@ from .runtime import record_warning
 
 _log = logs.get("commands")
 
-# Raiz real da skill/plugin: o comando sugerido não pode depender da pasta atual.
+# Real root of the skill/plugin: the suggested command cannot depend on the current folder.
 SKILL_ROOT = Path(__file__).resolve().parents[2]
-INSTALLER = f'bash "{SKILL_ROOT / "scripts" / "install.sh"}" (ou "{SKILL_ROOT / "scripts" / "install.ps1"}" no Windows)'
-SYSTEM_TOOLS = "instale pelo gerenciador do sistema; veja docs/GUIDE.md#instalação"
+INSTALLER = f'bash "{SKILL_ROOT / "scripts" / "install.sh"}" (or "{SKILL_ROOT / "scripts" / "install.ps1"}" on Windows)'
+SYSTEM_TOOLS = "install it with the system package manager; see docs/GUIDE.md#installation"
 
-# Executável obrigatório → (comando que resolve, impacto real da ausência).
+# Required executable → (command that fixes it, real impact of its absence).
 REQUIRED_EXECUTABLES = {
-    "ffmpeg": (SYSTEM_TOOLS, "Prévia, corte e verificação ficam indisponíveis"),
-    "ffprobe": (SYSTEM_TOOLS, "Prévia, corte e verificação ficam indisponíveis"),
-    "curl": (SYSTEM_TOOLS, "Download dos pares CDN do Instagram fica indisponível"),
-    "node": (SYSTEM_TOOLS, "Playwright CLI e runtime EJS do yt-dlp ficam indisponíveis"),
-    "npx": (SYSTEM_TOOLS, "Instalação e execução do Playwright CLI ficam indisponíveis"),
-    "yt-dlp": (INSTALLER, "YouTube e TikTok ficam indisponíveis sem ele"),
+    "ffmpeg": (SYSTEM_TOOLS, "Preview, cutting and verification are unavailable"),
+    "ffprobe": (SYSTEM_TOOLS, "Preview, cutting and verification are unavailable"),
+    "curl": (SYSTEM_TOOLS, "Downloading Instagram CDN pairs is unavailable"),
+    "node": (SYSTEM_TOOLS, "Playwright CLI and the yt-dlp EJS runtime are unavailable"),
+    "npx": (SYSTEM_TOOLS, "Installing and running the Playwright CLI is unavailable"),
+    "yt-dlp": (INSTALLER, "YouTube and TikTok are unavailable without it"),
     "playwright-cli": (
         INSTALLER,
-        "Playwright CLI ausente; captura pelo navegador depende das ferramentas e da sessão autorizada do agente",
+        "Playwright CLI missing; browser capture depends on the agent's tools and authorized session",
     ),
 }
 
-# Ausência esperada em parte dos ambientes: não bloqueia o fluxo principal.
+# Expected to be missing in some environments: it does not block the main flow.
 OPTIONAL_EXECUTABLES = {
-    "deno": "Alternativa ao Node apenas para o runtime EJS",
-    "bash": "Somente os helpers opcionais de YouTube; a CLI não depende dele",
+    "deno": "Alternative to Node for the EJS runtime only",
+    "bash": "Only the optional YouTube helpers; the CLI does not depend on it",
 }
 
 OPTIONAL_KEYS = {
-    "PEXELS_API_KEY": "Busca no Pexels desativada; defina a chave no ambiente ou no .env",
-    "PIXABAY_API_KEY": "Busca no Pixabay desativada; defina a chave no ambiente ou no .env",
+    "PEXELS_API_KEY": "Pexels search disabled; set the key in the environment or in .env",
+    "PIXABAY_API_KEY": "Pixabay search disabled; set the key in the environment or in .env",
     "INWORLD_API_KEY": (
         "Narration analysis disabled; set the already formatted Inworld STT Basic value to use narration-analyze"
     ),
 }
 
 
-# Todo executável que o doctor sonda: obrigatórios mais opcionais, sem duplicar.
+# Every executable the doctor probes: required plus optional, without duplicates.
 PROBED_EXECUTABLES = tuple(sorted(set(REQUIRED_EXECUTABLES) | set(OPTIONAL_EXECUTABLES)))
 
 
 def doctor_overrides():
-    """Pins válidos e pins inválidos: um pin quebrado não derruba o diagnóstico."""
+    """Valid pins and invalid pins: one broken pin does not bring down the diagnosis."""
     from getbrolls.config import PATH_KEYS, pin_override
 
     active = {}
@@ -81,7 +81,7 @@ def doctor_overrides():
 
 
 def doctor_resolved(overrides):
-    """Executável absoluto realmente usado por ferramenta, ou None quando ausente."""
+    """Absolute executable actually used per tool, or None when absent."""
     from getbrolls.config import TOOL_PATH_KEYS
 
     resolved = {}
@@ -101,7 +101,7 @@ def doctor_resolved(overrides):
 
 
 def doctor_summary(executables, pins=()):
-    """Veredito humano do doctor: o que funciona, o que falta e o que é opcional."""
+    """Human verdict of the doctor: what works, what is missing and what is optional."""
     ok = sorted(name for name, present in executables.items() if present)
     missing = [
         {"item": name, "fix": REQUIRED_EXECUTABLES[name][0], "note": REQUIRED_EXECUTABLES[name][1]}
@@ -135,9 +135,9 @@ def doctor_contact_sheet(ffmpeg_present):
             {
                 "item": "drawtext",
                 "note": (
-                    "FFmpeg sem o filtro drawtext (libfreetype): o contact sheet sai sem número "
-                    "e timecode nas células; o Storyboard imprime a legenda de tempos. "
-                    "Reinstale o FFmpeg com freetype (Homebrew: brew reinstall ffmpeg; "
+                    "FFmpeg without the drawtext filter (libfreetype): the contact sheet has no number "
+                    "or timecode in its cells; the Storyboard prints the time captions. "
+                    "Reinstall FFmpeg with freetype (Homebrew: brew reinstall ffmpeg; "
                     "Windows: build gyan.dev/BtbN; Ubuntu: apt install ffmpeg)."
                 ),
             }
@@ -147,50 +147,50 @@ def doctor_contact_sheet(ffmpeg_present):
             {
                 "item": "font",
                 "note": (
-                    "Nenhuma fonte TrueType encontrada para rotular o contact sheet; instale "
-                    "DejaVu/Liberation/Arial ou defina GB_FONT_FILE."
+                    "No TrueType font found to label the contact sheet; install "
+                    "DejaVu/Liberation/Arial or set GB_FONT_FILE."
                 ),
             }
         )
     return {"status": status, "optional": optional}
 
 
-# Etapas do fluxo, na ordem coleta → revisão → entrega, com singular e plural.
+# Flow stages, in the order collection → review → delivery, with singular and plural.
 STATUS_STAGES = (
-    ("candidates", "candidato encontrado", "candidatos encontrados"),
-    ("previews", "prévia gerada", "prévias geradas"),
-    ("pending", "decisão pendente", "decisões pendentes"),
-    ("approved", "decisão aprovada", "decisões aprovadas"),
-    ("rejected", "decisão rejeitada", "decisões rejeitadas"),
-    ("permitted", "item com permit registrado", "itens com permit registrado"),
-    ("delivered", "item entregue", "itens entregues"),
-    ("verified", "item verificado", "itens verificados"),
+    ("candidates", "candidate found", "candidates found"),
+    ("previews", "preview generated", "previews generated"),
+    ("pending", "pending decision", "pending decisions"),
+    ("approved", "approved decision", "approved decisions"),
+    ("rejected", "rejected decision", "rejected decisions"),
+    ("permitted", "item with permit recorded", "items with permit recorded"),
+    ("delivered", "item delivered", "items delivered"),
+    ("verified", "item verified", "items verified"),
 )
 
 PREVIEW_ARTIFACTS = ("gif_path", "contact_sheet_path", "poster_path")
 
-# Teto de palavras que uma busca leva à fonte. Acima disso a query é uma oração, e
-# API de vídeo casa por palavra: a frase inteira volta vazia sem explicar por quê.
+# Word ceiling a search takes to the source. Above it the query is a sentence, and
+# video APIs match by word: the whole sentence comes back empty without saying why.
 SEARCH_QUERY_TOKENS = 6
 
-# Quantos títulos o resumo falado de busca mostra antes de dizer "e mais N na lista".
+# How many titles the spoken search summary shows before saying "+N in the list".
 SEARCH_SUMMARY_PREVIEW_TITLES = 3
 
-# `--shot` de `search` e de `resolve` valem a mesma coisa: o beat vira sufixo do id.
+# `--shot` in `search` and in `resolve` mean the same: the beat becomes the id suffix.
 SHOT_RE = r"[A-Za-z0-9_-]{1,80}"
 
-# Storyboard publicado sem nenhuma prévia: a página sobe, mas não há o que decidir.
+# Storyboard published with no preview at all: the page comes up, but there is nothing to decide.
 EMPTY_STORYBOARD = (
-    "Storyboard vazio: nenhuma prévia. A página sobe, mas não há nada para decidir — "
-    "gere as prévias com `preview` antes de mandar o endereço para alguém."
+    "Empty Storyboard: no previews. The page comes up, but there is nothing to decide — "
+    "generate the previews with `preview` before sending the address to anyone."
 )
 
-# Comandos que só consultam o projeto: `inspect` grava no máximo `media.duration_s`
-# e `references` não grava nada — nenhum dos dois muda formato nem aprovação.
+# Commands that only consult the project: `inspect` writes at most `media.duration_s`
+# and `references` writes nothing — neither changes format or approval.
 READ_ONLY_CONSULTS = ("references", "inspect")
-# Nomes de uma palavra que não identificam ninguém. "teste" fica de fora de propósito:
-# as evals assinam como "Ana Teste", que é nome + sobrenome e passa na regra de duas
-# palavras. A lista só morde quando a palavra vem sozinha.
+# One-word names that identify nobody. "teste" is left out on purpose:
+# the evals sign as "Ana Teste", which is first name + surname and passes the two-word
+# rule. The list only bites when the word comes alone.
 GENERIC_NAMES = (
     "usuário",
     "usuario",
@@ -208,26 +208,26 @@ GENERIC_NAMES = (
 
 
 def _check_declared_by(name):
-    """Quem assina a declaração precisa ser identificável: nome e sobrenome.
+    """Whoever signs the declaration must be identifiable: first name and surname.
 
-    Duas recusas, com mensagens diferentes porque o conserto é diferente: uma
-    palavra genérica ("eu", "cliente") pede o nome da pessoa; uma palavra só, ainda
-    que seja um nome de verdade, pede o sobrenome. "teste" continua valendo — as
-    evals assinam "Ana Teste", que já cumpre a regra das duas palavras.
+    Two refusals, with different messages because the fix is different: a
+    generic word ("eu", "cliente") asks for the person's name; a single word, even
+    if it is a real name, asks for the surname. "teste" still counts — the
+    evals sign "Ana Teste", which already meets the two-word rule.
     """
     if not name:
-        raise ValueError("Informe em --declared-by o nome real de quem assume a responsabilidade.")
+        raise ValueError("Give in --declared-by the real name of whoever takes responsibility.")
     parts = [part for part in name.split() if part.strip(".")]
     if len(parts) == 1 and parts[0].lower() in GENERIC_NAMES:
         raise ValueError(
-            f"--declared-by recusa {parts[0]!r}: isso não identifica ninguém. "
-            "Escreva o nome e o sobrenome de quem assume a responsabilidade."
+            f"--declared-by refuses {parts[0]!r}: that identifies nobody. "
+            "Write the first name and surname of whoever takes responsibility."
         )
     if len(parts) < 2:  # noqa: PLR2004 - first name + surname, the minimum the message below asks for
         raise ValueError(
-            "--declared-by precisa de pelo menos duas palavras (nome e sobrenome, ou "
-            f"nome e inicial). {name!r} tem só uma: quem assina precisa dar para "
-            "identificar depois."
+            "--declared-by needs at least two words (first name and surname, or "
+            f"first name and initial). {name!r} has only one: whoever signs must be "
+            "identifiable later."
         )
 
 
@@ -240,22 +240,22 @@ def _identifier(result):
 
 
 def _rejection_note(result):
-    """Fecho da linha de `reject`: o motivo dito, e "revisão invalidada" só quando havia uma.
+    """Ending of the `reject` line: the stated reason, and "review invalidated" only when there was one.
 
-    O item recém-buscado nunca passou por revisão nenhuma. Dizer que a revisão dele
-    foi invalidada inventava um passo que não existiu e assustava quem só descartou
-    um candidato ruim.
+    A freshly searched item never went through any review. Saying its review
+    was invalidated invented a step that never existed and alarmed whoever only discarded
+    a bad candidate.
     """
     reason = (result.get("rejection") or {}).get("reason") or result.get("reason")
     tail = f": {reason}" if reason else ""
-    # `review` some do candidato ao rejeitar, então quem sabe se havia uma é o próprio
-    # resultado: `invalidated` vem dos lotes, `review` da rota de um item só.
+    # `review` disappears from the candidate on rejection, so whoever knows whether there was one is the
+    # result itself: `invalidated` comes from batches, `review` from the single-item route.
     had_review = bool(result.get("invalidated_review") or (result.get("rejection") or {}).get("invalidated_review"))
-    return (tail + "; revisão invalidada." if had_review else tail + ".") if (tail or had_review) else "."
+    return (tail + "; review invalidated." if had_review else tail + ".") if (tail or had_review) else "."
 
 
 def _note(result):
-    """Observação do provedor, quando houver, colada ao fim da linha humana."""
+    """Provider note, when there is one, appended to the end of the human line."""
     note = result.get("note")
     return f" {note}" if note else ""
 
@@ -263,7 +263,7 @@ def _note(result):
 def _status_line(result):
     counts = result.get("counts") or {}
     stages = ", ".join(_count(counts.get(key, 0), singular, plural) for key, singular, plural in STATUS_STAGES)
-    return f"Resumi o projeto: {stages}."
+    return f"Project summary: {stages}."
 
 
 def _screen_text_note(screen):
@@ -281,17 +281,17 @@ def _screen_text_note(screen):
     return ""
 
 
-# Uma linha por comando do fluxo: verbo + objeto + resultado, sempre em PT-BR.
+# One line per flow command: verb + object + result, always in English.
 FLOW_SUMMARIES = {
     "search": lambda r: (
-        f"Pesquisei candidatos: "
-        f"{_count(len(r.get('items') or []), 'registrado', 'registrados')}, "
-        f"{_count(r.get('excluded_by_rules') or 0, 'excluído pelas regras', 'excluídos pelas regras')}, "
-        f"{_count(len(r.get('errors') or []), 'fonte com erro', 'fontes com erro')}."
+        f"Searched candidates: "
+        f"{_count(len(r.get('items') or []), 'registered', 'registered')}, "
+        f"{_count(r.get('excluded_by_rules') or 0, 'excluded by the rules', 'excluded by the rules')}, "
+        f"{_count(len(r.get('errors') or []), 'source with an error', 'sources with an error')}."
         f"{_note(r)}"
-        f"{'; ' + str(len(r.get('errors') or [])) + ' fonte(s) falharam' if r.get('errors') else ''}"
+        f"{'; ' + str(len(r.get('errors') or [])) + ' source(s) failed' if r.get('errors') else ''}"
     ),
-    "resolve": lambda r: f"Registrei o candidato {_identifier(r)}: estado {r.get('state')}.",
+    "resolve": lambda r: f"Registered candidate {_identifier(r)}: state {r.get('state')}.",
     "preview": lambda r: (
         (
             f"Generated a static reference only for {_identifier(r)}: "
@@ -305,28 +305,28 @@ FLOW_SUMMARIES = {
         f"state {r.get('state')}, approval {(r.get('approval') or {}).get('status')}."
     ),
     "approve": lambda r: (
-        f"Registrei a aprovação humana de {r.get('by')} pelo {r.get('channel')} em "
-        f"{_count(len(r['approved']), 'item', 'itens')}; "
-        f"{_count(len(r.get('skipped') or []), 'item pulado', 'itens pulados')}."
+        f"Recorded the human approval by {r.get('by')} via {r.get('channel')} for "
+        f"{_count(len(r['approved']), 'item', 'items')}; "
+        f"{_count(len(r.get('skipped') or []), 'item skipped', 'items skipped')}."
         if isinstance(r.get("approved"), list)
-        else f"Registrei a aprovação humana de {_identifier(r)}: "
-        f"estado {r.get('state')}, por {(r.get('approval') or {}).get('by')}."
+        else f"Recorded the human approval of {_identifier(r)}: "
+        f"state {r.get('state')}, by {(r.get('approval') or {}).get('by')}."
     ),
     "reject": lambda r: (
-        f"Rejeitei {_count(len(r['rejected']), 'item', 'itens')}: " + ", ".join(r["rejected"]) + _rejection_note(r)
+        f"Rejected {_count(len(r['rejected']), 'item', 'items')}: " + ", ".join(r["rejected"]) + _rejection_note(r)
         if isinstance(r.get("rejected"), list)
-        else f"Rejeitei {_identifier(r)}: estado {r.get('state')}" + _rejection_note(r)
+        else f"Rejected {_identifier(r)}: state {r.get('state')}" + _rejection_note(r)
     ),
     "review": lambda r: f"Generated the Storyboard at {r.get('review')}.",
     "import-review": lambda r: f"Imported {_count(r.get('imported') or 0, 'decision', 'decisions')} by {r.get('by')}.",
     "permit": lambda r: (
-        f"Registrei as condições de uso de {_identifier(r)}: direitos {(r.get('rights') or {}).get('status')}."
+        f"Recorded the usage conditions of {_identifier(r)}: rights {(r.get('rights') or {}).get('status')}."
     ),
-    "fetch": lambda r: f"Coletei o corte final de {_identifier(r)} em {(r.get('output') or {}).get('path')}.",
+    "fetch": lambda r: f"Collected the final cut of {_identifier(r)} at {(r.get('output') or {}).get('path')}.",
     "verify": lambda r: (
-        f"Verifiquei "
-        f"{_count(r.get('count') or 0, 'arquivo coletado', 'arquivos coletados')}: "
-        f"{'íntegro e decodificável' if (r.get('count') or 0) == 1 else 'íntegros e decodificáveis'}."
+        f"Verified "
+        f"{_count(r.get('count') or 0, 'collected file', 'collected files')}: "
+        f"{'intact and decodable' if (r.get('count') or 0) == 1 else 'intact and decodable'}."
     ),
     "status": _status_line,
     "queue": queue_summary_line,
@@ -434,76 +434,76 @@ FLOW_SUMMARIES = {
 
 
 def with_summary(command, result):
-    """Acrescenta a linha humana ao JSON do comando sem tocar nas chaves existentes."""
+    """Adds the human line to the command's JSON without touching the existing keys."""
     formatter = FLOW_SUMMARIES.get(command)
     if formatter is None or not isinstance(result, dict) or "summary" in result:
         return result
     line = formatter(result)
-    # `summary` é sempre um objeto com `line`. Alguns comandos devolviam a frase solta
-    # como string, e quem lê o JSON tinha que saber de cor qual comando fala de que
-    # jeito — a mesma leitura (`summary.line`) tem que servir para todos.
+    # `summary` is always an object with `line`. Some commands returned the bare sentence
+    # as a string, and whoever read the JSON had to know by heart which command speaks which
+    # way — the same read (`summary.line`) has to work for all of them.
     return {**result, "summary": line if isinstance(line, dict) else {"line": line}}
 
 
-# Escada do fluxo: a primeira condição verdadeira nomeia o próximo passo real.
+# Flow ladder: the first true condition names the real next step.
 STATUS_LADDER = (
     (
         lambda c: not c["candidates"],
-        "Nenhum candidato ainda: registre fontes com search ou resolve.",
+        "No candidates yet: register sources with search or resolve.",
     ),
     (
         lambda c: c["pending_preview"] > 0,
-        "Gere prévias com preview para os candidatos ainda sem quadro.",
+        "Generate previews with preview for the candidates that still have no frame.",
     ),
     (
         lambda c: not c["approved"],
         (
-            "Peça a decisão humana: pelo Storyboard (review + import-review) ou pela fala "
-            "no chat (approve --candidate ID --by NOME --channel chat --statement "
-            '"frase"), com os IDs que você mostrou.'
+            "Ask for the human decision: through the Storyboard (review + import-review) or by what was said "
+            "in the chat (approve --candidate ID --by NAME --channel chat --statement "
+            '"sentence"), with the IDs you showed.'
         ),
     ),
     (
         lambda c: c["permitted"] < c["approved"],
-        "Registre as condições reais de uso com permit nos itens aprovados.",
+        "Record the real usage conditions with permit on the approved items.",
     ),
     (
         lambda c: c["delivered"] < c["permitted"],
-        "Colete os cortes aprovados e permitidos com fetch.",
+        "Collect the approved and permitted cuts with fetch.",
     ),
     (
         lambda c: c["verified"] < c["delivered"],
-        "Confira os arquivos coletados com verify.",
+        "Check the collected files with verify.",
     ),
     (
         lambda c: c["undelivered"] > 0,
-        "Organize os trechos conferidos em entrega/ com deliver.",
+        "Organize the checked clips into entrega/ with deliver.",
     ),
 )
 
 
 def _status_graphics_next(counts):
     if counts.get("graphics_undelivered"):
-        return "Há gráficos aprovados para organizar em entrega/ com deliver: clipe Full HD, timing e fontes editáveis."
+        return "There are approved graphics to organize into entrega/ with deliver: Full HD clip, timing and editable sources."
     if counts.get("graphics_pending"):
         return (
-            "Há gráficos que ainda precisam de ação (timing explícito, perguntas, uso de "
-            "material ou aprovação humana) antes da entrega."
+            "There are graphics that still need action (explicit timing, questions, material "
+            "use or human approval) before delivery."
         )
     if counts.get("ai_undelivered"):
-        return "Há cobertura AI aprovada para organizar em entrega/ com deliver: vídeo, locução separada e timing."
+        return "There is approved AI coverage to organize into entrega/ with deliver: video, separate voice-over and timing."
     if counts.get("ai_pending"):
-        return "A cobertura AI ainda precisa de ação: confira mídia, perfil, timing, aprovação e condições de uso no Storyboard."
+        return "The AI coverage still needs action: check media, profile, timing, approval and usage conditions in the Storyboard."
     if counts.get("ai_present") and not counts.get("candidates"):
-        return "A cobertura AI atual está organizada em entrega/. A aceitação no Resolve continua separada."
+        return "The current AI coverage is organized in entrega/. Acceptance in Resolve stays separate."
     return None
 
 
 def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
-    """Próximo passo real do fluxo, derivado das contagens por etapa.
+    """Real next step of the flow, derived from the per-stage counts.
 
-    `pending_preview` e `undelivered` completam a mesma escada que `guidance.STEPS`
-    percorre: sem eles, `summary.next` e `summary.do` nomeariam etapas diferentes.
+    `pending_preview` and `undelivered` complete the same ladder that `guidance.STEPS`
+    walks: without them, `summary.next` and `summary.do` would name different stages.
     Graphics remaining work rides on the same `counts` mapping; candidate-only callers
     omit those keys and keep the existing ladder.
     """
@@ -514,23 +514,23 @@ def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
     }
     if format_pending:
         return (
-            "As regras editoriais mudaram: o próximo comando invalidará "
-            + _count(format_pending, "aprovação", "aprovações")
-            + "; gere prévia e revisão novamente antes de coletar."
+            "The editorial rules changed: the next command will invalidate "
+            + _count(format_pending, "approval", "approvals")
+            + "; generate preview and review again before collecting."
         )
     from .guidance import flow_complete, leftover_aside, leftovers
 
     state = {"undelivered": counts["undelivered"]}
     counts = {"pending": 0, "rejected": 0, **counts}
-    complete = "Fluxo completo: os itens aprovados estão coletados, verificados e organizados em entrega/."
-    # Mesma ordem de `guidance.next_action`: decisão humana pendente ganha de tudo,
-    # inclusive do veredito de fim de fluxo. Só depois dela é que a entrega pronta vira
-    # "Fluxo completo", e aí a sobra sem prévia é aparte, não próximo passo.
+    complete = "Flow complete: the approved items are collected, verified and organized in entrega/."
+    # Same order as `guidance.next_action`: a pending human decision beats everything,
+    # including the end-of-flow verdict. Only after it does the ready delivery become
+    # "Flow complete", and then the leftover without preview is an aside, not the next step.
     if counts.get("pending"):
         return (
-            "Peça a decisão humana: há prévia esperando alguém decidir, pelo Storyboard "
-            "(review + import-review) ou pela fala no chat (approve --candidate ID --by "
-            'NOME --channel chat --statement "frase").'
+            "Ask for the human decision: there is a preview waiting for someone to decide, through the Storyboard "
+            "(review + import-review) or by what was said in the chat (approve --candidate ID --by "
+            'NAME --channel chat --statement "sentence").'
         )
     graphics_phrase = _status_graphics_next(counts)
     if graphics_phrase:
@@ -557,14 +557,14 @@ def _has_ai_choices(data):
 
 
 def rules_from_flags(template, mode, responsible, declaration, video_format=None):
-    """Reescreve só o bloco ```json do modelo, preservando toda a prosa do arquivo."""
+    """Rewrites only the template's ```json block, preserving all the file's prose."""
     blocks = re.findall(r"```json\s*\n(.*?)\n```", template, re.DOTALL)
     if len(blocks) != 1:
-        raise ValueError("Modelo de RULES.md precisa de exatamente um bloco JSON.")
+        raise ValueError("The RULES.md template needs exactly one JSON block.")
     data = json.loads(blocks[0])
     if video_format is not None:
-        # Único campo que `--format` toca: o resto das regras continua do jeito que a
-        # pessoa deixou. Era esta a lacuna que fazia o conflito brief×rules travar.
+        # The only field `--format` touches: the rest of the rules stays the way the
+        # person left it. This was the gap that made the brief×rules conflict stall.
         data["video_format"] = video_format
     rights = data["copyright"]
     rights["mode"] = mode or ("user_declaration" if (responsible or declaration) else rights["mode"])
@@ -583,9 +583,9 @@ def rules_from_flags(template, mode, responsible, declaration, video_format=None
 
 
 def brief_report(args):
-    """Beats do vídeo com defaults aplicados, comando pronto e o que já foi registrado.
+    """Video beats with defaults applied, ready command and what was already registered.
 
-    Somente leitura, como `status`: não cria a árvore do projeto nem grava no ledger.
+    Read-only, like `status`: it neither creates the project tree nor writes to the ledger.
     """
     from getbrolls.brief import (
         beat_commands,
@@ -607,42 +607,42 @@ def brief_report(args):
     data, conflicts = validate_brief(load_brief(args.project), rules)
     problems = list(conflicts)
     if rules_error:
-        problems.append(f"RULES.md não pôde ser lido, então não conferi o formato: {rules_error}")
+        problems.append(f"RULES.md could not be read, so the format was not checked: {rules_error}")
     path = str(brief_path(args.project))
-    # Beats travados valem nas duas rotas: `--validate` chamava de "pode buscar" um
-    # brief com todos os seis beats esperando um fato da pessoa.
+    # Stalled beats count on both routes: `--validate` called "ready to search" a
+    # brief with all six beats waiting for a fact from the person.
     stalled = blocked_entries(data["beats"])
-    problems += [f'O beat "{entry["id"]}" está travado esperando você: {entry["reason"]}' for entry in stalled]
+    problems += [f'Beat "{entry["id"]}" is stalled waiting for you: {entry["reason"]}' for entry in stalled]
     if getattr(args, "validate", False):
         beat_count = _count(len(data["beats"]), "beat", "beats")
         return {
             "summary": {
-                # "válido" só quando não sobrou nada para a pessoa resolver: um conflito
-                # de formato ou um RULES.md ilegível não é um brief pronto para buscar.
+                # "valid" only when nothing is left for the person to resolve: a format
+                # conflict or an unreadable RULES.md is not a brief ready to search.
                 "line": (
-                    f'Brief de "{data["video"]["title"]}" lido, com {beat_count}, mas '
-                    + _count(len(problems), "ponto", "pontos")
-                    + " para resolver antes de buscar."
+                    f'Brief "{data["video"]["title"]}" read, with {beat_count}, but '
+                    + _count(len(problems), "point", "points")
+                    + " to resolve before searching."
                     if problems
-                    else f'Brief de "{data["video"]["title"]}" válido: {beat_count}.'
+                    else f'Brief "{data["video"]["title"]}" valid: {beat_count}.'
                 ),
                 "problems": problems,
                 "next": (
-                    # A mesma frase que `status.summary.do` daria: beat travado é
-                    # pergunta para a pessoa, e nenhum dos dois comandos pode dizer
-                    # "pode buscar" enquanto ela não responder.
+                    # The same sentence `status.summary.do` would give: a stalled beat is a
+                    # question for the person, and neither command can say
+                    # "ready to search" until they answer.
                     blocked_beats_question(stalled)
                     if stalled
                     else "Resolva os pontos acima e repita `brief --validate --project ...`."
                     if problems
-                    else "Pode buscar: `brief --project ...` mostra o comando pronto de cada beat."
+                    else "Ready to search: `brief --project ...` shows the ready command for each beat."
                 ),
             },
             "brief": path,
             "valid": True,
             "beats": len(data["beats"]),
             "conflicts": conflicts,
-            # Ambiente, não conteúdo: o brief segue válido sem a chave do provedor.
+            # Environment, not content: the brief stays valid without the provider key.
             "warnings": provider_warnings(data["beats"]),
         }
     beats = data["beats"]
@@ -650,7 +650,7 @@ def brief_report(args):
         chosen = [b for b in beats if b["id"] == args.beat]
         if not chosen:
             raise ValueError(
-                f'O BRIEF.md não tem o beat "{args.beat}". Os ids disponíveis são: '
+                f'BRIEF.md has no beat "{args.beat}". The available ids are: '
                 + ", ".join(b["id"] for b in beats)
                 + "."
             )
@@ -667,30 +667,30 @@ def brief_report(args):
         }
         for b in beats
     ]
-    # Beat travado espera um fato da pessoa: ele não é "sem candidato ainda". A lista
-    # já entrou em `problems` lá em cima, junto com a da rota `--validate`.
+    # A stalled beat waits for a fact from the person: it is not "no candidate yet". The list
+    # already went into `problems` above, together with the one from the `--validate` route.
     blocked = [entry for entry in stalled if entry["id"] in {b["id"] for b in listed}]
     stuck = {entry["id"] for entry in blocked}
     missing = [entry for entry in listed if entry["id"] not in stuck and not entry["candidates"]]
     covered = len(listed) - len(missing) - len(blocked)
-    problems += [f'O beat "{entry["id"]}" ainda não tem candidato registrado.' for entry in missing]
+    problems += [f'Beat "{entry["id"]}" has no registered candidate yet.' for entry in missing]
     return {
         "summary": {
             "line": f'Brief de "{data["video"]["title"]}": '
             + _count(len(listed), "beat", "beats")
-            + f", {covered} com candidato e {len(missing)} sem"
-            + (f", {len(blocked)} travado(s) esperando você." if blocked else "."),
+            + f", {covered} with a candidate and {len(missing)} without"
+            + (f", {len(blocked)} stalled waiting for you." if blocked else "."),
             "problems": problems,
-            # Mesma escada de `status`: a pessoa ouve a mesma frase nos dois comandos.
+            # Same ladder as `status`: the person hears the same sentence in both commands.
             "next": next_action(
                 {
                     "project": args.project,
                     "counts": {
                         "candidates": len(items),
                         "previews": sum(1 for c in items if _has_preview(c)),
-                        # Sem estes dois a escada nunca via a decisão humana daqui, e o
-                        # `brief` mandava buscar o beat vazio enquanto o `status` pedia
-                        # aprovação do mesmo projeto: dois comandos, dois próximos passos.
+                        # Without these two the ladder never saw the human decision from here, and
+                        # `brief` sent the person to search the empty beat while `status` asked for
+                        # approval of the same project: two commands, two next steps.
                         "pending": sum(1 for c in items if STAGE_TESTS["pending"](c)),
                         "rejected": sum(1 for c in items if STAGE_TESTS["rejected"](c)),
                         "approved": sum(1 for c in items if STAGE_TESTS["approved"](c)),
@@ -744,12 +744,12 @@ def brief_report(args):
 
 
 def library_command(args):
-    """`learn` e `library`: memória editorial entre projetos, sem direito junto."""
+    """`learn` and `library`: editorial memory across projects, with no rights attached."""
     from getbrolls import library
 
     if args.command == "library":
         if not 1 <= args.limit <= 20:  # noqa: PLR2004 - matches the "--limit entre 1 e 20" message below
-            raise ValueError("Use --limit entre 1 e 20.")
+            raise ValueError("Use --limit between 1 and 20.")
         return library.search(args.search, limit=args.limit)
     given = [
         flag
@@ -762,7 +762,7 @@ def library_command(args):
     ]
     if len(given) != 1:
         raise ValueError(
-            "Diga o que aprender, uma coisa por vez: --query (com --provider e "
+            "Say what to learn, one thing at a time: --query (with --provider and "
             '--outcome), --preference "frase" ou --from-candidate ID.'
         )
     if args.query:
@@ -773,20 +773,20 @@ def library_command(args):
 
 
 def mark_rejected(c, reason=None):
-    """Descarta o candidato e guarda o porquê, quando a pessoa disse por quê.
+    """Discards the candidate and keeps the why, when the person said why.
 
-    O motivo vive em `rejection`, não em `approval`: `approval` é o registro da
-    decisão humana e seu formato é lido pela revisão. Sem motivo, nada é gravado —
-    inventar um texto aqui seria pôr palavra na boca de quem descartou.
+    The reason lives in `rejection`, not in `approval`: `approval` is the record of the
+    human decision and its format is read by the review. Without a reason, nothing is written —
+    inventing a text here would put words in the mouth of whoever discarded it.
     """
     c["approval"]["status"] = "rejected"
     c["state"] = "rejected"
-    # Só há revisão a invalidar quando o item já tinha uma; num candidato recém-buscado
-    # não havia passo nenhum, e anunciar que ele foi desfeito assusta à toa.
+    # There is only a review to invalidate when the item already had one; on a freshly searched
+    # candidate there was no step at all, and announcing it was undone alarms for nothing.
     had_review = c.pop("review", None) is not None
-    # Um candidato já coletado não pode continuar contando como entregue/verificado
-    # depois de rejeitado: zera `output` no mesmo formato de `invalidate_approval`,
-    # sem tocar no clipe em brolls/ nem em `segment.revision`.
+    # A candidate already collected cannot keep counting as delivered/verified
+    # after rejection: it resets `output` in the same format as `invalidate_approval`,
+    # without touching the clip in brolls/ or `segment.revision`.
     c["output"] = empty_output()
     c["rejection"] = {
         "reason": (reason or "").strip() or None,
@@ -800,17 +800,17 @@ def mark_rejected(c, reason=None):
 
 
 def reject_all(ledger, only, reason=None):
-    """Rejeita vários itens de uma vez, como `approve` faz com os IDs mostrados.
+    """Rejects several items at once, as `approve` does with the shown IDs.
 
-    Valida antes de gravar: um ID desconhecido derruba a leva inteira, e só depois
-    disso as mudanças vão em uma única transação. Não existe `--all` aqui: rejeitar
-    em massa o que ninguém olhou apagaria candidato bom sem ninguém ver.
+    Validates before writing: an unknown ID brings down the whole batch, and only after
+    that do the changes go in a single transaction. There is no `--all` here: rejecting
+    in bulk what nobody looked at would delete good candidates without anyone seeing.
     """
     known = {c["id"]: c for c in ledger.data["items"]}
     missing = [i for i in only if i not in known]
     if missing:
-        raise ValueError("Candidato não registrado no projeto: " + ", ".join(missing) + ".")
-    # Ordem da pessoa, sem repetir o mesmo item duas vezes na transação.
+        raise ValueError("Candidate not registered in the project: " + ", ".join(missing) + ".")
+    # The person's order, without repeating the same item twice in the transaction.
     chosen, seen = [], set()
     for ident in only:
         if ident in seen:
@@ -843,11 +843,11 @@ def reject_all(ledger, only, reason=None):
 
 
 def approve_all(ledger, args, rules, only=None):  # noqa: C901, PLR0912 - existing size; one branch per rejection reason across the batch
-    """Aplica a mesma decisão humana a vários itens de uma vez.
+    """Applies the same human decision to several items at once.
 
-    `only` é a lista de IDs que o agente disse ter mostrado à pessoa: aprova
-    exatamente esses. Sem `only` (`--all`), o alvo é todo item com prévia e sem
-    aprovação válida — e um id desconhecido é erro, nunca silêncio.
+    `only` is the list of IDs the agent said it showed the person: it approves
+    exactly those. Without `only` (`--all`), the target is every item with a preview and without
+    a valid approval — and an unknown id is an error, never silence.
     """
     from .rules import allowed
 
@@ -857,20 +857,20 @@ def approve_all(ledger, args, rules, only=None):  # noqa: C901, PLR0912 - existi
         known = {c["id"] for c in ledger.data["items"]}
         missing = [i for i in wanted if i not in known]
         if missing:
-            raise ValueError("Candidato não registrado no projeto: " + ", ".join(missing) + ".")
+            raise ValueError("Candidate not registered in the project: " + ", ".join(missing) + ".")
     for c in ledger.data["items"]:
         if wanted is not None and c["id"] not in wanted:
             continue
         if not _has_preview(c):
-            reason = "sem prévia gerada; rode preview antes"
+            reason = "no preview generated; run preview first"
         elif not allowed(c, rules):
-            reason = "bloqueado pelas regras atuais do usuário"
+            reason = "blocked by the user's current rules"
         elif _stage_status(c, "approval") == "rejected":
-            reason = "rejeitado por decisão humana"
+            reason = "rejected by human decision"
         elif _stage_status(c, "approval") == "approved" and c["approval"].get("signature") == signature(c):
-            reason = "já tem aprovação válida para este intervalo"
+            reason = "already has a valid approval for this range"
         elif c["segment"]["start_s"] is None and c.get("media", {}).get("kind") != "image":
-            reason = "sem intervalo escolhido; rode preview --start/--end"
+            reason = "no range chosen; run preview --start/--end"
         else:
             approve(c, args.by, args.channel, args.statement)
             approved.append(c)
@@ -895,23 +895,23 @@ def approve_all(ledger, args, rules, only=None):  # noqa: C901, PLR0912 - existi
     except Exception:  # noqa: BLE001, S110 - logging must never break a command
         pass
     if wanted is None and approved:
-        # `--all` mira o disco, não a conversa: a prévia de um candidato descartado
-        # continua lá e entra na leva. Dizer em voz alta o que foi aprovado é o que
-        # permite desfazer na hora, enquanto a pessoa ainda está na frente.
+        # `--all` targets the disk, not the conversation: the preview of a discarded candidate
+        # is still there and joins the batch. Saying out loud what was approved is what
+        # allows undoing it right away, while the person is still in front of it.
         record_warning(
             "APPROVE_ALL_WIDE",
-            f"`--all` aprovou {len(approved)} item(ns) em nome de {args.by}: "
+            f"`--all` approved {len(approved)} item(s) on behalf of {args.by}: "
             + ", ".join(c["id"] for c in approved)
-            + ". Ele pega todo candidato com prévia em disco, inclusive o que você "
-            "descartou sem rejeitar. Se a pessoa não viu exatamente esses, rejeite o "
-            "que sobrou com `reject` — e da próxima vez aprove pelos IDs que você "
-            "mostrou: `approve --candidate ID1 --candidate ID2`.",
+            + ". It takes every candidate with a preview on disk, including what you "
+            "discarded without rejecting. If the person did not see exactly these, reject "
+            "what is left with `reject` — and next time approve by the IDs you "
+            "showed: `approve --candidate ID1 --candidate ID2`.",
         )
     return {
         "approved": [c["id"] for c in approved],
-        # A trilha de auditoria precisa dizer *o quê* foi aprovado, não só quantos:
-        # a folha de contato é a imagem que a pessoa viu e o intervalo é o que ela
-        # aceitou. Sem isso, `--all` vira um número sem como conferir depois.
+        # The audit trail needs to say *what* was approved, not only how many:
+        # the contact sheet is the image the person saw and the range is what they
+        # accepted. Without it, `--all` becomes a number with no way to check later.
         "approved_items": [_approved_row(c) for c in approved],
         "skipped": skipped,
         "by": args.by,
@@ -933,17 +933,17 @@ def _search_annotation(name, intent):
     return {
         "match": {
             "kind": intent,
-            "reason": "Candidato de busca: correspondência visual deve ser revisada.",
+            "reason": "Search candidate: the visual match must be reviewed.",
         }
     }
 
 
 def _search_row(c):
-    """A cópia que sai no JSON: o candidato mais o que a fonte já sabe e o manifesto não guarda.
+    """The copy that goes out in the JSON: the candidate plus what the source already knows and the manifest does not keep.
 
-    Cópia rasa de propósito. `channel`/`uploader` e `duration_s` são atalhos de
-    leitura para quem consome a busca; colar isso no candidato guardado mudaria o
-    schema do manifesto sem necessidade.
+    Shallow copy on purpose. `channel`/`uploader` and `duration_s` are read
+    shortcuts for whoever consumes the search; pasting them into the stored candidate would change the
+    manifest schema needlessly.
     """
     row = dict(c)
     channel = ((c.get("creator") or {}).get("name") or "").strip()
@@ -957,37 +957,37 @@ def _search_row(c):
 
 
 def search_summary_line(rows, excluded, errors, dry_run, query_used=None, retry=None):  # noqa: PLR0913, PLR0917 - existing size; one field per fact the spoken summary line reports
-    """Quantos vieram e quais são os três primeiros — o resumo que cabe numa fala.
+    """How many came and which are the first three — the summary that fits in one utterance.
 
-    Zero candidatos nunca sai calado: a linha diz qual query a fonte recebeu e, se
-    houve encurtamento automático, que ele aconteceu.
+    Zero candidates never goes out silent: the line says which query the source received and, if
+    there was an automatic shortening, that it happened.
     """
     if not rows:
-        line = "Nenhum candidato veio dessa busca."
+        line = "No candidates came from this search."
         if query_used:
-            line += f' A fonte procurou por "{query_used}".'
+            line += f' The source searched for "{query_used}".'
         if retry:
             line += " " + retry["note"]
         else:
-            line += " Tente termos mais curtos (entidade + ação), ou registre a URL direto com `resolve --url`."
+            line += " Try shorter terms (entity + action), or register the URL directly with `resolve --url`."
     else:
         titles = [str(r.get("title") or r.get("id")) for r in rows[:SEARCH_SUMMARY_PREVIEW_TITLES]]
-        line = f"{_count(len(rows), 'candidato', 'candidatos')}: " + ", ".join(titles) + "."
+        line = f"{_count(len(rows), 'candidate', 'candidates')}: " + ", ".join(titles) + "."
         if len(rows) > SEARCH_SUMMARY_PREVIEW_TITLES:
-            line += f" (+{len(rows) - SEARCH_SUMMARY_PREVIEW_TITLES} na lista)"
+            line += f" (+{len(rows) - SEARCH_SUMMARY_PREVIEW_TITLES} in the list)"
     if excluded:
-        line += f" {_count(excluded, 'excluído pelas regras', 'excluídos pelas regras')}."
+        line += f" {_count(excluded, 'excluded by the rules', 'excluded by the rules')}."
     if errors:
-        line += f" {_count(len(errors), 'fonte falhou', 'fontes falharam')}."
+        line += f" {_count(len(errors), 'source failed', 'sources failed')}."
     if dry_run:
-        line += " Diagnóstico: nada foi registrado no projeto."
+        line += " Diagnostic: nothing was registered in the project."
     if rows and retry:
         line += " " + retry["note"]
     return line
 
 
 def _approved_row(c):
-    """O registro mínimo para conferir uma aprovação: id, o que foi visto, e o intervalo."""
+    """The minimal record to check an approval: id, what was seen, and the range."""
     return {
         "id": c["id"],
         "title": c.get("title"),
@@ -1004,13 +1004,13 @@ def _stage_status(c, field):
     return (c.get(field) or {}).get("status")
 
 
-# Um predicado por etapa: a mesma leitura serve para contagem, lista e item.
+# One predicate per stage: the same read serves count, list and item.
 STAGE_TESTS = {
     "candidates": lambda _c: True,
     "previews": _has_preview,
-    # Decisão pendente é decisão que *pode* ser tomada: sem prévia ninguém decide, e
-    # contar o candidato recém-buscado como pendente inflava o número e mandava a
-    # pessoa decidir algo que ela ainda não tem como ver.
+    # A pending decision is a decision that *can* be made: without a preview nobody decides, and
+    # counting the freshly searched candidate as pending inflated the number and sent the
+    # person to decide something they still have no way to see.
     "pending": lambda c: _has_preview(c) and _stage_status(c, "approval") not in ("approved", "rejected"),
     "approved": lambda c: _stage_status(c, "approval") == "approved",
     "rejected": lambda c: _stage_status(c, "approval") == "rejected",
@@ -1021,7 +1021,7 @@ STAGE_TESTS = {
 
 
 def status_journal(root):
-    """Leitura do journal append-only: quantos eventos e qual foi o último."""
+    """Read of the append-only journal: how many events and which was the last."""
     path = root / "events.jsonl"
     if not path.is_file():
         return {"events": 0, "last": None}
@@ -1029,17 +1029,17 @@ def status_journal(root):
     try:
         last = json.loads(lines[-1]) if lines else None
     except json.JSONDecodeError:
-        # Relatar o estado não pode falhar por causa de um log corrompido.
+        # Reporting the state cannot fail because of a corrupted log.
         return {
             "events": len(lines),
             "last": None,
-            "error": "events.jsonl contém JSON inválido no último registro. Preserve o histórico e restaure o log.",
+            "error": "events.jsonl has invalid JSON in the last record. Preserve the history and restore the log.",
         }
     return {"events": len(lines), "last": last}
 
 
 def status_references(root):
-    """Quantas referências memorizadas o projeto tem, sem derrubar o relatório."""
+    """How many memorized references the project has, without bringing down the report."""
     path = root / "references.json"
     if not path.is_file():
         return 0, None
@@ -1049,12 +1049,12 @@ def status_references(root):
         data = None
     items = data.get("items") if isinstance(data, dict) else None
     if not isinstance(items, list):
-        return 0, ("references.json inválido ou incompatível. Preserve o arquivo e restaure uma cópia válida.")
+        return 0, ("references.json is invalid or incompatible. Preserve the file and restore a valid copy.")
     return len(items), None
 
 
 def _format_pending(c, rules):
-    """True quando as regras atuais mudariam o formato-alvo já gravado no item."""
+    """True when the current rules would change the target format already written in the item."""
     if rules is None:
         return None
     from getbrolls.rules import format_report
@@ -1063,10 +1063,10 @@ def _format_pending(c, rules):
 
 
 def blocked_entries(beats):
-    """Beats travados, na ordem do brief: `{id, reason, target}` para a escada ler.
+    """Stalled beats, in brief order: `{id, reason, target}` for the ladder to read.
 
-    Uma leitura só para as duas rotas do `brief` e para o `status`: era a divergência
-    entre elas que fazia um comando pedir o fato e o outro mandar buscar.
+    A single read for both `brief` routes and for `status`: the divergence
+    between them was what made one command ask for the fact and the other send to search.
     """
     return [
         {
@@ -1080,9 +1080,9 @@ def blocked_entries(beats):
 
 
 def brief_state(project, rules, items):
-    """Cobertura dos beats para a escada de orientação, sem gravar nada no projeto.
+    """Beat coverage for the guidance ladder, without writing anything to the project.
 
-    Devolve `None` quando não há BRIEF.md legível: esse é o degrau do topo da escada.
+    Returns `None` when there is no readable BRIEF.md: that is the top rung of the ladder.
     """
     from getbrolls.brief import (
         beat_commands,
@@ -1097,8 +1097,8 @@ def brief_state(project, rules, items):
     try:
         data, conflicts = validate_brief(load_brief(project), rules)
     except (ValueError, OSError) as exc:
-        # Nada do brief quebra o `status`. Arquivo ausente é "faça o brief"; arquivo
-        # presente e errado é "corrija o brief" — degraus e comandos diferentes.
+        # Nothing in the brief breaks `status`. A missing file is "write the brief"; a file
+        # present and wrong is "fix the brief" — different rungs and commands.
         try:
             exists = brief_path(project).exists()
         except (ValueError, OSError):
@@ -1106,20 +1106,20 @@ def brief_state(project, rules, items):
         return {"error": str(exc)} if exists else None
     beats = data["beats"]
     progress = beat_progress(beats, items)
-    # Beat travado sai das duas contas: ele não está coberto e também não é "ainda vou
-    # buscar" — é pergunta em aberto para a pessoa, e vira degrau próprio na escada.
+    # A stalled beat leaves both counts: it is not covered and it is not "I will still
+    # search" either — it is an open question for the person, and becomes its own rung on the ladder.
     blocked = blocked_entries(beats)
     stuck = {entry["id"] for entry in blocked}
     missing = [
         {
             "id": b["id"],
             "search": beat_commands(project, b["resolved"]).get("search"),
-            # A frase para a pessoa muda quando o beat não tem alvo literal: prometer
-            # busca ali contradiz a guarda "literal primeiro, nada de preenchimento".
+            # The sentence for the person changes when the beat has no literal target: promising
+            # a search there contradicts the guard "literal first, no filler".
             "intent": b["resolved"].get("intent"),
             "target": b["resolved"].get("target"),
-            # Toda fonte permitida depende de uma chave que falta aqui: o degrau vira
-            # pedido de configuração, não pergunta sobre o conteúdo do trecho.
+            # Every allowed source depends on a key missing here: the rung becomes
+            # a configuration request, not a question about the clip's content.
             "unavailable": (missing_provider_keys(b["resolved"]) if provider_unavailable(b["resolved"]) else []),
         }
         for b in beats
@@ -1138,7 +1138,7 @@ def _rights_mode(rules):
     return ((rules or {}).get("copyright") or {}).get("mode", "per_item_evidence")
 
 
-# Degrau → (item já está nesta etapa?, item precisa estar nesta anterior?).
+# Rung → (item already at this stage?, item needs to be at this earlier one?).
 _PENDING_STAGES = (
     (lambda c: not STAGE_TESTS["previews"](c), lambda _c: True),
     (lambda c: not STAGE_TESTS["permitted"](c), STAGE_TESTS["approved"]),
@@ -1147,7 +1147,7 @@ _PENDING_STAGES = (
 
 
 def _pending_candidate(items):
-    """Primeiro item que o próximo comando tocaria: o comando sai com id real, não `ID`."""
+    """First item the next command would touch: the command goes out with a real id, not `ID`."""
     for pending, ready in _PENDING_STAGES:
         for c in items:
             if ready(c) and pending(c):
@@ -1156,13 +1156,13 @@ def _pending_candidate(items):
 
 
 def _step_candidates(items):
-    """Um id por degrau, sempre de um item que está mesmo naquela etapa.
+    """One id per rung, always from an item that really is at that stage.
 
-    Um único "próximo candidato" para a escada inteira nomeava o primeiro item da
-    ordem do manifesto, e num projeto com um rejeitado na frente o degrau `permit`
-    saía com o id desse rejeitado: o comando vinha pronto e a CLI recusava na cara
-    da pessoa. Cada degrau filtra pela própria etapa, e quem foi rejeitado não
-    entra em nenhum deles.
+    A single "next candidate" for the whole ladder named the first item in the
+    manifest order, and in a project with a rejected one in front the `permit` rung
+    came out with that rejected id: the command came ready and the CLI refused it in front
+    of the person. Each rung filters by its own stage, and whoever was rejected
+    joins none of them.
     """
     alive = [c for c in items if _stage_status(c, "approval") != "rejected"]
 
@@ -1180,11 +1180,11 @@ def _step_candidates(items):
 
 
 def _uninspected(items):
-    """Candidatos sem duração conhecida e ainda sem prévia, com URL pública para analisar.
+    """Candidates with no known duration and still without a preview, with a public URL to analyze.
 
-    É o que separa o degrau `inspect` do degrau `preview`: sem duração, qualquer
-    `--start/--end` é palpite, e o palpite custa um pedido à fonte. Item rejeitado
-    fica de fora: ninguém gasta pedido à fonte por um trecho já descartado.
+    That is what separates the `inspect` rung from the `preview` rung: without a duration, any
+    `--start/--end` is a guess, and the guess costs a request to the source. A rejected item
+    is left out: nobody spends a source request on a clip already discarded.
     """
     return [
         c
@@ -1197,7 +1197,7 @@ def _uninspected(items):
 
 
 def serve_state(project):
-    """`serve.running` do relatório: nunca cria nem limpa nada no projeto."""
+    """`serve.running` of the report: never creates or cleans anything in the project."""
     from getbrolls.serve import state
 
     try:
@@ -1207,11 +1207,11 @@ def serve_state(project):
 
 
 def deliver_report(ledger, rules, dry_run=False):
-    """Refaz `entrega/` e responde com o resumo humano primeiro, como os outros comandos."""
+    """Rebuilds `entrega/` and answers with the human summary first, like the other commands."""
     from getbrolls.delivery import build_delivery
 
-    # A frase só é calculada depois da materialização (o `build_delivery` chama este
-    # callable no fim), senão o índice mandaria rodar o comando que acabou de rodar.
+    # The sentence is only computed after materialization (`build_delivery` calls this
+    # callable at the end), otherwise the index would say to run the command that just ran.
     report = build_delivery(
         ledger.root.parent,
         dry_run=dry_run,
@@ -1229,42 +1229,42 @@ def deliver_report(ledger, rules, dry_run=False):
         conflicts=0,
         dry_run=bool(dry_run),
     )
-    verb = "Organizaria" if dry_run else "Organizei"
+    verb = "Would organize" if dry_run else "Organized"
     beats = len({item["beat"] for item in report["items"]})
     line = (
-        f"{verb} {_count(len(report['items']), 'trecho', 'trechos')} em "
-        + _count(beats, "pasta", "pastas")
-        + f" dentro de {report['delivery']}."
+        f"{verb} {_count(len(report['items']), 'clip', 'clips')} in "
+        + _count(beats, "folder", "folders")
+        + f" inside {report['delivery']}."
     )
     graphics_items = report.get("graphics") or []
     graphics_skipped = report.get("graphics_skipped") or []
     if graphics_items:
         line += (
             " "
-            + _count(len(graphics_items), "gráfico aprovado", "gráficos aprovados")
-            + " com timing e fontes editáveis."
+            + _count(len(graphics_items), "approved graphic", "approved graphics")
+            + " with timing and editable sources."
         )
     if graphics_skipped:
         line += (
-            " Gráficos não entregues: "
+            " Graphics not delivered: "
             + ", ".join(
                 f"{item.get('occurrence_id')}/{item.get('version')} ({item.get('reason')})" for item in graphics_skipped
             )
             + "."
         )
     if report["removed"]:
-        line += " " + _count(len(report["removed"]), "link órfão removido", "links órfãos removidos") + "."
+        line += " " + _count(len(report["removed"]), "orphan link removed", "orphan links removed") + "."
     if report.get("ai"):
-        line += f" AI: {len(report['ai'])} com vídeo, locução separada, timing e proveniência."
+        line += f" AI: {len(report['ai'])} with video, separate voice-over, timing and provenance."
     if report.get("ai_skipped"):
         line += (
-            " AI não entregue: "
+            " AI not delivered: "
             + ", ".join(f"{row['beat']} ({', '.join(row['reasons'])})" for row in report["ai_skipped"])
             + "."
         )
     if report["kept"]:
-        line += " Deixei intocado o que você criou lá: " + ", ".join(report["kept"]) + "."
-    # Mesma escada de `status` e `brief`: a pessoa ouve a mesma frase em qualquer comando.
+        line += " Left untouched what you created there: " + ", ".join(report["kept"]) + "."
+    # Same ladder as `status` and `brief`: the person hears the same sentence in any command.
     return {"summary": {"line": line, "next": _flow_next(ledger, rules)}, **report}
 
 
@@ -1302,12 +1302,12 @@ def _graphics_next_phrase(ledger):
 
 
 def _delivery_next(ledger, rules):
-    """O "Próximo passo" do `entrega/README.md`, que não é o mesmo da conversa.
+    """The "Next step" of `entrega/README.md`, which is not the same as the conversation's.
 
-    Com entrega pronta e prévia sem decisão, a escada normal mandaria subir o
-    Storyboard — mas quem está lendo esse README está na pasta de arquivos, não na
-    conversa, e o servidor pode nem estar de pé. Aqui o texto diz o que está pronto
-    e o que ficou pendente, sem prometer nada que este arquivo não possa cumprir.
+    With a ready delivery and a preview without a decision, the normal ladder would say to bring up the
+    Storyboard — but whoever reads this README is in the files folder, not in the
+    conversation, and the server may not even be up. Here the text says what is ready
+    and what is pending, without promising anything this file cannot deliver.
     """
     items = ledger.data["items"]
     delivered = sum(1 for c in items if (c.get("delivery") or {}).get("path"))
@@ -1315,28 +1315,28 @@ def _delivery_next(ledger, rules):
     graphics_next = _graphics_next_phrase(ledger)
     if delivered and pending:
         phrase = (
-            f"Entrega pronta ({_count(delivered, 'trecho', 'trechos')}). "
-            f"Há {_count(pending, 'prévia', 'prévias')} sem decisão no projeto — "
-            "decida ou rejeite."
+            f"Delivery ready ({_count(delivered, 'clip', 'clips')}). "
+            f"{_count(pending, 'preview', 'previews')} without a decision in the project — "
+            "decide or reject."
         )
         if graphics_next:
             return phrase + " " + graphics_next
         return phrase
     phrase = _flow_next(ledger, rules)
     if graphics_next:
-        if phrase and "Fluxo completo" in phrase:
+        if phrase and "Flow complete" in phrase:
             return graphics_next
         return (phrase + " " + graphics_next) if phrase else graphics_next
     return phrase
 
 
 def _needs_preview(items):
-    """Itens ainda em jogo e sem nenhum quadro: um item rejeitado não trava o fluxo."""
+    """Items still in play and without any frame: a rejected item does not stall the flow."""
     return [c for c in items if not _has_preview(c) and _stage_status(c, "approval") != "rejected"]
 
 
 def _undelivered(items):
-    """Arquivos já conferidos que ainda não apareceram em `entrega/`."""
+    """Files already checked that have not yet appeared in `entrega/`."""
     return [c for c in items if STAGE_TESTS["verified"](c) and not (c.get("delivery") or {}).get("path")]
 
 
@@ -1344,12 +1344,12 @@ _UNSET = object()
 
 
 def _live_board_url(project):
-    """URL do Storyboard quando o servidor desta sessão responde; senão None.
+    """Storyboard URL when this session's server answers; otherwise None.
 
-    Somente leitura: `serve.read_pid` lê o arquivo e `serve.state` confirma a
-    identidade por um ping. Sem `.serve.pid` não há consulta nenhuma — e sem
-    servidor no ar não inventamos porta, porque `serve --background` usa uma porta
-    livre qualquer quando a padrão está ocupada.
+    Read-only: `serve.read_pid` reads the file and `serve.state` confirms the
+    identity with a ping. Without `.serve.pid` there is no query at all — and without a
+    server up we do not invent a port, because `serve --background` uses any free
+    port when the default one is taken.
     """
     from . import serve
 
@@ -1372,7 +1372,7 @@ def _live_board_url(project):
 
 
 def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
-    """Estado que a escada de `guidance` lê: a mesma leitura em status, brief e deliver."""
+    """State the `guidance` ladder reads: the same read in status, brief and deliver."""
     items = ledger.data["items"]
     review_page = (ledger.root / "review.html").is_file()
     return {
@@ -1381,11 +1381,11 @@ def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
         "format_pending": format_pending,
         "brief": brief_state(ledger.root.parent, rules, items) if brief is _UNSET else brief,
         "review_page": review_page,
-        # Só perguntamos ao servidor quando existe página para ele servir.
+        # We only ask the server when there is a page for it to serve.
         "board_url": _live_board_url(ledger.root.parent) if review_page else None,
         "rights_mode": _rights_mode(rules),
         "candidate": _pending_candidate(items),
-        # Um id por degrau: o comando pronto nunca nomeia item de outra etapa.
+        # One id per rung: the ready command never names an item from another stage.
         "candidates": _step_candidates(items),
         "duration_unknown": len(_uninspected(items)),
         "inspect_candidate": next((c["id"] for c in _uninspected(items)), None),
@@ -1396,7 +1396,7 @@ def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
 
 
 def _flow_next(ledger, rules):
-    """A frase única para repassar à pessoa, sem parafrasear."""
+    """The single sentence to pass on to the person, without paraphrasing."""
     try:
         return next_action(_flow_state(ledger, rules))["for_human"]
     except (ValueError, OSError, KeyError):
@@ -1404,7 +1404,7 @@ def _flow_next(ledger, rules):
 
 
 def status_report(ledger, rules=None, rules_error=None, queue=None):
-    """Onde o projeto está, por etapa. Somente leitura: não grava nada."""
+    """Where the project stands, per stage. Read-only: writes nothing."""
     from .ai import public_status as ai_status
     from .fragment_search import progress
     from .graphics import graphics_status
@@ -1423,18 +1423,18 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
     ai_delivery = ai.get("delivery") or {}
     if ai_delivery.get("present"):
         line += (
-            f" AI: {ai_delivery['delivered']} entregues, {ai_delivery['undelivered']} prontos para deliver, "
-            f"{ai_delivery['pending_action']} com ação pendente."
+            f" AI: {ai_delivery['delivered']} delivered, {ai_delivery['undelivered']} ready for deliver, "
+            f"{ai_delivery['pending_action']} with pending action."
         )
     if ledger.recovered:
-        line += " Há uma gravação interrompida pendente; o próximo comando de escrita a concluirá."
+        line += " There is a pending interrupted write; the next writing command will complete it."
     if queue and queue.get("error"):
-        # queue.hint devolveu {"error": ...} (queue.json inválido/OSError): não some do resumo.
-        line += f" Fila indisponível: {queue['error']}"
+        # queue.hint returned {"error": ...} (invalid queue.json/OSError): it does not vanish from the summary.
+        line += f" Queue unavailable: {queue['error']}"
     elif queue and queue.get("line"):
-        # Uma linha da fila social, lida sem gravar: contagens e próximo horário permitido.
+        # One line of the social queue, read without writing: counts and next allowed time.
         line += " " + queue["line"]
-    # Veredito primeiro, como no doctor: o JSON completo continua logo abaixo.
+    # Verdict first, as in doctor: the full JSON follows right below.
     summary = {
         "line": line,
         "stages": [{"stage": plural, "count": counts[key], "items": listing[key]} for key, _, plural in STATUS_STAGES],
@@ -1444,8 +1444,8 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
             pending_preview=len(_needs_preview(items)),
             undelivered=len(_undelivered(items)),
         ),
-        # Aditivo: `line/stages/next` seguem iguais; `do` traz o mesmo passo já em
-        # comando pronto e `brief` diz quantos beats ainda estão sem material.
+        # Additive: `line/stages/next` stay the same; `do` brings the same step as a
+        # ready command and `brief` says how many beats still have no material.
         "do": next_action(
             _flow_state(
                 ledger,
@@ -1455,13 +1455,13 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
                 brief=brief,
             )
         ),
-        # Mesmo aviso de `review`: a página existe mas não tem o que revisar.
+        # Same warning as `review`: the page exists but has nothing to review.
         "warnings": (
             [EMPTY_STORYBOARD]
             if review_page.is_file() and not counts["previews"] and not _has_ai_choices(ledger.data)
             else []
         ),
-        # `None` enquanto não houver um brief válido para contar (ausente ou inválido).
+        # `None` while there is no valid brief to count (absent or invalid).
         "brief": (
             None
             if brief is None or brief.get("error")
@@ -1469,7 +1469,7 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
                 "beats": brief["beats"],
                 "covered": brief["covered"],
                 "missing": len(brief["missing"]),
-                # Beats que esperam um fato da pessoa: nem cobertos, nem a buscar.
+                # Beats waiting for a fact from the person: neither covered nor to search.
                 "blocked": len(brief.get("blocked") or []),
             }
         ),
@@ -1480,7 +1480,7 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
         "project": str(ledger.root),
         "counts": counts,
         "stages": listing,
-        # Aditivo, ao lado de "review_page": onde o getbrolls.log está, se existir.
+        # Additive, next to "review_page": where getbrolls.log is, if it exists.
         "log": str(app_log) if app_log.is_file() else None,
         "items": [
             {
@@ -1491,7 +1491,7 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
                 "state": c.get("state"),
                 "segment": c.get("segment"),
                 "approval": (c.get("approval") or {}).get("status"),
-                # Por que este saiu: quem lê a lista não precisa abrir o manifesto.
+                # Why this one left: whoever reads the list need not open the manifest.
                 "rejection_reason": (c.get("rejection") or {}).get("reason"),
                 "rights": (c.get("rights") or {}).get("status"),
                 "preview": _has_preview(c),
@@ -1501,7 +1501,7 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
             for c in items
         ],
         "format_pending": format_pending,
-        # Somente leitura: lê o PID file e pergunta ao sistema se o processo vive.
+        # Read-only: reads the PID file and asks the system whether the process is alive.
         "serve": serve_state(ledger.root.parent),
         "rules_error": rules_error,
         "references": remembered,
@@ -1520,7 +1520,7 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
 
 
 def _local_playwright(root=None):
-    """Playwright CLI instalado em `.tools`, ou None quando não há um."""
+    """Playwright CLI installed in `.tools`, or None when there is none."""
     root = Path(root) if root is not None else SKILL_ROOT
     root = root / ".tools/node_modules/.bin"
     for name in ("playwright-cli.cmd", "playwright-cli"):
@@ -1599,7 +1599,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
     from getbrolls.config import load_env, settings
 
     if args.env_file and not Path(args.env_file).is_file():
-        raise ValueError("--env-file não existe. Confira o caminho.")
+        raise ValueError("--env-file does not exist. Check the path.")
     load_env(args.env_file or Path(__file__).resolve().parents[2] / ".env")
     config = settings()
     with contextlib.suppress(Exception):
@@ -1631,7 +1631,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
 
             from .social import doctor as social_doctor
 
-            # Pin inválido vira item de `missing`, não morte do diagnóstico.
+            # An invalid pin becomes a `missing` item, not the death of the diagnosis.
             overrides, pin_problems = doctor_overrides()
             resolved = doctor_resolved(overrides)
             try:
@@ -1657,7 +1657,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                     }
                 )
             result = {
-                # Veredito primeiro: o JSON continua completo logo abaixo dele.
+                # Verdict first: the JSON follows complete right below it.
                 "summary": summary,
                 "contact_sheet": sheet["status"],
                 "get_brolls": __version__,
@@ -1690,10 +1690,10 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
     from getbrolls.rules import allowed, domain_matches, format_report, load_rules
 
     if cmd == "status":
-        # Somente leitura: nada é criado, nem a árvore do projeto, nem pendências.
+        # Read-only: nothing is created, neither the project tree nor pending records.
         project = Path(args.project).expanduser().resolve()
         if not (project / "brolls").is_dir():
-            raise ValueError(f"Projeto não encontrado em {project}; nenhum arquivo foi criado.")
+            raise ValueError(f"Project not found at {project}; no file was created.")
         rules = None
         rules_error = None
         try:
@@ -1706,7 +1706,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         try:
             rules = load_rules(args.project)
         except (ValueError, OSError) as exc:
-            record_warning("RULES_UNAVAILABLE", f"RULES.md ignorado para o ritmo: {exc}")
+            record_warning("RULES_UNAVAILABLE", f"RULES.md ignored for pacing: {exc}")
         return queue_execute(args, rules)
     if cmd == "init-rules":
         dest = Path(args.project) / "RULES.md"
@@ -1715,16 +1715,16 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         has_flags = bool(args.mode or args.responsible or args.declaration or video_format)
         if dest.exists() and not args.force:
             raise ValueError(
-                "RULES.md já existe; edite sem sobrescrever suas regras. "
-                "Use --force com --mode/--responsible/--declaration/--format para regravar só o bloco JSON."
+                "RULES.md already exists; edit it without overwriting your rules. "
+                "Use --force with --mode/--responsible/--declaration/--format to rewrite only the JSON block."
             )
         if args.force and not has_flags:
             raise ValueError(
-                "--force só regrava o bloco JSON: informe --mode, --responsible, --declaration ou --format."
+                "--force only rewrites the JSON block: give --mode, --responsible, --declaration or --format."
             )
         template = SKILL_ROOT / "docs" / "RULES.md"
         if has_flags:
-            # Regravar preserva o que o usuário já escolheu: a base é o arquivo dele.
+            # Rewriting preserves what the user already chose: the base is their file.
             source = dest if dest.exists() else template
             text, rights = rules_from_flags(
                 source.read_text(encoding="utf-8"),
@@ -1743,19 +1743,19 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
     if cmd == "init-brief":
         from getbrolls.brief import brief_path
 
-        # O arquivo que conta é o mesmo que `brief` vai ler, GB_BRIEF_FILE incluído:
-        # criar um BRIEF.md que ninguém lê seria pior que recusar.
+        # The file that counts is the same one `brief` will read, GB_BRIEF_FILE included:
+        # creating a BRIEF.md nobody reads would be worse than refusing.
         dest = brief_path(args.project)
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists():
             raise ValueError(
-                f"{dest} já existe; edite o plano deste vídeo sem sobrescrever o que "
-                "você já respondeu. Rode `brief --validate --project ...` para conferi-lo."
+                f"{dest} already exists; edit this video's plan without overwriting what "
+                "you already answered. Run `brief --validate --project ...` to check it."
             )
         shutil.copyfile(SKILL_ROOT / "docs" / "BRIEF.md", dest)
         return {"brief": str(dest)}
     if cmd == "brief":
-        # Somente leitura, como status: orienta a coleta sem criar nada no projeto.
+        # Read-only, like status: guides the collection without creating anything in the project.
         return brief_report(args)
     if cmd == "import-beats":
         from getbrolls.beats_import import import_beats
@@ -1778,8 +1778,8 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
 
         return voice_timing(args)
     if cmd in ("learn", "library"):
-        # A biblioteca é pessoal e vive fora do projeto: não depende das regras
-        # dele nem passa pelo portão de formato.
+        # The library is personal and lives outside the project: it does not depend on its
+        # rules nor go through the format gate.
         return library_command(args)
     rules = load_rules(args.project)
     if cmd == "rules":
@@ -1902,9 +1902,9 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         }[cmd](ledger, args, rules)
     from getbrolls.rules import sync_formats
 
-    # Consultas (`references`, `inspect`) não decidem nada sobre formato: como o
-    # `status`, elas nunca podem ser barradas pelo portão de `--confirm-format-change`.
-    # `deliver --dry-run` é ensaio: não pode reescrever o manifesto nem por tabela.
+    # Queries (`references`, `inspect`) decide nothing about format: like
+    # `status`, they can never be stopped by the `--confirm-format-change` gate.
+    # `deliver --dry-run` is a rehearsal: it cannot rewrite the manifest, not even indirectly.
     if (
         cmd not in READ_ONLY_CONSULTS
         and not plan_dry_run
@@ -1961,7 +1961,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             )
         media = getattr(args, "media", "any") or "any"
         video_disabled = "video" not in rules["asset_types"]
-        video_note = "APIs atuais pesquisam vídeos. Para imagem/notícia use importação local ou browser-plan."
+        video_note = "The current APIs search videos. For image/news use local import or browser-plan."
         photo_note = (
             "Photo search is not implemented for this catalog. Commons, NASA, and Archive.org accept --media image."
         )
@@ -1971,17 +1971,17 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             if media == "image":
                 return {"items": [], "errors": [], "note": photo_note}
         if not 1 <= args.limit <= 50:  # noqa: PLR2004 - matches the "--limit entre 1 e 50" message below
-            raise ValueError("Use --limit entre 1 e 50.")
+            raise ValueError("Use --limit between 1 and 50.")
         shot = (getattr(args, "shot", None) or "").strip() or None
-        # Mesma regra de `resolve --shot`: o beat vira sufixo do id, e é isso que
-        # liga o candidato ao BRIEF.md sem precisar re-registrar por URL depois.
+        # Same rule as `resolve --shot`: the beat becomes the id suffix, and that is what
+        # links the candidate to BRIEF.md without re-registering by URL later.
         if shot and not re.fullmatch(SHOT_RE, shot):
-            raise ValueError("--shot: use 1–80 letras, números, hífen ou underscore.")
+            raise ValueError("--shot: use 1–80 letters, digits, hyphen or underscore.")
         dry_run = bool(getattr(args, "dry_run", False))
         names = rules["preferred_providers"][args.intent] if args.provider == "auto" else [args.provider]
         if not names:
             raise ValueError(
-                "Nenhuma fonte configurada: use resolve --file, Commons/NASA ou configure a chave de um banco."
+                "No source configured: use resolve --file, Commons/NASA or configure a stock library key."
             )
         if args.provider == "auto" and (media == "image" or video_disabled):
             names = [name for name in names if name in providers.MEDIA_AWARE]
@@ -1991,7 +1991,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         known = []
 
         def sweep(query, retry=False):
-            """Uma varredura pelos provedores escolhidos, com esta query exata."""
+            """One sweep over the chosen providers, with this exact query."""
             items, errors, excluded = [], [], 0
             for name in names:
                 if len(items) >= args.limit:
@@ -2018,10 +2018,10 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                 except ValueError as e:
                     errors.append({"provider": name, "error": str(e)})
                     record_warning("PROVIDER_FAILED", f"{name}: {e}")
-                    # Fonte que falhou é aprendizado barato e honesto; fica marcado
-                    # como `auto` porque ninguém digitou esse registro. Em `--dry-run`,
-                    # não: a busca de diagnóstico não escreve em lugar nenhum, e uma
-                    # falha de teste não pode virar memória editorial do usuário.
+                    # A failed source is cheap and honest learning; it is marked
+                    # as `auto` because nobody typed this record. With `--dry-run`,
+                    # no: the diagnostic search writes nowhere, and a
+                    # test failure cannot become the user's editorial memory.
                     if not dry_run:
                         try:
                             library.learn_query(query, name, "miss", note=str(e), auto=True)
@@ -2040,8 +2040,8 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                         c["id"] += ":shot:" + shot
                         c["shot"] = shot
                     if dry_run:
-                        # Busca de diagnóstico não entra no manifesto: a contagem do
-                        # `status` é do vídeo, não do que o agente experimentou.
+                        # A diagnostic search does not enter the manifest: the `status`
+                        # count is the video's, not what the agent tried out.
                         items.append(c)
                         continue
                     items.append(_register_hit(ledger, c, known))
@@ -2061,14 +2061,14 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
 
         query_used = args.query
         items, errors, excluded = sweep(query_used)
-        # Frase inteira vira query e volta vazia: as APIs casam por palavra, e uma
-        # oração de doze palavras não casa com título nenhum. Em vez de devolver
-        # `items: []` calado, encurta uma vez e conta o que fez.
+        # A whole sentence becomes the query and comes back empty: the APIs match by word, and a
+        # twelve-word sentence matches no title. Instead of returning
+        # `items: []` silently, it shortens once and says what it did.
         retry = None
         tokens = args.query.split()
         if not items and not errors and len(tokens) > SEARCH_QUERY_TOKENS:
-            # Mesmo corte que `brief --beat` usa para montar a query do beat: tira as
-            # palavras que não estreitam nada e fica com as primeiras que sobraram.
+            # The same cut `brief --beat` uses to build the beat query: it drops the
+            # words that narrow nothing and keeps the first ones left.
             from getbrolls.brief import search_query
 
             short = search_query({"target": args.query, "queries": []}, SEARCH_QUERY_TOKENS)
@@ -2077,9 +2077,9 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                 "from": args.query,
                 "to": short,
                 "note": (
-                    f'A busca por "{args.query}" não trouxe nada, então repeti uma vez '
-                    f'com as {SEARCH_QUERY_TOKENS} primeiras palavras ("{short}"): '
-                    "banco e YouTube casam por palavra, não por frase inteira."
+                    f'The search for "{args.query}" returned nothing, so I retried once '
+                    f'with the first {SEARCH_QUERY_TOKENS} words ("{short}"): '
+                    "stock libraries and YouTube match by word, not by whole sentence."
                 ),
             }
             query_used = short
@@ -2088,8 +2088,8 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         items.sort(key=lambda c: not domain_matches(c.get("source_url"), rules["preferred_domains"]))
         shown = [_search_row(c) for c in items]
         result = {
-            # Veredito primeiro: quem lê o JSON quer saber o que apareceu antes de
-            # abrir a lista inteira.
+            # Verdict first: whoever reads the JSON wants to know what showed up before
+            # opening the whole list.
             "summary": {"line": search_summary_line(shown, excluded, errors, dry_run, query_used, retry)},
             "items": shown,
             "errors": errors,
@@ -2097,7 +2097,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             "editorial_rules": rules["editorial_rules"],
             "dry_run": dry_run,
             "query": args.query,
-            # O que a fonte recebeu de fato: sem isto o encurtamento seria invisível.
+            # What the source actually received: without this the shortening would be invisible.
             "query_used": query_used,
         }
         if retry:
@@ -2106,11 +2106,11 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             result["already_registered"] = known
         if dry_run:
             result["note"] = (
-                "Busca de diagnóstico: nada foi registrado no projeto. Repita sem "
-                "`--dry-run` para guardar os candidatos que você quiser."
+                "Diagnostic search: nothing was registered in the project. Repeat without "
+                "`--dry-run` to keep the candidates you want."
             )
-        # Pistas da biblioteca são memória editorial, não permissão: cada uma
-        # repete `rights_not_transferable` e nenhuma toca no candidato.
+        # Library hints are editorial memory, not permission: each one
+        # repeats `rights_not_transferable` and none touches the candidate.
         found = library.hints(args.query)
         if found:
             result["library_hints"] = found
@@ -2118,7 +2118,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
     if cmd == "resolve":
         for flag, value in (("--file", args.file), ("--url", args.url)):
             if value is not None and not value.strip():
-                raise ValueError(f"{flag} não pode ser vazio: informe o caminho ou a URL real.")
+                raise ValueError(f"{flag} cannot be empty: give the real path or URL.")
         if args.file:
             path = Path(args.file).expanduser().resolve()
             if not path.is_file():
@@ -2165,8 +2165,8 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             from .browser_results import link_original
 
             link_original(ledger, args, c, rules)
-        # Mesmo registro que `search` faz: a intenção é da pessoa, e sem ela o
-        # candidato de URL entrava sempre como "literal", inclusive quando não era.
+        # Same record `search` makes: the intent is the person's, and without it the
+        # URL candidate always came in as "literal", even when it was not.
         c["match"]["kind"] = getattr(args, "intent", None) or c["match"].get("kind") or "literal"
         for argument, field in (
             (args.context_image, "context_image"),
@@ -2174,17 +2174,17 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         ):
             if argument:
                 if not args.file:
-                    raise ValueError("Contexto/composição exigem um B-roll local em --file.")
+                    raise ValueError("Context/composition require a local B-roll in --file.")
                 auxiliary = Path(argument).expanduser().resolve()
                 if not auxiliary.is_file():
-                    raise ValueError("Arquivo de contexto/composição não encontrado.")
+                    raise ValueError("Context/composition file not found.")
                 if field == "context_image" and auxiliary.suffix.lower() not in (
                     ".png",
                     ".jpg",
                     ".jpeg",
                     ".webp",
                 ):
-                    raise ValueError("--context-image deve ser um print PNG/JPG/WebP.")
+                    raise ValueError("--context-image must be a PNG/JPG/WebP screenshot.")
                 c[field + "_path"] = str(auxiliary)
                 c[field + "_sha256"] = digest(auxiliary)
                 c[field + "_media"] = probe(auxiliary)
@@ -2196,7 +2196,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             )
             c["asset_type"] = args.asset_type or inferred
             if (c["asset_type"] == "video") != (inferred == "video"):
-                raise ValueError("asset-type não corresponde ao formato do arquivo.")
+                raise ValueError("asset-type does not match the file format.")
             c["media"]["kind"] = "video" if c["asset_type"] == "video" else "image"
             if c["media"]["kind"] == "image":
                 # ffprobe reports a one-frame demuxer clock for still files.
@@ -2213,7 +2213,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             raise ValueError("Metadados locais exigem --file.")
         if args.source_url or args.creator:
             if not args.file:
-                raise ValueError("--source-url/--creator são exclusivos de --file.")
+                raise ValueError("--source-url/--creator are exclusive to --file.")
             if args.source_url:
                 from getbrolls.http import public_url, url_refusal
 
@@ -2225,16 +2225,16 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                 c["creator"]["name"] = args.creator
         if args.shot:
             if not re.fullmatch(SHOT_RE, args.shot):
-                raise ValueError("--shot: use 1–80 letras, números, hífen ou underscore.")
+                raise ValueError("--shot: use 1–80 letters, digits, hyphen or underscore.")
             c["id"] += ":shot:" + args.shot
             c["shot"] = args.shot
             from .fragment_search import attach_fragment_context
 
             attach_fragment_context(ledger, args, rules, c)
         if c.get("asset_type") in ("news_screenshot", "web_screenshot") and not c.get("source_url"):
-            raise ValueError("Screenshot exige --source-url para manter a origem.")
+            raise ValueError("A screenshot requires --source-url to keep its origin.")
         if not allowed(c, rules):
-            raise ValueError("Fonte ou tipo de asset bloqueado pelas regras do usuário.")
+            raise ValueError("Source or asset type blocked by the user's rules.")
         c["format"] = format_report(c, rules)
         if getattr(args, "catalog_file", None):
             from .catalogs import NAMES, select_file
@@ -2256,9 +2256,9 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             candidate=c["id"],
             kind="file" if args.file else "url",
         )
-        # Mesmos atalhos planos que a busca devolve (`channel`, `uploader`,
-        # `duration_s`): quem lista o C2 lê os dois comandos do mesmo jeito. São só
-        # da resposta — no manifesto continuam em `creator.name` e `media.duration_s`.
+        # Same flat shortcuts the search returns (`channel`, `uploader`,
+        # `duration_s`): whoever lists the C2 reads both commands the same way. They exist only
+        # in the response — in the manifest they stay in `creator.name` and `media.duration_s`.
         return _search_row(c)
     if cmd == "import-review":
         from getbrolls.review import import_review
@@ -2269,8 +2269,8 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
     if cmd == "review":
         page = render(ledger, ready_only=args.ready_only)
         if not any(_has_preview(c) for c in ledger.data["items"]) and not _has_ai_choices(ledger.data):
-            # Publicar uma página sem nada para decidir manda a pessoa abrir uma URL
-            # à toa. O aviso aparece aqui e em `status`, no mesmo código.
+            # Publishing a page with nothing to decide sends the person to open a URL
+            # for nothing. The warning appears here and in `status`, with the same code.
             record_warning("EMPTY_STORYBOARD", EMPTY_STORYBOARD)
         return {"review": page}
     if cmd == "verify":
@@ -2286,14 +2286,14 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                 try:
                     info = probe(path)
                     if digest(path) != c["output"]["sha256"]:
-                        raise ValueError("Arquivo alterado após coleta: " + c["id"])
+                        raise ValueError("File changed after collection: " + c["id"])
                     run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "null", "-"])
                 except ValueError as exc:
-                    # Um clipe que não bate mais com o registrado, ou que não decodifica,
-                    # não pode continuar marcado como verificado: quem entrega depois
-                    # confiaria num hash velho. `sha256` fica como está — é a prova do
-                    # que foi coletado — só `verified` cai (e o estado volta a
-                    # `approved`), e uma nova `verify` bem-sucedida volta a marcar.
+                    # A clip that no longer matches the record, or that does not decode,
+                    # cannot stay marked as verified: whoever delivers later
+                    # would trust an old hash. `sha256` stays as it is — it is the proof of
+                    # what was collected — only `verified` drops (and the state goes back to
+                    # `approved`), and a new successful `verify` marks it again.
                     if c["output"]["verified"]:
                         c["output"]["verified"] = False
                         if c["state"] == "verified":
@@ -2302,7 +2302,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                     try:
                         if not existed:
                             result = "missing"
-                        elif "Arquivo alterado após coleta" in str(exc):
+                        elif "File changed after collection" in str(exc):
                             result = "mismatch"
                         else:
                             result = "undecodable"
@@ -2312,8 +2312,8 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                     if first_failure is None:
                         first_failure = exc
                     continue
-                # Probe, hash e decodificação bateram: se uma verificação anterior tinha
-                # derrubado a flag (arquivo trocado e depois restaurado), volta a True.
+                # Probe, hash and decoding matched: if an earlier check had
+                # dropped the flag (file swapped and then restored), it goes back to True.
                 if not c["output"]["verified"]:
                     c["output"]["verified"] = True
                     if c["state"] == "approved":
@@ -2329,8 +2329,8 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                 )
         if first_failure is not None:
             raise first_failure
-        # `entrega/` é camada derivada: refazê-la nunca pode reprovar a conferência dos
-        # arquivos canônicos. Se o sistema não deixar ligar/copiar, isso vira aviso.
+        # `entrega/` is a derived layer: rebuilding it can never fail the check of the
+        # canonical files. If the system does not allow linking/copying, it becomes a warning.
         from getbrolls import delivery as delivery_module
 
         try:
@@ -2338,46 +2338,46 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         except (ValueError, OSError) as exc:
             record_warning(
                 "DELIVERY_LINK_FAILED",
-                f"Os arquivos estão íntegros, mas não consegui refazer entrega/: {exc}",
+                f"The files are intact, but I could not rebuild entrega/: {exc}",
             )
         return {"verified": checked, "count": len(checked)}
     if cmd == "preview" and args.scan:
         if args.start is not None or args.end is not None:
             raise ValueError(
-                "--scan varre o vídeo inteiro: não combine com --start/--end. "
-                "Escolha o intervalo depois, olhando a varredura."
+                "--scan sweeps the whole video: do not combine it with --start/--end. "
+                "Choose the range afterwards, looking at the sweep."
             )
         if args.reference_only:
-            raise ValueError("--scan precisa da mídia de trabalho; não use com --reference-only.")
+            raise ValueError("--scan needs the working media; do not use it with --reference-only.")
 
     if cmd == "approve":
         chosen = list(args.candidate or [])
         if args.channel == "chat" and not (args.statement or "").strip():
-            raise ValueError("Aprovação pelo chat exige --statement com a frase exata dita pela pessoa.")
+            raise ValueError("Approval through the chat requires --statement with the exact sentence the person said.")
         if args.all and chosen:
-            raise ValueError("Use --all sozinho ou --candidate ID (repetindo a flag), nunca os dois juntos.")
+            raise ValueError("Use --all alone or --candidate ID (repeating the flag), never both together.")
         if args.all and (args.start is not None or args.end is not None):
-            raise ValueError("--all aprova os intervalos já escolhidos; não use --start/--end.")
+            raise ValueError("--all approves the ranges already chosen; do not use --start/--end.")
         if not args.all and not chosen:
             raise ValueError(
-                "Informe --candidate ID (repita a flag para vários), ou use --all para todos os candidatos com prévia."
+                "Give --candidate ID (repeat the flag for several), or use --all for every candidate with a preview."
             )
         if len(chosen) > 1 and (args.start is not None or args.end is not None):
-            raise ValueError("--start/--end valem para um candidato só; aprove um por vez para mudar o intervalo.")
+            raise ValueError("--start/--end apply to a single candidate; approve one at a time to change the range.")
         if args.all:
             return approve_all(ledger, args, rules)
         if len(chosen) > 1:
             return approve_all(ledger, args, rules, only=chosen)
         args.candidate = chosen[0]
     if cmd == "reject":
-        # `--candidate` é repetível: `argparse` entrega lista mesmo com um ID só.
+        # `--candidate` is repeatable: `argparse` hands over a list even with a single ID.
         chosen = list(args.candidate or [])
         if len(chosen) > 1:
             return reject_all(ledger, chosen, getattr(args, "reason", None))
         args.candidate = chosen[0]
     c = ledger.get(args.candidate)
     if not allowed(c, rules) and cmd in ("preview", "approve", "permit", "access", "fetch"):
-        raise ValueError("Asset bloqueado pelas regras atuais do usuário.")
+        raise ValueError("Asset blocked by the user's current rules.")
     if cmd == "preview" and getattr(args, "option", None):
         if args.scan:
             raise ValueError("--option selects one interval of this recording. Use --start and --end, not --scan.")
@@ -2396,24 +2396,24 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
 
             refresh_working_item(ledger, c)
             args.start, args.end = preview_window(c, args.start, args.end)
-        # `--reference-only` não pede mídia nenhuma: é o cartaz estático de um vídeo que
-        # a fonte não deixa baixar. Exigir intervalo aqui obrigaria a inventar um.
+        # `--reference-only` asks for no media at all: it is the static poster of a video that
+        # the source does not allow downloading. Requiring a range here would force inventing one.
         reference_without_range = cmd == "preview" and args.reference_only and args.start is None and args.end is None
-        # `approve --candidate ID` sozinho confirma o intervalo que a pessoa acabou de
-        # ver na prévia: exigir `--start/--end` de novo obrigaria a redigitar o que já
-        # está gravado, e digitar errado apagaria a prévia que ela aprovou.
+        # `approve --candidate ID` alone confirms the range the person just
+        # saw in the preview: requiring `--start/--end` again would force retyping what is already
+        # recorded, and a typo would erase the preview they approved.
         approving_current = cmd == "approve" and args.start is None and args.end is None
         if approving_current:
             pass
         elif c.get("media", {}).get("kind") != "image" and not reference_without_range:
             if args.start is None or args.end is None:
                 raise ValueError(
-                    "Vídeo exige --start e --end. Se a fonte não libera o trecho, use "
-                    "`--reference-only` sozinho e eu gero só o cartaz estático."
+                    "Video requires --start and --end. If the source does not release the clip, use "
+                    "`--reference-only` alone and I generate only the static poster."
                 )
             set_segment(c, args.start, args.end)
         elif args.start is not None or args.end is not None:
-            raise ValueError("Imagem estática não precisa de intervalo de origem.")
+            raise ValueError("A static image needs no source range.")
     # Defaults for the audit-trail fields the elif branches below fill in;
     # only used after the shared save at the end of this function, for logging.
     permit_route = None
@@ -2430,27 +2430,27 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         preset = getattr(args, "preset", None)
         if preset and (args.declaration or args.declared_by or args.declaration_text):
             raise ValueError(
-                "--preset registra as condições genéricas da fonte; não combine com "
-                "declaração de responsabilidade. Escolha um dos dois."
+                "--preset records the source's generic conditions; do not combine it with "
+                "a responsibility declaration. Choose one of the two."
             )
         if preset:
-            # O preset nunca vira licença: ele diz o que a fonte costuma exigir e manda
-            # conferir a página do item. Quem assina continua responsável, e `fetch`
-            # continua exigindo a aprovação humana.
+            # The preset never becomes a license: it says what the source usually requires and says to
+            # check the item's page. Whoever signs stays responsible, and `fetch`
+            # still requires the human approval.
             evidence = PERMIT_PRESETS[preset]["text"]
             if args.evidence is not None:
                 if not args.evidence.strip():
-                    raise ValueError("Evidência não pode ser vazia.")
-                evidence += " | Verificado por quem pediu: " + args.evidence.strip()
+                    raise ValueError("Evidence cannot be empty.")
+                evidence += " | Verified by the requester: " + args.evidence.strip()
             c["rights"]["basis"] = "per_item_evidence"
             permit_route, permit_preset_name = "preset", preset
         elif args.declared_by or args.declaration_text:
             name = (args.declared_by or "").strip()
             text = (args.declaration_text or "").strip()
             _check_declared_by(name)
-            if len(text) < 20:  # noqa: PLR2004 - matches the "20 caracteres ou mais" message below
-                raise ValueError("--declaration-text precisa da frase literal da pessoa, com 20 caracteres ou mais.")
-            evidence = "Declaração do usuário " + name + ": " + text
+            if len(text) < 20:  # noqa: PLR2004 - matches the "20 characters or more" message below
+                raise ValueError("--declaration-text needs the person's literal sentence, with 20 characters or more.")
+            evidence = "User declaration by " + name + ": " + text
             c["rights"]["basis"] = "user_declaration"
             c["rights"]["responsible_person"] = name
             c["rights"]["declaration_channel"] = "chat"
@@ -2458,19 +2458,19 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         elif args.declaration:
             rights = rules["copyright"]
             if rights["mode"] != "user_declaration":
-                raise ValueError("Usuário deve configurar sua declaração em RULES.md primeiro.")
-            evidence = "Declaração do usuário " + rights["responsible_person"] + ": " + rights["declaration"]
+                raise ValueError("The user must set up their declaration in RULES.md first.")
+            evidence = "User declaration by " + rights["responsible_person"] + ": " + rights["declaration"]
             c["rights"]["basis"] = "user_declaration"
             c["rights"]["responsible_person"] = rights["responsible_person"]
             permit_route = "declaration"
         else:
             if args.evidence is None:
                 raise ValueError(
-                    "Diga as condições de uso: --evidence TEXTO, ou "
-                    '--declared-by NOME --declaration-text "frase da pessoa".'
+                    "State the usage conditions: --evidence TEXT, or "
+                    '--declared-by NAME --declaration-text "the person\'s sentence".'
                 )
             if not args.evidence.strip():
-                raise ValueError("Evidência não pode ser vazia.")
+                raise ValueError("Evidence cannot be empty.")
             evidence = args.evidence
             c["rights"]["basis"] = "per_item_evidence"
             permit_route = "evidence"
@@ -2491,10 +2491,10 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                 c["state"] = "rejected" if c["approval"]["status"] == "rejected" else "awaiting_approval"
             preview_mode = "image" if c.get("media", {}).get("kind") == "image" else "cut"
         else:
-            c["preview"]["warning"] = "Somente referência estática; o trecho animado requer original local autorizado."
+            c["preview"]["warning"] = "Static reference only; the animated clip requires an authorized local original."
             c["state"] = "reference_only"
-            # Sem um arquivo de imagem ninguém decide nada, e `status` nem conta o item
-            # como tendo prévia. A miniatura pública da fonte já basta para isso.
+            # Without an image file nobody decides anything, and `status` does not even count the item
+            # as having a preview. The source's public thumbnail is enough for that.
             poster = reference_poster(ledger, c)
             if args.reference_only and not poster and not c["preview"].get("embed_url"):
                 # Raised before the save: the candidate keeps its earlier state.
@@ -2530,7 +2530,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         temp = None
         if src:
             if digest(src) != c["local_sha256"]:
-                raise ValueError("Original local mudou: importe novamente e aprove a nova versão.")
+                raise ValueError("Local original changed: import it again and approve the new version.")
         else:
             # Re-resolve from the provider to refresh temporary variant URLs.
             fresh = providers.refresh(c)
@@ -2546,8 +2546,8 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             url = fresh.get("media_url") if fresh.get("acquisition", {}).get("method") == "https" else None
             if not url:
                 raise ValueError(
-                    "Esta fonte não disponibilizou arquivo por transporte permitido; "
-                    f"execute antes: preview --candidate {c['id']} --start ... --end ..."
+                    "This source did not make a file available through an allowed transport; "
+                    f"run first: preview --candidate {c['id']} --start ... --end ..."
                 )
             from getbrolls.http import download
 
@@ -2578,9 +2578,9 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             )
             return c
         rel = "clips/" + id_stem(c["id"]) + f"-r{c['segment']['revision']}.mp4"
-        # O arquivo entregue nasce somente-leitura (delivery._freeze congela o inode
-        # compartilhado): sem esta checagem o ffmpeg falharia por permissão, sem dizer
-        # o motivo. Recusar aqui, antes de gastar a fonte, explica o que fazer.
+        # The delivered file is born read-only (delivery._freeze freezes the shared
+        # inode): without this check ffmpeg would fail on permissions, without saying
+        # why. Refusing here, before spending the source, explains what to do.
         if (ledger.root / rel).exists():
             if temp:
                 temp.unlink(missing_ok=True)
@@ -2594,7 +2594,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             # A section that ends at the video's last second comes back slightly shorter.
             slack = SEGMENT_END_SLACK_S if (c.get("acquisition") or {}).get("method") == "yt-dlp" else 0.1
             if start < 0 or (c.get("local_duration_s") is not None and end > c["local_duration_s"] + slack):
-                raise ValueError("Gere uma nova prévia para este intervalo antes da coleta.")
+                raise ValueError("Generate a new preview for this range before collection.")
             cut(src, ledger.root / rel, start, end)
         finally:
             if temp:
@@ -2606,7 +2606,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         }
         c["state"] = "verified"
         c["output_media"] = probe(ledger.root / rel)
-    # O journal distingue a decisão dita no chat da que veio assinada pelo Storyboard.
+    # The journal tells the decision said in the chat apart from the one signed through the Storyboard.
     ledger.save("approve-chat" if cmd == "approve" and args.channel == "chat" else cmd, c)
     render(ledger)
     try:
@@ -2707,13 +2707,13 @@ def _acquire_preview_source(ledger, c, args, config):
         c["local_sha256"] = digest(c["local_path"])
         _record_still_size(c, c["local_path"])
         return
-    # Vídeo sem --start/--end já parou antes, no guard de `preview`/`approve`.
+    # Video without --start/--end already stopped earlier, in the `preview`/`approve` guard.
     asked = args.end - args.start  # pyright: ignore[reportOptionalOperand]
     if asked > float(config["max_seconds"]) + CAP_EPSILON:
         raise ValueError(
-            f"Trecho de {asked:g} s excede o teto de prévia: GB_PREVIEW_MAX_SECONDS "
-            f"está em {config['max_seconds']} s. Encurte o intervalo, ou aumente a "
-            "variável se você realmente precisa de uma prévia mais longa."
+            f"A {asked:g} s clip exceeds the preview ceiling: GB_PREVIEW_MAX_SECONDS "
+            f"is {config['max_seconds']} s. Shorten the range, or raise the "
+            "variable if you really need a longer preview."
         )
     from .acquisition import prepare_source
 
@@ -2721,11 +2721,11 @@ def _acquire_preview_source(ledger, c, args, config):
 
 
 def reference_poster(ledger, c):
-    """Materializa o cartaz estático da referência: miniatura da fonte, ou 1º quadro local.
+    """Materializes the reference's static poster: the source's thumbnail, or the 1st local frame.
 
-    Não baixa o vídeo e não escolhe intervalo: só garante que exista um arquivo de
-    imagem para a pessoa olhar (e para `status` contar como prévia). Falhar aqui é
-    aceitável — vira aviso, não erro, porque a referência continua válida sem imagem.
+    It does not download the video and does not choose a range: it only ensures there is an
+    image file for the person to look at (and for `status` to count as a preview). Failing here is
+    acceptable — it becomes a warning, not an error, because the reference stays valid without an image.
     """
     from .media import image_preview
 
@@ -2742,7 +2742,7 @@ def reference_poster(ledger, c):
             if not url:
                 record_warning(
                     "REFERENCE_POSTER_MISSING",
-                    "A fonte não ofereceu miniatura pública; a referência fica sem imagem.",
+                    "The source offered no public thumbnail; the reference stays without an image.",
                 )
                 return None
             from .http import download
@@ -2755,7 +2755,7 @@ def reference_poster(ledger, c):
     except (OSError, ValueError, RuntimeError) as error:
         record_warning(
             "REFERENCE_POSTER_MISSING",
-            f"Não consegui montar o cartaz estático desta referência ({error}).",
+            f"Could not build the static poster for this reference ({error}).",
         )
         return None
     finally:
@@ -2766,25 +2766,25 @@ def reference_poster(ledger, c):
 
 
 def _already_collected(rel):
-    """Mesma recusa para imagem e vídeo: já existe corte desta revisão, e eu não sobrescrevo."""
+    """Same refusal for image and video: a cut of this revision already exists, and I do not overwrite it."""
     return (
-        f"Arquivo final já existe e não foi sobrescrito: `{rel}`. Esta revisão do "
-        "trecho já está coletada — rode `verify` para conferir, ou gere uma prévia "
-        "nova (novo `--start`/`--end`) se quiser outro corte."
+        f"The final file already exists and was not overwritten: `{rel}`. This revision of the "
+        "clip is already collected — run `verify` to check it, or generate a new "
+        "preview (new `--start`/`--end`) if you want another cut."
     )
 
 
-# Páginas em que o yt-dlp lê título, canal e duração sem baixar mídia. Instagram fica
-# de fora: a rota dele é o navegador, e um pedido solto ali só gasta bloqueio.
+# Pages where yt-dlp reads title, channel and duration without downloading media. Instagram is
+# left out: its route is the browser, and a loose request there only spends blocking.
 METADATA_PROVIDERS = ("youtube", "tiktok")
 
 
 def fill_remote_metadata(c):
-    """Preenche título, autoria e duração na hora do `resolve`, com um pedido só.
+    """Fills title, authorship and duration at `resolve` time, with a single request.
 
-    Sem isto o candidato entrava com `title: "TikTok · 7312…"`, `creator: null` e
-    `duration_s: null`, e o C2 — "título, canal, duração" — não tinha o que listar.
-    Nada aqui é obrigatório: a página pode recusar, e a URL continua registrada.
+    Without this the candidate came in with `title: "TikTok · 7312…"`, `creator: null` and
+    `duration_s: null`, and the C2 — "title, channel, duration" — had nothing to list.
+    Nothing here is mandatory: the page may refuse, and the URL stays registered.
     """
     if c.get("provider") not in METADATA_PROVIDERS or not c.get("source_url"):
         return c
@@ -2796,7 +2796,7 @@ def fill_remote_metadata(c):
         return c
     if found.get("title"):
         c["title"] = found["title"]
-    # O handle público é o que a pessoa reconhece; o nome de exibição vem junto.
+    # The public handle is what the person recognizes; the display name comes with it.
     name = found.get("creator") or found.get("handle")
     if name:
         c["creator"]["name"] = name
@@ -2825,21 +2825,21 @@ def preview_files(ledger, c):
     return files
 
 
-# Fonte acima disto já é vídeo de evento inteiro/livestream: o trecho existe, mas
-# achar onde ele está custa caro, e vale avisar antes de pedir mídia.
+# A source above this is already a whole event video/livestream: the clip exists, but
+# finding where it is costs a lot, and it is worth warning before requesting media.
 LONG_SOURCE_S = 1800
 
-# Folga de ponto flutuante ao comparar tempos de mídia (start/end/duração) em segundos.
+# Floating-point slack when comparing media times (start/end/duration) in seconds.
 TIME_TOLERANCE_S = 0.1
-# "360" solto no título ou nas tags do vídeo; `360p` e `1360` não contam.
+# A loose "360" in the video's title or tags; `360p` and `1360` do not count.
 _THREE_SIXTY = re.compile(r"(?<![0-9a-zA-Z])360(?![0-9a-zA-Z])", re.IGNORECASE)
 
 
 def clamp_windows(windows, cap):
-    """Encurta a janela sugerida até o teto de prévia: sugerir o que `preview` recusa é pior que sugerir menos.
+    """Shortens the suggested window to the preview ceiling: suggesting what `preview` refuses is worse than suggesting less.
 
-    Mexe só no fim, e no lugar: a janela continua começando onde a fonte disse que o
-    assunto começa, e o contrato de chaves de `candidate_windows` fica igual.
+    It only moves the end, in place: the window still starts where the source said the
+    subject starts, and the `candidate_windows` key contract stays the same.
     """
     if not cap or cap <= 0:
         return windows
@@ -2853,7 +2853,7 @@ LANGUAGE_NAMES = {"pt": "PT", "en": "EN", "es": "ES", "fr": "FR", "de": "DE", "i
 
 
 def language_warning(probe, query):
-    """Aviso de idioma: a frase da pessoa e a legenda da fonte não se falam."""
+    """Language warning: the person's sentence and the source's captions do not talk to each other."""
     from .inspecting import language_mismatch
 
     found = language_mismatch(probe, query)
@@ -2861,47 +2861,47 @@ def language_warning(probe, query):
         return None
     spoken, asked = found
     return (
-        f"legenda em {LANGUAGE_NAMES.get(spoken, spoken.upper())}, sua --query está em "
-        f"{LANGUAGE_NAMES.get(asked, asked.upper())}: traduza a fala ao idioma da fonte"
+        f"captions in {LANGUAGE_NAMES.get(spoken, spoken.upper())}, your --query is in "
+        f"{LANGUAGE_NAMES.get(asked, asked.upper())}: translate the line into the source's language"
     )
 
 
 def inspect_warnings(probe, query=None):
-    """Avisos sobre a fonte em si — o que costuma virar retrabalho depois da prévia."""
+    """Warnings about the source itself — what usually turns into rework after the preview."""
     found = list(probe.get("subtitle_warnings") or [])
     language = language_warning(probe, query)
     if language:
         found.append(language)
     duration = probe.get("duration_s")
     if duration and float(duration) > LONG_SOURCE_S:
-        found.append(f"fonte longa: {round(float(duration) / 60)} min")
+        found.append(f"long source: {round(float(duration) / 60)} min")
     haystack = " ".join([str(probe.get("title") or ""), *(probe.get("tags") or [])])
     if _THREE_SIXTY.search(haystack):
-        found.append("vídeo 360°")
+        found.append("360° video")
     downloaded = probe.get("downloaded_bytes")
     if downloaded:
-        # Esta fonte não tem página de metadados: a análise só existe porque o arquivo
-        # veio inteiro. Dizer o preço evita repetir a conta sem perceber.
+        # This source has no metadata page: the analysis only exists because the file
+        # came whole. Stating the price avoids repeating the bill without noticing.
         found.append(
-            f"esta fonte não tem metadados públicos, então analisá-la exigiu baixar o "
-            f"arquivo inteiro ({downloaded / (1024 * 1024):.1f} MB) para o cache privado"
+            f"this source has no public metadata, so analyzing it required downloading the "
+            f"whole file ({downloaded / (1024 * 1024):.1f} MB) to the private cache"
         )
     return found
 
 
 def inspect_source(ledger, args, config=None):  # noqa: C901, PLR0912, PLR0915 - source URL, language, original-access and timed-caption checks
-    """O que a fonte já conta sobre si, antes de escolher intervalo.
+    """What the source already tells about itself, before choosing a range.
 
-    Na rota normal (página que o yt-dlp lê) nada de mídia é pedido: só metadados e
-    legenda. Numa fonte de arquivo direto (NASA, Commons, bancos) não existe metadado
-    para pedir: a duração só sai do arquivo, então o `inspect` **baixa o arquivo
-    inteiro** uma vez para o cache privado — e diz isso, com o tamanho, no resumo e
-    em `warnings[]`.
+    On the normal route (a page yt-dlp reads) no media is requested: only metadata and
+    captions. On a direct file source (NASA, Commons, stock libraries) there is no metadata
+    to request: the duration only comes from the file, so `inspect` **downloads the whole
+    file** once to the private cache — and says so, with the size, in the summary and
+    in `warnings[]`.
 
-    Somente leitura sobre decisão e intervalo em qualquer rota: com `--candidate`, o
-    campo de mídia medido no projeto é `media.duration_s` — nada de nova aprovação,
-    segmento, prévia ou arquivo em `clips/`. Nos novos catálogos, o detalhe também
-    fixa o arquivo original; contexto alterado invalida aprovação já desatualizada.
+    Read-only about decision and range on any route: with `--candidate`, the
+    media field measured in the project is `media.duration_s` — no new approval,
+    segment, preview or file in `clips/`. In the new catalogs, the detail also
+    pins the original file; a changed context invalidates an already outdated approval.
     """
     from .acquisition import direct_media
     from .inspecting import candidate_windows, normalize_language
@@ -2911,23 +2911,23 @@ def inspect_source(ledger, args, config=None):  # noqa: C901, PLR0912, PLR0915 -
         language = normalize_language(language)
 
     if args.max_windows is not None and not 1 <= args.max_windows <= 20:  # noqa: PLR2004 - matches the "--max-windows entre 1 e 20" message below
-        raise ValueError("Use --max-windows entre 1 e 20.")
+        raise ValueError("Use --max-windows between 1 and 20.")
     c = None
     if args.candidate:
         c = ledger.get(args.candidate)
         url = c.get("source_url")
         if not url and not direct_media(c) and not (c.get("provider") == "local" and c.get("local_path")):
             raise ValueError(
-                "Este candidato não tem URL pública para analisar; use `inspect --url` "
-                "ou importe o original local com `resolve --file`."
+                "This candidate has no public URL to analyze; use `inspect --url` "
+                "or import the local original with `resolve --file`."
             )
         source = c
     else:
         url = args.url
         if not (url or "").strip():
-            raise ValueError("--url não pode ser vazio: informe a URL pública da fonte.")
-        # `probe_remote` resolveria a mesma URL logo abaixo: resolver aqui não custa
-        # pedido a mais e revela a fonte de arquivo direto antes de chamar o yt-dlp.
+            raise ValueError("--url cannot be empty: give the source's public URL.")
+        # `probe_remote` would resolve the same URL right below: resolving here costs no
+        # extra request and reveals the direct file source before calling yt-dlp.
         from getbrolls import providers
 
         source = providers.resolve(url)
@@ -2942,9 +2942,9 @@ def inspect_source(ledger, args, config=None):  # noqa: C901, PLR0912, PLR0915 -
         if not direct_media(source):
             raise ValueError(source["acquisition"].get("restriction") or "Catalog original is unavailable.")
     if direct_media(source) or (source.get("provider") == "local" and source.get("local_path")):
-        # NASA, Commons e os bancos publicam o arquivo; `source_url` é a página do
-        # item, e o yt-dlp responde "Unsupported URL" para ela. A duração sai do
-        # ffprobe do próprio arquivo, e legenda não existe nessa rota.
+        # NASA, Commons and the stock libraries publish the file; `source_url` is the
+        # item's page, and yt-dlp answers "Unsupported URL" for it. The duration comes from
+        # ffprobe of the file itself, and captions do not exist on this route.
         probe = probe_direct(ledger, source, url)
         if source.get("provider") in ("archive", *catalogs.NAMES):
             probe["subtitles"] = catalogs.inspect_captions(source)
@@ -2980,7 +2980,7 @@ def inspect_source(ledger, args, config=None):  # noqa: C901, PLR0912, PLR0915 -
         source=_inspect_windows_source(windows),
     )
     return {
-        # Veredito primeiro, como nos outros comandos: quantas janelas e qual a melhor.
+        # Verdict first, as in the other commands: how many windows and which is the best.
         "summary": {
             "line": f"Inspected the selected still image: {probe.get('width')} x {probe.get('height')}. No duration, frame rate, speech or temporal windows are inferred.",
             "next": "Generate preview and actually view the image before recording its place/visual match; rights and human approval remain separate.",
@@ -3015,10 +3015,10 @@ def inspect_source(ledger, args, config=None):  # noqa: C901, PLR0912, PLR0915 -
 
 
 def probe_direct(ledger, source, url=None):
-    """O mesmo contrato de `social.probe_remote`, lido do arquivo direto da fonte.
+    """The same contract as `social.probe_remote`, read from the source's direct file.
 
-    Sem capítulo e sem legenda: um mp4 servido por URL não traz nenhum dos dois. O
-    que ele traz é a duração real, que é o que separa a janela do palpite.
+    No chapters and no captions: an mp4 served by URL brings neither. What
+    it brings is the real duration, which is what separates the window from the guess.
     """
     from .acquisition import cache_direct_media
 
@@ -3033,7 +3033,7 @@ def probe_direct(ledger, source, url=None):
     except OSError:
         downloaded = 0
     return {
-        # Analisar esta fonte custou o arquivo inteiro; quem lê o resumo precisa saber.
+        # Analyzing this source cost the whole file; whoever reads the summary needs to know.
         "downloaded_bytes": 0 if local else downloaded,
         "url": url or source.get("source_url") or source.get("media_url"),
         "title": source.get("title"),
@@ -3056,87 +3056,87 @@ def _clock(seconds):
 
 
 def _has_cues(probe):
-    """Alguma legenda chegou de fato, com falas dentro? Anunciar idioma não é ter legenda."""
+    """Did any captions actually arrive, with lines inside? Announcing a language is not having captions."""
     return any((entry or {}).get("cues") for entry in (probe.get("subtitles") or {}).values())
 
 
 def inspect_summary(windows, probe, cap=0.0, query=None):
-    """`{line, next}` em PT-BR: quantas janelas saíram, qual a melhor e o que fazer com ela."""
-    # Sem isto, "nenhuma janela casou" parece resposta sobre o conteúdo da fonte
-    # quando o que houve foi a frase e a legenda estarem em idiomas diferentes.
+    """`{line, next}` in English: how many windows came out, which is the best and what to do with it."""
+    # Without this, "no window matched" looks like an answer about the source's content
+    # when what happened was the sentence and the captions being in different languages.
     mismatch = language_warning(probe, query)
     if not windows:
         return {
-            "line": "A fonte não deu capítulo, legenda nem marcação de tempo: não tenho por onde começar."
-            + (f" Atenção: {mismatch}." if mismatch else ""),
-            "next": "Rode `preview --scan` para ver a grade do vídeo inteiro e escolher o trecho olhando.",
+            "line": "The source gave no chapters, captions or time markers: I have nowhere to start."
+            + (f" Warning: {mismatch}." if mismatch else ""),
+            "next": "Run `preview --scan` to see the grid of the whole video and choose the clip by looking.",
         }
     best = windows[0]
     found = best["score"] > 0
-    # Janela de relógio sem uma única fala lida: são pontos igualmente espaçados, e
-    # chamá-los de "ponto de partida" deixaria parecer que alguém leu o vídeo.
+    # A clock window without a single line read: these are evenly spaced points, and
+    # calling them a "starting point" would make it look like someone read the video.
     blind = not found and not _has_cues(probe) and best.get("source") == "even_spacing"
     where = f"{_clock(best['start_s'])}–{_clock(best['end_s'])}"
     if found:
-        middle = f"A mais parecida com o que você pediu está em {where}"
+        middle = f"The closest to what you asked for is at {where}"
     elif blind:
         middle = (
-            f"Sem legendas obtidas para esta fonte: não li nenhuma fala, e {where} é só "
-            "um ponto igualmente espaçado no relógio, não um trecho encontrado"
+            f"No captions obtained for this source: I read no lines, and {where} is only "
+            "an evenly spaced point on the clock, not a found clip"
         )
     else:
-        middle = f"Nenhuma casou com a frase, então a primeira é só um ponto de partida: {where}"
+        middle = f"None matched the sentence, so the first is only a starting point: {where}"
     line = (
-        f"Analisei a fonte e separei {_count(len(windows), 'janela', 'janelas')}. "
+        f"Analyzed the source and set aside {_count(len(windows), 'window', 'windows')}. "
         + middle
         + (f" ({best['source']})." if best.get("source") else ".")
     )
     if probe.get("duration_s"):
-        line += f" O vídeo tem {_clock(probe['duration_s'])}."
+        line += f" The video is {_clock(probe['duration_s'])} long."
     if cap:
-        # A janela já sai cortada no teto; dizer o teto evita pedir um intervalo que
-        # o `preview` recusaria logo depois.
-        line += f" A prévia aceita no máximo {cap:g} s por vez (GB_PREVIEW_MAX_SECONDS)."
+        # The window already comes cut at the ceiling; stating the ceiling avoids asking for a range that
+        # `preview` would refuse right after.
+        line += f" The preview accepts at most {cap:g} s at a time (GB_PREVIEW_MAX_SECONDS)."
     for warning in inspect_warnings(probe, query):
-        line += f" Atenção — {warning}."
+        line += f" Warning — {warning}."
     return {
         "line": line,
         "next": (
-            f"Confirme olhando: `preview --start {best['start_s']} --end {best['end_s']}`"
+            f"Confirm by looking: `preview --start {best['start_s']} --end {best['end_s']}`"
             if found
-            else "Confirme antes de baixar: `preview --scan` mostra a grade do vídeo "
-            f"inteiro, ou gere a prévia de {where} e olhe o contact sheet."
+            else "Confirm before downloading: `preview --scan` shows the grid of the whole "
+            f"video, or generate the preview of {where} and look at the contact sheet."
         ),
     }
 
 
 def _scan_note(start, end, duration, ceiling, has_segment=False):
-    """Frase em PT-BR dizendo que trecho da fonte entrou na grade, e por quê.
+    """Sentence in English saying which part of the source went into the grid, and why.
 
-    `start`/`end` são tempo da fonte, os mesmos números dos rótulos: dizer "os
-    primeiros N s" quando a mídia de trabalho começa no minuto 2 mandaria a pessoa
-    procurar no lugar errado.
+    `start`/`end` are source time, the same numbers as the labels: saying "the
+    first N s" when the working media starts at minute 2 would send the person
+    looking in the wrong place.
     """
     span = end - start
     ignored = (
-        " A varredura ignora o intervalo já escolhido neste candidato: ela é "
-        "exploratória, não define nem invalida segmento."
+        " The sweep ignores the range already chosen on this candidate: it is "
+        "exploratory, it neither defines nor invalidates a segment."
         if has_segment
         else ""
     )
     if end >= duration - TIME_TOLERANCE_S and start <= TIME_TOLERANCE_S:
-        return f"Baixei e varri o vídeo inteiro ({span:.0f} s) para montar a grade." + ignored
+        return f"Downloaded and swept the whole video ({span:.0f} s) to build the grid." + ignored
     if span >= float(ceiling) - 0.1 and duration > float(ceiling):
         return (
-            f"Varri de {_clock(start)} a {_clock(end)} ({span:.0f} s) de um vídeo de "
-            f"{duration:.0f} s: o teto GB_SCAN_MAX_SECONDS está em {int(ceiling)} s. Para "
-            "ver o resto, aumente o teto ou varra o candidato de novo depois de escolher "
-            "um trecho." + ignored
+            f"Swept from {_clock(start)} to {_clock(end)} ({span:.0f} s) of a "
+            f"{duration:.0f} s video: the GB_SCAN_MAX_SECONDS ceiling is {int(ceiling)} s. To "
+            "see the rest, raise the ceiling or sweep the candidate again after choosing "
+            "a clip." + ignored
         )
     return (
-        f"Varri de {_clock(start)} a {_clock(end)} ({span:.0f} s) de um vídeo de "
-        f"{duration:.0f} s: a mídia de trabalho que tenho aqui não cobre o resto. Os "
-        "rótulos da grade são tempo da fonte, não do arquivo baixado." + ignored
+        f"Swept from {_clock(start)} to {_clock(end)} ({span:.0f} s) of a "
+        f"{duration:.0f} s video: the working media I have here does not cover the rest. The "
+        "grid labels are source time, not the downloaded file's." + ignored
     )
 
 
@@ -3164,11 +3164,11 @@ def _select_catalog_file(c):
 
 
 def scan_candidate(ledger, c, config):  # noqa: C901 - existing size; contact-sheet setup with one branch per cache/state check
-    """Contact sheet de baixa resolução do vídeo inteiro; não escolhe intervalo nenhum."""
+    """Low-resolution contact sheet of the whole video; does not choose any range."""
     from .media import scan_sheet
 
     if c.get("media", {}).get("kind") == "image":
-        raise ValueError("Imagem estática não tem o que varrer; gere a prévia normal.")
+        raise ValueError("A static image has nothing to sweep; generate the normal preview.")
     # A scan does not need a manual `inspect` first.
     _select_catalog_file(c)
     duration = c["media"].get("duration_s")
@@ -3176,8 +3176,8 @@ def scan_candidate(ledger, c, config):  # noqa: C901 - existing size; contact-sh
         from .acquisition import direct_media
 
         if direct_media(c):
-            # Fonte de arquivo direto: o yt-dlp não lê a página dela, mas o ffprobe lê
-            # o arquivo — e é o mesmo arquivo que a varredura vai usar logo em seguida.
+            # Direct file source: yt-dlp does not read its page, but ffprobe reads
+            # the file — and it is the same file the sweep will use right after.
             probe_data = probe_direct(ledger, c)
         else:
             from .social import probe_remote
@@ -3188,26 +3188,26 @@ def scan_candidate(ledger, c, config):  # noqa: C901 - existing size; contact-sh
         if duration:
             c["media"]["duration_s"] = duration
     if not duration:
-        raise ValueError("Duração desconhecida: rode `inspect --candidate " + c["id"] + "` antes de varrer.")
+        raise ValueError("Unknown duration: run `inspect --candidate " + c["id"] + "` before sweeping.")
     duration = float(duration)
-    # O teto vale sobre a duração real: pedir 900 s de um vídeo de 126 s faz a fonte
-    # devolver menos do que o pedido, e a grade sairia rotulada com tempos que não existem.
+    # The ceiling applies to the real duration: asking 900 s of a 126 s video makes the source
+    # return less than requested, and the grid would be labeled with times that do not exist.
     span = min(duration, float(config["scan_max_seconds"]))
     if c["provider"] != "local":
         from .acquisition import prepare_source
 
-        # `tolerant`: varrer o vídeo inteiro não pode falhar porque a fonte entregou
-        # alguns segundos a menos do que anunciou.
+        # `tolerant`: sweeping the whole video cannot fail because the source delivered
+        # a few seconds less than it announced.
         prepare_source(ledger, c, 0, span, tolerant=True)
     source = c.get("local_path")
     if not source:
-        raise ValueError("A varredura precisa da mídia de trabalho; esta fonte só permite referência estática.")
+        raise ValueError("The sweep needs the working media; this source only allows a static reference.")
     offset = c.get("local_start_s", 0)
     stem = id_stem(c["id"])
-    # Tempo do arquivo de trabalho para o ffmpeg; tempo da fonte nos rótulos.
+    # Working-file time for ffmpeg; source time in the labels.
     local_start = max(0, -offset)
-    # A grade se mede pelo que existe no arquivo de trabalho, não pelo que foi pedido:
-    # senão os últimos quadros vêm vazios e os rótulos apontam para o nada.
+    # The grid is measured by what exists in the working file, not by what was requested:
+    # otherwise the last frames come empty and the labels point at nothing.
     available = c.get("local_duration_s")
     if available is None:
         from .media import probe as probe_media
@@ -3216,7 +3216,7 @@ def scan_candidate(ledger, c, config):  # noqa: C901 - existing size; contact-sh
     if available:
         span = min(span, max(0.0, float(available) - local_start))
     if span <= 0:
-        raise ValueError("A mídia de trabalho não tem quadros para varrer; gere uma prévia do trecho que te interessa.")
+        raise ValueError("The working media has no frames to sweep; generate a preview of the clip you care about.")
     result = scan_sheet(
         source,
         ledger.root / "previews",
@@ -3225,8 +3225,8 @@ def scan_candidate(ledger, c, config):  # noqa: C901 - existing size; contact-sh
         span,
         source_offset=offset,
     )
-    # `scan` fica fora de `preview`/`segment`: varrer não decide nem invalida nada.
-    # Os rótulos saem em tempo da fonte, e é esse mesmo trecho que a nota descreve.
+    # `scan` stays out of `preview`/`segment`: sweeping neither decides nor invalidates anything.
+    # The labels come out in source time, and that same clip is what the note describes.
     covered_start = float(offset) + local_start
     covered_end = covered_start + span
     capped = span < duration - 0.1
@@ -3234,10 +3234,10 @@ def scan_candidate(ledger, c, config):  # noqa: C901 - existing size; contact-sh
         **result,
         "capped": capped,
         "duration_s": duration,
-        # Trecho da fonte que a grade cobre, no mesmo relógio de `frame_times_s`.
+        # Source clip the grid covers, on the same clock as `frame_times_s`.
         "start_s": round(covered_start, 3),
         "end_s": round(covered_end, 3),
-        # O que realmente entrou na grade, em segundos de mídia baixada.
+        # What actually went into the grid, in seconds of downloaded media.
         "downloaded_seconds": round(span, 3),
         "note": _scan_note(
             covered_start,
@@ -3261,7 +3261,7 @@ def scan_candidate(ledger, c, config):  # noqa: C901 - existing size; contact-sh
     )
     return {
         **c,
-        # Mesmo contrato das outras rotas de `preview`: caminho absoluto de tudo o que
-        # existe para olhar, e não só da varredura recém-gerada.
+        # Same contract as the other `preview` routes: absolute path of everything that
+        # exists to look at, not only of the freshly generated sweep.
         "files": {**preview_files(ledger, c), "scan": str((ledger.root / result["scan_path"]).resolve())},
     }
