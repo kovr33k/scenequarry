@@ -8,7 +8,7 @@ tags: [scenequarry, quality, qa, evidence]
 
 # Quality and evidence — SceneQuarry 0.1.0
 
-Este documento resume a qualidade atual e os limites das evidências. Relatórios cronológicos, URLs públicas de amostras e resultados de versões anteriores ficam no [arquivo de evidências](archive/quality-evidence-through-2026-10-07.md). Resultados ao vivo são registros datados, não promessa de disponibilidade futura nem aprovação editorial.
+This document summarizes the current quality and the limits of the evidence. Chronological reports, public sample URLs and the results of earlier versions are in the [evidence archive](archive/quality-evidence-through-2026-10-07.md). Live results are dated records, not a promise of future availability or an editorial approval.
 
 ## Identity and evidence scope
 
@@ -317,7 +317,7 @@ Follow [CONTRIBUTING](../CONTRIBUTING.md#development-and-verification) to reuse 
 
 ## Blind tests
 
-A suíte automatizada responde se o programa funciona; o **teste cego** responde se a skill entrega o que promete a um criador de conteúdo. O processo, os papéis (executor cego, juiz com gabarito, amostragem humana), a cadência e o corpus de 16 casos estão em [eval/README.md](../eval/README.md); a pontuação por beat e as metas, em [eval/rubric.md](../eval/rubric.md). É medição editorial, fora do CI de propósito: precisa de rede, sessão e tempo de agente, e todo relatório separa **ambiente** (URL fora do ar, sessão, quota) de **comportamento** (stock sem pedido, licença inventada, aprovação pelo próprio agente).
+The automated suite answers whether the program works; the **blind test** answers whether the skill delivers what it promises to a content creator. The process, the roles (blind executor, judge with the answer key, human sampling), the cadence and the 16-case corpus are in [eval/README.md](../eval/README.md); the per-beat scoring and the targets, in [eval/rubric.md](../eval/rubric.md). It is an editorial measurement, kept out of CI on purpose: it needs a network, a session and agent time, and every report separates **environment** (a URL that is down, session, quota) from **behaviour** (unrequested stock, an invented license, approval by the agent itself).
 
 ## Historical evidence index
 
