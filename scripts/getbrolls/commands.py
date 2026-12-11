@@ -575,7 +575,7 @@ def rules_from_flags(template, mode, responsible, declaration, video_format=None
     if rights["mode"] == "user_declaration" and not (
         (rights["responsible_person"] or "").strip() and (rights["declaration"] or "").strip()
     ):
-        raise ValueError("Modo user_declaration exige --responsible NOME e --declaration TEXTO.")
+        raise ValueError("user_declaration mode requires --responsible NAME and --declaration TEXT.")
     return (
         template.replace(blocks[0], json.dumps(data, ensure_ascii=False, indent=2), 1),
         rights,
@@ -763,7 +763,7 @@ def library_command(args):
     if len(given) != 1:
         raise ValueError(
             "Say what to learn, one thing at a time: --query (with --provider and "
-            '--outcome), --preference "frase" ou --from-candidate ID.'
+            '--outcome), --preference "sentence" or --from-candidate ID.'
         )
     if args.query:
         return library.learn_query(args.query, args.provider, args.outcome, note=args.note)

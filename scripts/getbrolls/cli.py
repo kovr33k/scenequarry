@@ -1347,11 +1347,11 @@ def entrypoint():
             "traceback": scrub_home(redact(traceback.format_exc())),
         }
         log = write_diagnostics_log(project, event) if project else None
-        message = "Erro interno inesperado."
+        message = "Unexpected internal error."
         if log:
-            message += f" Detalhes em {log} (diagnostics.jsonl)."
+            message += f" Details in {log} (diagnostics.jsonl)."
         else:
-            message += " Consulte diagnostics.jsonl no projeto (--project), se disponível."
+            message += " See diagnostics.jsonl in the project (--project), if available."
         print(
             json.dumps(
                 {
