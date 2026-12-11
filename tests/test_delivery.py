@@ -48,7 +48,7 @@ def fetched(source_id, title, shot=None, clip: str | None = "clips/x.mp4", sheet
 
 
 def with_brief(tmp):
-    """BRIEF.md válido com um beat `abertura`, para a escada ter onde chegar."""
+    """BRIEF.md válido com um beat `opening`, para a escada ter onde chegar."""
     import re
 
     raw = (ROOT / "docs" / "BRIEF.md").read_text(encoding="utf-8")
@@ -78,14 +78,14 @@ def project(tmp, items):
 
 class DirectoryNames(unittest.TestCase):
     def test_slug_is_ascii_lowercase_and_bounded(self):
-        name = delivery.beat_dir_name(1, "abertura", "Jensen Huang na GTC — palco, luzes & público")
-        self.assertTrue(name.startswith("01-abertura-"))
+        name = delivery.beat_dir_name(1, "opening", "Jensen Huang na GTC — palco, luzes & público")
+        self.assertTrue(name.startswith("01-opening-"))
         self.assertLessEqual(len(name), 60)
         self.assertRegex(name, r"^[a-z0-9-]+$")
         # Mesmo alvo, mesmo nome: a pasta não muda de lugar entre duas execuções.
         self.assertEqual(
             name,
-            delivery.beat_dir_name(1, "abertura", "Jensen Huang na GTC — palco, luzes & público"),
+            delivery.beat_dir_name(1, "opening", "Jensen Huang na GTC — palco, luzes & público"),
         )
 
     def test_path_separators_and_parent_refs_are_refused(self):
@@ -102,7 +102,7 @@ class Build(unittest.TestCase):
             project(
                 tmp,
                 [
-                    fetched("a", "Palco", shot="abertura", clip="clips/a.mp4", sheet="previews/a.jpg"),
+                    fetched("a", "Palco", shot="opening", clip="clips/a.mp4", sheet="previews/a.jpg"),
                     fetched("b", "Sem beat", clip="clips/b.mp4", sheet="previews/b.jpg"),
                 ],
             )
@@ -131,7 +131,7 @@ class Build(unittest.TestCase):
 
     def test_running_twice_changes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            project(tmp, [fetched("a", "Palco", shot="abertura")])
+            project(tmp, [fetched("a", "Palco", shot="opening")])
             first = delivery.build_delivery(tmp)
             before = {
                 str(p.relative_to(tmp)): (p.read_bytes() if p.is_file() else None)
@@ -148,7 +148,7 @@ class Build(unittest.TestCase):
 
     def test_orphan_links_are_removed_when_the_beat_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
-            ledger = project(tmp, [fetched("a", "Palco", shot="abertura")])
+            ledger = project(tmp, [fetched("a", "Palco", shot="opening")])
             delivery.build_delivery(tmp)
             old = sorted(p.name for p in (Path(tmp) / "entrega").iterdir() if p.is_dir())
             ledger.data["items"][0]["shot"] = "fechamento"
@@ -162,7 +162,7 @@ class Build(unittest.TestCase):
 
     def test_copy_is_the_last_resort_when_the_system_refuses_to_link(self):
         with tempfile.TemporaryDirectory() as tmp:
-            project(tmp, [fetched("a", "Palco", shot="abertura")])
+            project(tmp, [fetched("a", "Palco", shot="opening")])
 
             def refuse(*args, **kwargs):
                 raise OSError("sem privilégio para linkar")
@@ -179,7 +179,7 @@ class Build(unittest.TestCase):
 
     def test_dry_run_writes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            project(tmp, [fetched("a", "Palco", shot="abertura")])
+            project(tmp, [fetched("a", "Palco", shot="opening")])
             report = delivery.build_delivery(tmp, dry_run=True)
             self.assertTrue(report["dry_run"])
             self.assertEqual(1, len(report["items"]))
@@ -193,7 +193,7 @@ class Build(unittest.TestCase):
         from getbrolls.runtime import audited
 
         with tempfile.TemporaryDirectory() as tmp:
-            project(tmp, [fetched("a", "Palco", shot="abertura")])
+            project(tmp, [fetched("a", "Palco", shot="opening")])
             Path(tmp, "RULES.md").write_text((ROOT / "docs" / "RULES.md").read_text(encoding="utf-8"), encoding="utf-8")
             manifest = Path(tmp) / "brolls" / "manifest.json"
             before = manifest.read_bytes()
@@ -211,19 +211,19 @@ class Build(unittest.TestCase):
 
     def test_delivered_media_is_read_only_because_the_inode_is_shared(self):
         with tempfile.TemporaryDirectory() as tmp:
-            project(tmp, [fetched("a", "Palco", shot="abertura")])
+            project(tmp, [fetched("a", "Palco", shot="opening")])
             report = delivery.build_delivery(tmp)
             self.assertEqual("hardlink", report["items"][0]["method"])
             media = Path(tmp) / report["items"][0]["path"]
             self.assertFalse(media.stat().st_mode & stat.S_IWUSR)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            self.assertIn("editar o original", index)
+            self.assertIn("editing the original", index)
             origin = next((Path(tmp) / "entrega").rglob("ORIGEM.md")).read_text(encoding="utf-8")
-            self.assertIn("editar o original", origin)
+            self.assertIn("editing the original", origin)
 
     def test_copies_are_forced_by_env_for_people_who_edit_in_place(self):
         with tempfile.TemporaryDirectory() as tmp:
-            project(tmp, [fetched("a", "Palco", shot="abertura")])
+            project(tmp, [fetched("a", "Palco", shot="opening")])
             os.environ["GB_DELIVERY_COPY"] = "1"
             try:
                 report = delivery.build_delivery(tmp)
@@ -237,17 +237,17 @@ class Build(unittest.TestCase):
             self.assertTrue(media.stat().st_mode & stat.S_IWUSR)
             media.write_bytes(b"editei aqui mesmo")
             origin = next((Path(tmp) / "entrega").rglob("ORIGEM.md")).read_text(encoding="utf-8")
-            self.assertIn("cópia independente", origin)
-            self.assertNotIn("editar o original", origin)
+            self.assertIn("independent copy", origin)
+            self.assertNotIn("editing the original", origin)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            self.assertIn("cópia independente", index)
+            self.assertIn("independent copy", index)
 
     def test_the_index_points_at_what_comes_after_the_delivery(self):
         from getbrolls.commands import execute
         from getbrolls.runtime import audited
 
         with tempfile.TemporaryDirectory() as tmp:
-            project(tmp, [fetched("a", "Palco", shot="abertura")])
+            project(tmp, [fetched("a", "Palco", shot="opening")])
             Path(tmp, "RULES.md").write_text((ROOT / "docs" / "RULES.md").read_text(encoding="utf-8"), encoding="utf-8")
             with_brief(tmp)
             args = types.SimpleNamespace(
@@ -262,7 +262,7 @@ class Build(unittest.TestCase):
             # Com o brief válido e tudo conferido, o degrau antes da entrega seria
             # justamente `deliver`: o índice precisa falar do estado DEPOIS dela.
             self.assertNotIn("organizar os trechos conferidos", index)
-            self.assertIn("Fluxo completo", index)
+            self.assertIn("Flow complete", index)
 
     def test_the_index_never_points_at_a_candidate_the_human_never_saw(self):
         """Fricção 1 da rodada 2: o README nascia mandando inspecionar um descarte."""
@@ -272,7 +272,7 @@ class Build(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             leftover = candidate("youtube", "descartado", "Livestream 24/7")
             leftover["source_url"] = "https://www.youtube.com/watch?v=descartadoXY"
-            project(tmp, [fetched("a", "Palco", shot="abertura"), leftover])
+            project(tmp, [fetched("a", "Palco", shot="opening"), leftover])
             Path(tmp, "RULES.md").write_text((ROOT / "docs" / "RULES.md").read_text(encoding="utf-8"), encoding="utf-8")
             with_brief(tmp)
             args = types.SimpleNamespace(
@@ -284,11 +284,11 @@ class Build(unittest.TestCase):
             )
             audited(args, execute)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            self.assertIn("Fluxo completo", index)
+            self.assertIn("Flow complete", index)
             # O descarte vira aparte, com a saída (`reject`) dita — nunca o próximo passo.
-            self.assertIn("1 candidato sem decisão", index)
+            self.assertIn("1 candidate is left without a decision", index)
             self.assertIn("reject", index)
-            self.assertNotIn("Antes de gerar prévia", index)
+            self.assertNotIn("Before generating a preview", index)
             self.assertNotIn("inspect --project", index)
 
     def test_the_index_asks_for_the_pending_decision_instead_of_saying_it_is_done(self):
@@ -301,7 +301,7 @@ class Build(unittest.TestCase):
             set_segment(waiting, 0, 2)
             waiting["preview"]["contact_sheet_path"] = "previews/espera.jpg"
             waiting["state"] = "awaiting_approval"
-            project(tmp, [fetched("a", "Palco", shot="abertura"), waiting])
+            project(tmp, [fetched("a", "Palco", shot="opening"), waiting])
             Path(tmp, "RULES.md").write_text((ROOT / "docs" / "RULES.md").read_text(encoding="utf-8"), encoding="utf-8")
             with_brief(tmp)
             args = types.SimpleNamespace(
@@ -313,10 +313,10 @@ class Build(unittest.TestCase):
             )
             audited(args, execute)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            self.assertNotIn("Fluxo completo", index)
+            self.assertNotIn("Flow complete", index)
             # A seção "Próximo passo" diz o que está pronto e o que ficou pendente.
             self.assertIn(
-                "Entrega pronta (1 trecho). Há 1 prévia sem decisão no projeto — decida ou rejeite.",
+                "Delivery ready (1 clip). 1 preview without a decision in the project — decide or reject.",
                 index,
             )
             # Quem lê este arquivo está na pasta, não na conversa: prometer que o
@@ -326,7 +326,7 @@ class Build(unittest.TestCase):
 
     def test_a_stray_note_inside_a_beat_folder_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
-            project(tmp, [fetched("a", "Palco", shot="abertura")])
+            project(tmp, [fetched("a", "Palco", shot="opening")])
             report = delivery.build_delivery(tmp)
             folder = Path(tmp) / report["items"][0]["path"]
             note = folder.parent / "minhas-anotacoes.txt"
@@ -341,7 +341,7 @@ class Build(unittest.TestCase):
             project(
                 tmp,
                 [
-                    fetched("a", "Palco", shot="abertura", clip="clips/a.mp4", sheet="previews/a.jpg"),
+                    fetched("a", "Palco", shot="opening", clip="clips/a.mp4", sheet="previews/a.jpg"),
                     fetched("b", "Plateia", shot="fechamento", clip="clips/b.mp4", sheet="previews/b.jpg"),
                 ],
             )
@@ -365,13 +365,13 @@ class Build(unittest.TestCase):
             conflicted = next(c for c in stored if c["output"]["path"] == "clips/a.mp4")
             self.assertNotIn(conflicted["id"], delivered)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            self.assertIn("## Conflitos", index)
-            self.assertIn(first.name, index.split("## Conflitos", 1)[1])
-            self.assertNotIn(first.name, index.split("## Conflitos", 1)[0])
+            self.assertIn("## Conflicts", index)
+            self.assertIn(first.name, index.split("## Conflicts", 1)[1])
+            self.assertNotIn(first.name, index.split("## Conflicts", 1)[0])
 
     def test_a_file_the_person_edited_is_never_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
-            project(tmp, [fetched("a", "Palco", shot="abertura")])
+            project(tmp, [fetched("a", "Palco", shot="opening")])
             report = delivery.build_delivery(tmp)
             media = Path(tmp) / report["items"][0]["path"]
             media.chmod(0o644)
@@ -421,7 +421,7 @@ class FrozenFiles(unittest.TestCase):
     def test_thaw_unlink_is_used_when_a_frozen_link_becomes_an_orphan(self):
         """Renomear o beat apaga o link antigo mesmo que ele esteja somente-leitura."""
         with tempfile.TemporaryDirectory() as tmp:
-            ledger = project(tmp, [fetched("a", "Palco", shot="abertura")])
+            ledger = project(tmp, [fetched("a", "Palco", shot="opening")])
             delivery.build_delivery(tmp)
             old = sorted(p.name for p in (Path(tmp) / "entrega").iterdir() if p.is_dir())
             frozen = list((Path(tmp) / "entrega").rglob("*.mp4"))
@@ -435,20 +435,20 @@ class FrozenFiles(unittest.TestCase):
 
 class OriginAuthor(unittest.TestCase):
     def test_channel_is_the_credit_when_the_provider_gave_no_creator_name(self):
-        c = fetched("a", "Palco", shot="abertura")
+        c = fetched("a", "Palco", shot="opening")
         c["creator"]["name"] = None
         c["channel"] = "Canal do Exemplo"
-        self.assertIn("- Autor: Canal do Exemplo", delivery.render_origin(c, "a.mp4"))
+        self.assertIn("- Author: Canal do Exemplo", delivery.render_origin(c, "a.mp4"))
 
     def test_creator_name_still_wins_over_the_channel(self):
-        c = fetched("a", "Palco", shot="abertura")
+        c = fetched("a", "Palco", shot="opening")
         c["channel"] = "Canal do Exemplo"
-        self.assertIn("- Autor: Autora Exemplo", delivery.render_origin(c, "a.mp4"))
+        self.assertIn("- Author: Autora Exemplo", delivery.render_origin(c, "a.mp4"))
 
     def test_without_any_credit_the_line_stays_explicit(self):
-        c = fetched("a", "Palco", shot="abertura")
+        c = fetched("a", "Palco", shot="opening")
         c["creator"]["name"] = None
-        self.assertIn("- Autor: não informado", delivery.render_origin(c, "a.mp4"))
+        self.assertIn("- Author: not provided", delivery.render_origin(c, "a.mp4"))
 
 
 class VerifyHook(unittest.TestCase):
@@ -458,7 +458,7 @@ class VerifyHook(unittest.TestCase):
         from getbrolls.runtime import audited
 
         with tempfile.TemporaryDirectory() as tmp:
-            project(tmp, [fetched("a", "Palco", shot="abertura", clip=None)])
+            project(tmp, [fetched("a", "Palco", shot="opening", clip=None)])
             Path(tmp, "RULES.md").write_text((ROOT / "docs" / "RULES.md").read_text(encoding="utf-8"), encoding="utf-8")
             original = module.build_delivery
 
@@ -485,7 +485,7 @@ class MixedDeliveryIndex(unittest.TestCase):
 
     ROWS: ClassVar[list] = [
         {
-            "beat": "abertura",
+            "beat": "opening",
             "narration": "Fala 1",
             "target": "Palco",
             "file": "01/a.mp4",
@@ -506,22 +506,22 @@ class MixedDeliveryIndex(unittest.TestCase):
 
     def test_the_column_answers_per_row_instead_of_one_global_warning(self):
         index = delivery.render_index(self.ROWS, "nada pendente")
-        self.assertIn("| Beat | Narração | Alvo | Arquivo | Estado | Direitos | Edição |", index)
-        self.assertIn("| 01/a.mp4 | verified | permitted | original compartilhado |", index)
-        self.assertIn("| 02/b.mp4 | verified | permitted | editável |", index)
-        self.assertIn("**Esta entrega tem os dois casos.**", index)
+        self.assertIn("| Beat | Narration | Target | File | State | Rights | Editing |", index)
+        self.assertIn("| 01/a.mp4 | verified | permitted | shared original |", index)
+        self.assertIn("| 02/b.mp4 | verified | permitted | editable |", index)
+        self.assertIn("**This delivery has both cases.**", index)
         # Os avisos globais mentiriam sobre metade dos arquivos.
-        self.assertNotIn("**Editar aqui é editar o original.**", index)
-        self.assertNotIn("**Esta é uma cópia independente**", index)
+        self.assertNotIn("**Editing here is editing the original.**", index)
+        self.assertNotIn("**This is an independent copy**", index)
 
     def test_a_uniform_delivery_keeps_the_single_warning_and_no_column(self):
         links = delivery.render_index([self.ROWS[0]], "x")
-        self.assertIn("**Editar aqui é editar o original.**", links)
-        self.assertNotIn("Edição |", links)
-        self.assertNotIn("original compartilhado", links)
+        self.assertIn("**Editing here is editing the original.**", links)
+        self.assertNotIn("Editing |", links)
+        self.assertNotIn("shared original", links)
         copies = delivery.render_index([self.ROWS[1]], "x", copies=True)
-        self.assertIn("**Esta é uma cópia independente**", copies)
-        self.assertNotIn("Edição |", copies)
+        self.assertIn("**This is an independent copy**", copies)
+        self.assertNotIn("Editing |", copies)
 
     def test_a_real_mixed_delivery_produces_the_column(self):
         from unittest.mock import patch
@@ -545,7 +545,7 @@ class MixedDeliveryIndex(unittest.TestCase):
             project(
                 tmp,
                 [
-                    fetched("a", "Palco", shot="abertura", clip="clips/a.mp4", sheet=None),
+                    fetched("a", "Palco", shot="opening", clip="clips/a.mp4", sheet=None),
                     fetched("b", "Plateia", shot="meio", clip="clips/b.mp4", sheet=None),
                 ],
             )
@@ -553,10 +553,10 @@ class MixedDeliveryIndex(unittest.TestCase):
                 report = delivery.build_delivery(tmp)
             self.assertEqual({"hardlink", "copy"}, {i["method"] for i in report["items"]})
             index = Path(report["readme"]).read_text(encoding="utf-8")
-            self.assertIn("| Edição |", index)
-            self.assertIn("original compartilhado", index)
-            self.assertIn("editável", index)
-            self.assertIn("**Esta entrega tem os dois casos.**", index)
+            self.assertIn("| Editing |", index)
+            self.assertIn("shared original", index)
+            self.assertIn("editable", index)
+            self.assertIn("**This delivery has both cases.**", index)
 
 
 class EmptyDeliveryIndex(unittest.TestCase):
@@ -572,7 +572,7 @@ class EmptyDeliveryIndex(unittest.TestCase):
         self.assertEqual(len(self.cells(header)), len(self.cells(row)))
         self.assertEqual(len(self.cells(header)), len(self.cells(divider)))
         # A mensagem fica na coluna do arquivo, e as outras ficam em branco.
-        self.assertEqual(["—", "—", "—", "nenhum trecho coletado ainda", "—", "—"], self.cells(row))
+        self.assertEqual(["—", "—", "—", "no clip collected yet", "—", "—"], self.cells(row))
 
     def test_a_real_empty_project_writes_the_same_table(self):
         with tempfile.TemporaryDirectory() as tmp:

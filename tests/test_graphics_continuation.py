@@ -346,7 +346,7 @@ class GraphicsContinuationTests(unittest.TestCase):
             _assign(tmp)
             with project_lock(tmp):
                 refused = run_cli("graphics-continue", project=tmp, env=ENV, expect=2)
-                self.assertIn("Outro comando", json.dumps(refused))
+                self.assertIn("Another command", json.dumps(refused))
                 status = run_cli("status", project=tmp)
                 self.assertEqual(0, status["graphics"]["complete_versions"])
             self.assertEqual({}, Ledger(tmp, recover=False).data["graphics"]["versions"])

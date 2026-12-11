@@ -354,6 +354,6 @@ class SocialErrorTests(unittest.TestCase):
                 ),
             ),
         ):
-            with self.assertRaisesRegex(Exception, "bloqueou o IP") as caught:
+            with self.assertRaisesRegex(Exception, "blocked this network's IP") as caught:
                 social.run([])
             self.assertNotIn("secret", str(caught.exception))

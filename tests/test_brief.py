@@ -111,7 +111,7 @@ class LoadBriefTests(unittest.TestCase):
             (Path(tmp) / "BRIEF.md").write_text("```json\n{}\n```\n\n```json\n{}\n```\n", encoding="utf-8")
             with self.assertRaises(ValueError) as raised:
                 brief_module.load_brief(tmp)
-        self.assertIn("exatamente um bloco", str(raised.exception))
+        self.assertIn("exactly one ```json block", str(raised.exception))
 
 
 class ValidateBriefTests(unittest.TestCase):
@@ -130,7 +130,7 @@ class ValidateBriefTests(unittest.TestCase):
         repeated["beats"][1]["id"] = "abertura"
         with self.assertRaises(ValueError) as raised:
             loaded(repeated)
-        self.assertIn("repetid", str(raised.exception).lower())
+        self.assertIn("repeated", str(raised.exception).lower())
 
     def test_beat_ids_are_valid_shot_values(self):
         data, _ = loaded(VALID)
@@ -410,7 +410,7 @@ class BlockedBeatTests(unittest.TestCase):
             {"beats": 2, "covered": 0, "missing": 1, "blocked": 1},
             payload["coverage"],
         )
-        self.assertTrue(any("travado" in problem for problem in payload["summary"]["problems"]))
+        self.assertTrue(any("stalled" in problem for problem in payload["summary"]["problems"]))
 
 
 class RejectedCandidatesDoNotCoverABeatTests(unittest.TestCase):
@@ -537,7 +537,7 @@ class BriefCommandTests(unittest.TestCase):
                 (Path(tmp) / "BRIEF.md").read_text(encoding="utf-8"),
             )
             again = run_cli("init-brief", "--project", tmp, expect=2)
-            self.assertIn("já existe", again["error"])
+            self.assertIn("already exists", again["error"])
 
     def test_brief_puts_the_summary_first_and_lists_ready_commands(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -645,8 +645,8 @@ class BriefDocumentationTests(unittest.TestCase):
         case = ROOT / "eval/corpus/brief-entrevista-preguicosa.md"
         self.assertTrue(case.is_file())
         body = case.read_text(encoding="utf-8")
-        self.assertIn("## Roteiro", body)
-        self.assertIn("## Gabarito", body)
+        self.assertIn("## Script", body)
+        self.assertIn("## Answer key", body)
         self.assertIn("stock", body)
 
 

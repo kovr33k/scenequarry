@@ -103,9 +103,9 @@ class DoctorVerdictTests(unittest.TestCase):
         summary = doctor_summary({"playwright-cli": False, "ffmpeg": True})
         entry = next(e for e in summary["missing"] if e["item"] == "playwright-cli")
         self.assertIn("install.sh", entry["fix"])
-        self.assertIn("Playwright CLI ausente", entry["note"])
-        self.assertIn("sessão autorizada do agente", entry["note"])
-        self.assertNotIn("Instagram indisponível", entry["note"])
+        self.assertIn("Playwright CLI missing", entry["note"])
+        self.assertIn("agent's tools and authorized session", entry["note"])
+        self.assertNotIn("Instagram unavailable", entry["note"])
         self.assertIn("ffmpeg", summary["ok"])
 
     def test_unset_provider_keys_are_optional_not_missing(self):
@@ -148,7 +148,7 @@ class ActionableErrorTests(unittest.TestCase):
 
         with self.assertRaises(ValueError) as absent:
             media.run(["ffmpeg-inexistente-getbrolls", "-version"])
-        self.assertIn("não encontrado", str(absent.exception))
+        self.assertIn("not found", str(absent.exception))
         self.assertIn("doctor", str(absent.exception))
 
         with self.assertRaises(ValueError) as failed:

@@ -178,7 +178,7 @@ class Finding40SearchSummaryMentionsFailedSourcesTests(unittest.TestCase):
             "excluded_by_rules": 0,
         }
         line = commands.FLOW_SUMMARIES["search"](result)
-        self.assertIn("2 fonte(s) falharam", line)
+        self.assertIn("2 source(s) failed", line)
 
     def test_summary_line_omits_failed_suffix_when_no_errors(self):
         from getbrolls import commands

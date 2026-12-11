@@ -253,7 +253,7 @@ class NasaStillDimensions(unittest.TestCase):
             before = manifest.read_bytes()
             cli.main(["--env-file", str(env), "status", "--project", tmp])
             self.assertEqual(before, manifest.read_bytes())
-            with self.assertRaisesRegex(OperationError, "Aprovação humana ausente"):
+            with self.assertRaisesRegex(OperationError, "Human approval missing"):
                 cli.main(["--env-file", str(env), "fetch", "--candidate", ident, "--project", tmp])
             self._assert_measured_still(tmp, Ledger(tmp, recover=False).get(ident), ident)
 

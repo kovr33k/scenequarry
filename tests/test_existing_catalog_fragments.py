@@ -210,7 +210,7 @@ def replay_and_stop(test, project, seen, media):
 
 
 def assert_fetch_closed(test, project, ident):
-    with test.assertRaisesRegex(OperationError, "Aprovação humana ausente"):
+    with test.assertRaisesRegex(OperationError, "Human approval missing"):
         call(project, "fetch", "--candidate", ident)
     stored = Ledger(project, recover=False).get(ident)
     test.assertEqual("pending", stored["approval"]["status"])
@@ -754,7 +754,7 @@ def assert_ogg_refresh(test, project, root_id, calls):
     refresh_calls = [query for query in calls if query.get("pageids") == OGG_PAGE]
     test.assertIn("mediatype", refresh_calls[0]["iiprop"])
     test.assertNotIn("extmetadata", refresh_calls[0]["iiprop"])
-    with test.assertRaisesRegex(OperationError, "não é vídeo nem imagem"):
+    with test.assertRaisesRegex(OperationError, "is neither video nor image"):
         call(project, "resolve", "--url", "https://commons.wikimedia.org/wiki/File:Audio.ogg")
     test.assertFalse(any(query.get("prop") == "videoinfo" and query.get("titles") == AUDIO_TITLE for query in calls))
 

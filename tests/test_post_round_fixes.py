@@ -146,7 +146,7 @@ class RejectReason(unittest.TestCase):
         item = mark_rejected(self.candidate())
         self.assertFalse(item["rejection"]["invalidated_review"])
         line = FLOW_SUMMARIES["reject"]({**item, "state": "rejected"})
-        self.assertNotIn("revisão invalidada", line)
+        self.assertNotIn("review invalidated", line)
 
     def test_an_item_that_had_a_review_still_says_it_was_invalidated(self):
         from getbrolls.commands import FLOW_SUMMARIES
@@ -155,7 +155,7 @@ class RejectReason(unittest.TestCase):
         self.assertTrue(item["rejection"]["invalidated_review"])
         self.assertNotIn("review", item)
         line = FLOW_SUMMARIES["reject"]({**item, "state": "rejected"})
-        self.assertIn("revisão invalidada", line)
+        self.assertIn("review invalidated", line)
         self.assertIn("mudou o enquadramento", line)
 
     def test_the_cli_accepts_the_flag_and_status_shows_the_text(self):
@@ -257,7 +257,7 @@ class FormatConflictIsActionable(unittest.TestCase):
         self.assertIn("video.delivery.format", text)
 
     def test_the_message_says_it_is_not_an_invalid_brief(self):
-        self.assertIn("Não é erro do brief", self.conflict())
+        self.assertIn("It is not a brief error", self.conflict())
 
     def test_validate_still_calls_the_brief_valid(self):
         from getbrolls.brief import load_brief, validate_brief
@@ -429,10 +429,10 @@ class ReleaseNotesCoverTheWave(unittest.TestCase):
 
     def test_the_eval_readme_records_the_full_round_without_the_numbers(self):
         text = (ROOT / "eval/README.md").read_text(encoding="utf-8")
-        self.assertIn("16 casos", text)
-        self.assertIn("Estado do processo", text)
+        self.assertIn("16 cases", text)
+        self.assertIn("Process state", text)
         # O juiz é quem escreve as métricas; esta nota é só de processo.
-        self.assertIn("As notas por beat, as métricas e o veredito de cada caso são do juiz", text)
+        self.assertIn("The per-beat scores, the metrics and each case's verdict belong to the judge", text)
 
     def test_the_corpus_really_has_sixteen_cases(self):
         cases = sorted((ROOT / "eval/corpus").glob("*.md"))
@@ -520,9 +520,9 @@ class BlockedBriefNeverSaysGoAhead(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             payload = self.validate(tmp, self.all_blocked(6))
         text = payload["summary"]["next"]
-        self.assertNotIn("Pode buscar", text)
-        self.assertIn("parados esperando você", text)
-        self.assertEqual(6, sum(1 for p in payload["summary"]["problems"] if "travado esperando você" in p))
+        self.assertNotIn("Ready to search", text)
+        self.assertIn("stopped waiting for you", text)
+        self.assertEqual(6, sum(1 for p in payload["summary"]["problems"] if "stalled waiting for you" in p))
 
     def test_the_same_question_comes_out_of_status(self):
         from getbrolls.commands import _flow_state
@@ -543,7 +543,7 @@ class BlockedBriefNeverSaysGoAhead(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             payload = self.validate(tmp, json.loads(json.dumps(VALID)))
-        self.assertIn("Pode buscar", payload["summary"]["next"])
+        self.assertIn("Ready to search", payload["summary"]["next"])
 
 
 class EveryBlockedBeatIsAskedAtOnce(unittest.TestCase):
@@ -576,7 +576,7 @@ class EveryBlockedBeatIsAskedAtOnce(unittest.TestCase):
             self.assertIn(f"Falta o fato {index}.", action["for_human"])
             self.assertIn(f"beat-{index}", action["why"])
         self.assertIn("3 beats", action["why"])
-        self.assertIn("3 beats do brief estão parados", action["for_human"])
+        self.assertIn("3 beats of the brief are stopped", action["for_human"])
 
     def test_the_message_stays_within_eight_lines(self):
         for count in (1, 3, 5, 6, 12):
@@ -586,14 +586,14 @@ class EveryBlockedBeatIsAskedAtOnce(unittest.TestCase):
 
     def test_a_long_list_says_how_many_were_left_out(self):
         action = self.rung(12)
-        self.assertIn("(+7 outro(s) beat(s) travado(s)", action["for_human"])
-        self.assertIn("e mais 7.", action["why"])
+        self.assertIn("(+7 other stalled beat(s)", action["for_human"])
+        self.assertIn("and 7 more.", action["why"])
 
     def test_a_single_blocked_beat_reads_as_a_sentence_not_a_list(self):
         action = self.rung(1)
         self.assertNotIn("\n", action["for_human"])
-        self.assertIn('O beat "beat-0" está parado esperando você:', action["for_human"])
-        self.assertIn("esse fato", action["for_human"])
+        self.assertIn('Beat "beat-0" is stopped waiting for you:', action["for_human"])
+        self.assertIn("that fact", action["for_human"])
 
     def test_it_never_promises_a_search(self):
         for count in (1, 3, 12):
@@ -624,7 +624,7 @@ class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
 
         warnings = inspect_warnings(self.ORIGINAL_EN, "o trecho em que ele fala do lançamento")
         self.assertIn(
-            "legenda em EN, sua --query está em PT: traduza a fala ao idioma da fonte",
+            "captions in EN, your --query is in PT: translate the line into the source's language",
             warnings,
         )
 

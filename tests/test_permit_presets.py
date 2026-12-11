@@ -42,7 +42,7 @@ class PermitPresetTests(unittest.TestCase):
     def test_every_preset_points_back_to_the_source_page(self):
         for name, preset in PERMIT_PRESETS.items():
             with self.subTest(preset=name):
-                self.assertIn("verifique a página da fonte: ", preset["text"])
+                self.assertIn("check the source's page: ", preset["text"])
                 self.assertTrue(preset["text"].startswith(preset["text"].strip()))
                 self.assertTrue(preset["url"].startswith("https://"))
                 self.assertTrue(preset["text"].endswith(preset["url"]))
@@ -54,7 +54,7 @@ class PermitPresetTests(unittest.TestCase):
             self.assertEqual("permitted", result["rights"]["status"])
             self.assertEqual("per_item_evidence", result["rights"]["basis"])
             self.assertEqual(1, len(result["rights"]["evidence"]))
-            self.assertIn("verifique a página da fonte: ", result["rights"]["evidence"][0])
+            self.assertIn("check the source's page: ", result["rights"]["evidence"][0])
 
     def test_preset_with_evidence_concatenates_both(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -71,7 +71,7 @@ class PermitPresetTests(unittest.TestCase):
                 tmp,
             )
             evidence = result["rights"]["evidence"][0]
-            self.assertIn("verifique a página da fonte: ", evidence)
+            self.assertIn("check the source's page: ", evidence)
             self.assertIn("Licença CC BY-SA 4.0", evidence)
 
     def test_preset_does_not_unlock_fetch_by_itself(self):

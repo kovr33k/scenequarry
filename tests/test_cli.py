@@ -56,7 +56,7 @@ class CliTest(unittest.TestCase):
             candidate_id = c["id"]
             base = ["--candidate", candidate_id, "--project", root]
             # Cada comando do fluxo também diz, em uma linha, o que acabou de fazer.
-            self.assertIn("Registrei o candidato", c["summary"]["line"])
+            self.assertIn("Registered candidate", c["summary"]["line"])
             self.call("fetch", *base, ok=False)
             preview = self.call("preview", *base, "--start", 0.5, "--end", 1.5)
             self.assertIn("Generated the preview", preview["summary"]["line"])
@@ -72,7 +72,7 @@ class CliTest(unittest.TestCase):
                 "--statement",
                 "Aprovo este trecho para o vídeo.",
             )
-            self.assertIn("Registrei a aprovação humana", approved["summary"]["line"])
+            self.assertIn("Recorded the human approval", approved["summary"]["line"])
             self.call("fetch", *base, ok=False)
             permitted = self.call(
                 "permit",
@@ -80,22 +80,22 @@ class CliTest(unittest.TestCase):
                 "--evidence",
                 "Vídeo sintético de teste gerado localmente",
             )
-            self.assertIn("condições de uso", permitted["summary"]["line"])
+            self.assertIn("usage conditions", permitted["summary"]["line"])
             out = self.call("fetch", *base)
             self.assertTrue(out["output"]["verified"])
-            self.assertIn("Coletei o corte final", out["summary"]["line"])
+            self.assertIn("Collected the final cut", out["summary"]["line"])
             verified = self.call("verify", "--project", root)
             self.assertEqual(verified["count"], 1)
-            self.assertIn("1 arquivo coletado: íntegro e decodificável", verified["summary"]["line"])
+            self.assertIn("1 collected file: intact and decodable", verified["summary"]["line"])
             reviewed = self.call("review", "--project", root)
             self.assertIn("Generated the Storyboard", reviewed["summary"]["line"])
             state = self.call("status", "--project", root)
             self.assertEqual(1, state["counts"]["verified"])
-            self.assertIn("completo", state["summary"]["next"])
+            self.assertIn("complete", state["summary"]["next"])
             # Recoletar a mesma revisão não pode explodir dentro do ffmpeg por causa
             # do arquivo congelado por `deliver`: a recusa é explícita e diz o que fazer.
             again = self.call("fetch", *base, ok=False)
-            self.assertIn("Arquivo final já existe", json.dumps(again, ensure_ascii=False))
+            self.assertIn("final file already exists", json.dumps(again, ensure_ascii=False))
             self.assertIn("verify", json.dumps(again, ensure_ascii=False))
             self.assertTrue((root / "brolls/review.html").exists())
             self.assertIn(
@@ -276,7 +276,7 @@ class CliTest(unittest.TestCase):
             for flag in ("--file", "--url"):
                 failure = self.call("resolve", flag, "", "--project", tmp, ok=False)
                 self.assertIn(flag, failure["message"])
-                self.assertIn("não pode ser vazio", failure["message"])
+                self.assertIn("cannot be empty", failure["message"])
 
     def test_youtube_review_inline_segment_safe(self):
         from html.parser import HTMLParser

@@ -59,7 +59,7 @@ class PermitDeclarationTests(unittest.TestCase):
                 TEXT,
                 expect=2,
             )
-            self.assertIn("nome", error["error"].lower())
+            self.assertIn("name", error["error"].lower())
             short = run_cli(
                 *base,
                 "--declared-by",
@@ -79,7 +79,7 @@ class PermitDeclarationTests(unittest.TestCase):
             for generic in ("eu", "user", "cliente", "usuário", "usuario", "me", "admin", "Admin"):
                 refused = run_cli(*base, "--declared-by", generic, expect=2)
                 self.assertIn("--declared-by", refused["error"])
-                self.assertIn("não identifica ninguém", refused["error"])
+                self.assertIn("identifies nobody", refused["error"])
 
     def test_one_word_is_refused_even_when_it_is_a_real_name(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -96,7 +96,7 @@ class PermitDeclarationTests(unittest.TestCase):
                 "Bruno",
                 expect=2,
             )
-            self.assertIn("duas palavras", refused["error"])
+            self.assertIn("two words", refused["error"])
 
     def test_name_plus_surname_or_initial_is_accepted_and_teste_still_passes(self):
         for name in ("Bruno Moreira", "Bruno M.", "Ana Teste"):

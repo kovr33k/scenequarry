@@ -539,7 +539,7 @@ class AccountContracts(unittest.TestCase):
             )
             self.assertEqual(1, progress_row(self.project)["suitable_count"])
             self.assertIn("Original scenario narration", storyboard(self.project))
-            with self.assertRaisesRegex(OperationError, "Aprovação humana ausente"):
+            with self.assertRaisesRegex(OperationError, "Human approval missing"):
                 call(self.project, "fetch", "--candidate", row["id"])
             call(
                 self.project,

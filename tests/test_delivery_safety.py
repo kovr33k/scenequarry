@@ -249,11 +249,11 @@ class ForeignSymlinksSurviveSweep(unittest.TestCase):
 
 
 class ComparisonIOFailureIsNotAnEditClaim(unittest.TestCase):
-    """Finding: um `OSError` ao comparar virava "parece edição sua"."""
+    """Finding: um `OSError` ao comparar virava "it looks like your edit"."""
 
     def test_link_or_copy_reports_the_os_error_instead_of_blaming_an_edit(self):
         """Wiring test: `link_or_copy` must translate `_CompareError` into an IO message,
-        never into the "parece edição sua" content-mismatch message."""
+        never into the "it looks like your edit" content-mismatch message."""
         from unittest.mock import patch
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -266,7 +266,7 @@ class ComparisonIOFailureIsNotAnEditClaim(unittest.TestCase):
             with patch.object(delivery, "_same_file", side_effect=broken), self.assertRaises(ValueError) as caught:
                 delivery.link_or_copy(src, dest)
             message = str(caught.exception)
-            self.assertNotIn("parece edição sua", message)
+            self.assertNotIn("it looks like your edit", message)
             self.assertIn(str(dest), message)
             self.assertIn("Permission denied", message)
 

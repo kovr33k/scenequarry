@@ -96,7 +96,7 @@ class DryRun(unittest.TestCase):
                 result = audited(args(tmp, dry_run=True), execute)
             self.assertTrue(result["dry_run"])
             self.assertEqual(3, len(result["items"]))
-            self.assertIn("nada foi registrado", result["note"])
+            self.assertIn("nothing was registered", result["note"])
             # Byte por byte: a busca de diagnóstico não pode mexer no projeto.
             self.assertEqual(before, manifest(tmp))
             self.assertEqual(len(first["items"]), len(before["items"]))
@@ -140,7 +140,7 @@ class DryRun(unittest.TestCase):
             with patch.object(providers, "search", return_value=found(1)):
                 result = audited(args(tmp), execute)
             self.assertFalse(result["dry_run"])
-            self.assertNotIn("nada foi registrado", result.get("note") or "")
+            self.assertNotIn("nothing was registered", result.get("note") or "")
 
 
 class KnownCandidates(unittest.TestCase):
@@ -222,7 +222,7 @@ class ProviderFactsInTheListing(unittest.TestCase):
     def test_summary_line_counts_and_names_the_first_three(self):
         with tempfile.TemporaryDirectory() as tmp:
             line = self.stub(tmp)["summary"]["line"]
-            self.assertIn("4 candidatos", line)
+            self.assertIn("4 candidates", line)
             self.assertIn("Decolagem do SLS", line)
             self.assertIn("Separação dos boosters", line)
             self.assertIn("Vista da órbita", line)
@@ -234,11 +234,11 @@ class ProviderFactsInTheListing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(providers, "search", return_value=[]):
                 empty = audited(args(tmp), execute)
-            self.assertIn("Nenhum candidato", empty["summary"]["line"])
+            self.assertIn("No candidates", empty["summary"]["line"])
             with patch.object(providers, "search", return_value=found(1)):
                 dry = audited(args(tmp, dry_run=True), execute)
-            self.assertIn("1 candidato", dry["summary"]["line"])
-            self.assertIn("Diagnóstico", dry["summary"]["line"])
+            self.assertIn("1 candidate", dry["summary"]["line"])
+            self.assertIn("Diagnostic", dry["summary"]["line"])
 
 
 class LongQueryRetry(unittest.TestCase):
@@ -260,7 +260,7 @@ class LongQueryRetry(unittest.TestCase):
         self.assertEqual(self.LONG, result["query"])
         self.assertEqual("print página preços concorrente valor destaque", result["query_used"])
         self.assertEqual(self.LONG, result["retry"]["from"])
-        self.assertIn("repeti uma vez", result["summary"]["line"])
+        self.assertIn("retried once", result["summary"]["line"])
 
     def test_a_short_query_is_never_retried(self):
         seen = []
@@ -279,7 +279,7 @@ class LongQueryRetry(unittest.TestCase):
             result = audited(args(tmp, query="foguete SLS decolando"), execute)
         line = result["summary"]["line"]
         self.assertEqual([], result["items"])
-        self.assertIn("Nenhum candidato", line)
+        self.assertIn("No candidates", line)
         self.assertIn("foguete SLS decolando", line)
         self.assertIn("resolve --url", line)
 
@@ -287,7 +287,7 @@ class LongQueryRetry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(providers, "search", return_value=[]):
             result = audited(args(tmp, query=self.LONG), execute)
         self.assertEqual([], result["items"])
-        self.assertIn("repeti uma vez", result["summary"]["line"])
+        self.assertIn("retried once", result["summary"]["line"])
         self.assertEqual("print página preços concorrente valor destaque", result["query_used"])
 
 
