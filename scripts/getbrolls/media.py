@@ -48,10 +48,10 @@ def run(args, *, op=None):
             status="error",
             exit=None,
         )
-        # Executável ausente é outro problema que arquivo ou intervalo inválido.
+        # A missing executable is a different problem from an invalid file or range.
         raise ValueError(
-            f"{name} não encontrado: instale FFmpeg/ffprobe ou aponte GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
-            "verifique python3 scripts/gb.py doctor."
+            f"{name} not found: install FFmpeg/ffprobe or point GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
+            "check python3 scripts/gb.py doctor."
         ) from e
     except subprocess.TimeoutExpired as e:
         logs.event(
@@ -64,7 +64,7 @@ def run(args, *, op=None):
             status="error",
             exit=None,
         )
-        raise ValueError(f"{name} excedeu 180s; confirme arquivo e intervalo ou tente novamente.") from e
+        raise ValueError(f"{name} exceeded 180s; confirm the file and range or try again.") from e
     except subprocess.CalledProcessError as e:
         logs.event(
             _logger,
@@ -92,7 +92,7 @@ def run(args, *, op=None):
             status="error",
             exit=None,
         )
-        raise ValueError("Falha de mídia: confirme arquivo e intervalo; verifique python3 scripts/gb.py doctor.") from e
+        raise ValueError("Media failure: confirm the file and range; check python3 scripts/gb.py doctor.") from e
 
 
 _DRAWTEXT = {}
@@ -134,7 +134,7 @@ def drawtext_available():
     try:
         name = tool_path("ffmpeg")
     except ValueError:
-        # Pin inválido é reportado pelo doctor como item faltante, não aqui.
+        # An invalid pin is reported by doctor as a missing item, not here.
         return False
     if name in _DRAWTEXT:
         return _DRAWTEXT[name]
@@ -157,7 +157,7 @@ def drawtext_available():
         # already mirrors a WARNING line into getbrolls.log, so no separate event here.
         record_warning(
             "FFMPEG_PROBE_FAILED",
-            "Não foi possível sondar os filtros do ffmpeg; drawtext tratado como indisponível.",
+            "Could not probe the ffmpeg filters; drawtext treated as unavailable.",
         )
         return False
     available = " drawtext " in listing
@@ -179,7 +179,7 @@ def find_font():
     if pinned:
         path = Path(pinned).expanduser()
         if not path.is_file():
-            raise ValueError(f"GB_FONT_FILE não aponta para uma fonte existente: {pinned}")
+            raise ValueError(f"GB_FONT_FILE does not point to an existing font: {pinned}")
         logs.event(_logger, logging.DEBUG, "font", found=True, source="env")
         return str(path.resolve())
     for candidate in DEFAULT_FONTS:
@@ -195,18 +195,18 @@ def _filter_path(path):
     return str(path).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
 
-# Caracteres de controle nunca chegam ao banner: um `\n` no título quebraria a linha
-# do id e do corte, e um NUL trunca o arquivo que o ffmpeg lê.
+# Control characters never reach the banner: a `\n` in the title would break the id
+# and cut line, and a NUL truncates the file ffmpeg reads.
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def _banner_text(value):
-    """Texto de uma linha do banner do contact sheet, sem controles.
+    """One-line text for the contact sheet banner, without control characters.
 
-    `:`, `'` e `%` ficam como estão de propósito: o texto vai por `textfile=` e o
-    banner é desenhado com `expansion=none`, então o ffmpeg trata tudo como literal.
-    Era exatamente aí que o cabeçalho sumia — um título com `%` fazia o drawtext
-    tentar expandir `%{...}` e desistir do filtro inteiro.
+    `:`, `'` and `%` stay as they are on purpose: the text goes through `textfile=` and the
+    banner is drawn with `expansion=none`, so ffmpeg treats everything as literal.
+    That was exactly where the header vanished — a title with `%` made drawtext
+    try to expand `%{...}` and give up on the whole filter.
     """
     return _CONTROL.sub(" ", str(value or "")).strip()
 
@@ -241,7 +241,7 @@ def probe(path):
     )
     v = next((s for s in d["streams"] if s["codec_type"] == "video"), None)
     if not v:
-        raise ValueError("Arquivo sem vídeo.")
+        raise ValueError("File has no video.")
     a, b = v.get("avg_frame_rate", "0/1").split("/")
     fps = float(a) / float(b) if float(b) else None
     return {
@@ -255,7 +255,7 @@ def probe(path):
 def cut(src, dst, start, end):
     dst = Path(dst)
     if dst.exists():
-        raise ValueError("Arquivo final já existe; nenhum arquivo foi sobrescrito.")
+        raise ValueError("The final file already exists; no file was overwritten.")
     tmp = dst.with_suffix(".part.mp4")
     try:
         run(
@@ -290,7 +290,7 @@ def cut(src, dst, start, end):
         )
         info = probe(tmp)
         if abs(info["duration_s"] - (end - start)) > max(0.25, 2 / (info["fps"] or 10)):
-            raise ValueError("Duração do corte não corresponde ao intervalo aprovado.")
+            raise ValueError("The cut's duration does not match the approved range.")
         run(["ffmpeg", "-v", "error", "-i", str(tmp), "-f", "null", "-"], op="decode_check")
         tmp.replace(dst)
     finally:
@@ -319,7 +319,7 @@ def preview(src, dst, start, end):
         op="preview",
     )
     if not Path(dst).exists():
-        raise ValueError("Não foi possível criar a prévia.")
+        raise ValueError("Could not create the preview.")
 
 
 def review_preview(src, directory, stem, start, end, config, label=None):  # noqa: PLR0913, PLR0917 - existing size; one field per input the preview/contact-sheet/GIF build needs
@@ -391,9 +391,9 @@ def review_preview(src, directory, stem, start, end, config, label=None):  # noq
             banner = (
                 f",pad=iw:ih+72:0:72:color=0x0b0b0b,drawtext=fontfile='{font_opt}':"
                 f"textfile='{_filter_path(title_file)}':x=16:y=12:fontsize=26:"
-                # `expansion=none`: sem isso, um título com `%` (ou com `\`) faz o
-                # drawtext tentar expandir `%{...}`, falhar a análise e derrubar o
-                # banner inteiro — o cabeçalho sumia e o resto da folha saía normal.
+                # `expansion=none`: without it, a title with `%` (or with `\`) makes
+                # drawtext try to expand `%{...}`, fail parsing and bring down the
+                # whole banner — the header vanished and the rest of the sheet came out normal.
                 "fontcolor=white:line_spacing=8:expansion=none"
             )
         # Sample one frame per bin start across the whole interval, never only its head.
@@ -442,19 +442,19 @@ def review_preview(src, directory, stem, start, end, config, label=None):  # noq
 
 
 def scan_sheet(src, directory, stem, start, span, frames=12, source_offset=0):  # noqa: PLR0913, PLR0917 - existing size; one field per input the full-video contact sheet needs
-    """Varredura do vídeo inteiro: um quadro a cada span/frames segundos, baixa resolução.
+    """Sweep of the whole video: one frame every span/frames seconds, low resolution.
 
-    Não é a prévia do trecho (essa é `review_preview`, presa a GB_PREVIEW_MAX_SECONDS):
-    é o mapa do vídeo para escolher onde olhar. Não define intervalo nenhum.
+    It is not the clip preview (that is `review_preview`, bound to GB_PREVIEW_MAX_SECONDS):
+    it is the video's map for choosing where to look. It sets no range at all.
 
-    `start` é tempo do arquivo de trabalho; `source_offset` é onde esse arquivo começa
-    dentro da fonte. `frame_times_s` sai em tempo da fonte, como em `review_preview`:
-    é com esse número que a pessoa monta o `--start/--end` do `preview`.
+    `start` is working-file time; `source_offset` is where that file starts
+    inside the source. `frame_times_s` comes out in source time, as in `review_preview`:
+    that is the number the person builds the `preview` `--start/--end` from.
     """
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     if span <= 0:
-        raise ValueError("Varredura exige duração conhecida maior que zero.")
+        raise ValueError("A sweep requires a known duration greater than zero.")
     n = max(1, int(frames))
     cols = min(4, n)
     rows = math.ceil(n / cols)
@@ -485,7 +485,7 @@ def scan_sheet(src, directory, stem, start, span, frames=12, source_offset=0):  
             op="scan",
         )
         if not sheet.exists():
-            raise ValueError("Não foi possível varrer o vídeo.")
+            raise ValueError("Could not sweep the video.")
         sheet.replace(directory / (stem + "-scan.jpg"))
     return {
         "scan_path": relative,
@@ -529,7 +529,7 @@ def image_preview(src, directory, stem):
 def copy_image(src, dst):
     dst = Path(dst)
     if dst.exists():
-        raise ValueError("Arquivo final já existe; não foi sobrescrito.")
+        raise ValueError("The final file already exists; it was not overwritten.")
     with tempfile.TemporaryDirectory(dir=dst.parent) as stage:
         tmp = Path(stage) / dst.name
         shutil.copyfile(src, tmp)
@@ -538,5 +538,5 @@ def copy_image(src, dst):
         from .ledger import digest
 
         if digest(src) != digest(tmp):
-            raise ValueError("Cópia da imagem não confere com o original.")
+            raise ValueError("The image copy does not match the original.")
         tmp.replace(dst)

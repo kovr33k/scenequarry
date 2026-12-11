@@ -189,6 +189,12 @@ def stderr_tail(stderr, limit=6):
     return joined[:STDERR_TAIL_MAX_CHARS]
 
 
+class LockTimeoutError(ValueError):
+    """The project lock stayed busy past the wait: an environment condition, not invalid input."""
+
+    error_code = "IO_ERROR"
+
+
 @contextlib.contextmanager
 def project_lock(project, *, timeout: float = 0, announce: bool = False):
     if not project:
@@ -214,8 +220,8 @@ def project_lock(project, *, timeout: float = 0, announce: bool = False):
                         flush=True,
                     )
                 if remaining <= 0:
-                    raise ValueError(
-                        "Outro comando está usando este projeto. Aguarde terminar antes de repetir."
+                    raise LockTimeoutError(
+                        "Another command is using this project. Wait for it to finish before repeating."
                     ) from None
                 time.sleep(min(0.05, remaining))
         try:
@@ -238,13 +244,13 @@ def command_lock_wait():
     return min(max(value, 0.0), 3600.0)
 
 
-# Comandos que só leem o projeto: sem trava exclusiva e sem criar a árvore.
-# `brief` entra aqui porque só lê BRIEF.md, RULES.md e o manifesto já existente.
-# `doctor` aceita `--project` por uniformidade com o resto da CLI, mas diagnostica a
-# instalação: não pode criar `brolls/` numa pasta que talvez nem seja um projeto.
+# Commands that only read the project: no exclusive lock and no tree creation.
+# `brief` is here because it only reads BRIEF.md, RULES.md and the existing manifest.
+# `doctor` accepts `--project` for uniformity with the rest of the CLI, but it diagnoses the
+# installation: it cannot create `brolls/` in a folder that may not even be a project.
 READ_ONLY_COMMANDS = ("status", "serve", "brief", "doctor", "graphics-doctor", "dossier-videos", "voice-timing")
-# (comando, ação) somente leitura, além dos comandos inteiros acima: `queue --action status`
-# só consulta queue.json (mesmo contrato de `status`), nunca deve tomar a trava exclusiva.
+# Read-only (command, action) pairs, beyond the whole commands above: `queue --action status`
+# only consults queue.json (same contract as `status`), it must never take the exclusive lock.
 READ_ONLY_ACTIONS = {("queue", "status")}
 
 
@@ -292,7 +298,7 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
             # a maintainer needs, not a RULES.md pointer.
             event["error_code"] = "INTERNAL_ERROR"
             event["message"] = (
-                f"Erro interno inesperado (bug) [type: {exc.__class__!r}]. Reporte incluindo diagnostics.jsonl"
+                f"Unexpected internal error (bug) [type: {exc.__class__!r}]. Report it including diagnostics.jsonl"
                 + (f" ({log})." if log else ".")
             )
         elif isinstance(exc, ProviderError):
@@ -304,12 +310,12 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
                 current["warnings"].append({"code": "PROVIDER_ERROR", "message": redact(exc)})
                 event["warnings"] = current["warnings"]
         else:
-            event["error_code"] = "IO_ERROR" if isinstance(exc, OSError) else "INVALID_DATA"
+            event["error_code"] = getattr(exc, "error_code", None) or ("IO_ERROR" if isinstance(exc, OSError) else "INVALID_DATA")
             event["message"] = redact(exc)
         failure = OperationError(
             {
                 **event,
-                "hint": "Se recovery_pending=true, o próximo comando retoma a gravação. Se state_committed=true e não houver pendência, execute review para regenerar a página. Caso contrário, corrija o erro e repita.",
+                "hint": "If recovery_pending=true, the next command resumes the write. If state_committed=true and nothing is pending, run review to regenerate the page. Otherwise, fix the error and repeat.",
                 "log": str(log) if log else None,
                 "app_log": str(app_log_path) if app_log_path and app_log_path.is_file() else None,
             }
@@ -331,7 +337,7 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
                 "message": (
                     "Telegram login interrupted. Run telegram-login again locally when ready."
                     if args.command == "telegram-login"
-                    else "Operação interrompida. O próximo comando recuperará uma gravação pendente, se houver."
+                    else "Operation interrupted. The next command will recover a pending write, if there is one."
                 ),
                 "log": str(log) if log else None,
                 "app_log": str(app_log_path) if app_log_path and app_log_path.is_file() else None,
@@ -340,7 +346,7 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
         raise failure from None
     finally:
         event["duration_ms"] = round((time.monotonic() - started) * 1000)
-        # Um comando somente leitura nunca cria a árvore do projeto só para logar.
+        # A read-only command never creates the project tree just to log.
         if log and (not read_only or log.parent.is_dir()):
             try:
                 log.parent.mkdir(parents=True, exist_ok=True)
@@ -350,7 +356,7 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
             except OSError:
                 warning = {
                     "code": "LOG_UNAVAILABLE",
-                    "message": "Não foi possível gravar diagnostics.jsonl. Confira espaço e permissões.",
+                    "message": "Could not write diagnostics.jsonl. Check space and permissions.",
                 }
                 if failure is not None:
                     failure.payload.setdefault("warnings", []).append(warning)
@@ -387,4 +393,4 @@ def write_diagnostics_log(project, event):
 class OperationError(Exception):
     def __init__(self, payload):
         self.payload = payload
-        super().__init__(payload.get("message", "Falha na operação."))
+        super().__init__(payload.get("message", "Operation failed."))

@@ -2076,7 +2076,7 @@ def _media(args, label):
         return media_run(args, op=label)
     except ValueError as exc:
         message = str(exc)
-        if "180s" in message or "excedeu" in message:
+        if "180s" in message or "exceeded" in message:
             raise ValueError(
                 "The requested reference could not be processed within the technical time limit. " + _UNTRUNCATED
             ) from exc

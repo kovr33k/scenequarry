@@ -442,7 +442,7 @@ def capabilities():
 def _key(provider):
     key = os.environ.get(KEYS[provider])
     if not key:
-        raise ProviderError(f"Configure {KEYS[provider]} para pesquisar em {provider}")
+        raise ProviderError(f"Configure {KEYS[provider]} to search {provider}")
     return key
 
 
@@ -485,7 +485,7 @@ def _text(raw):
 
 
 MEDIA_CHOICES = ("image", "video", "any")
-# Fontes que publicam foto e vídeo no mesmo acervo; nas outras `--media` não muda nada.
+# Sources that publish photo and video in the same archive; on the others `--media` changes nothing.
 MEDIA_AWARE = (
     "nasa",
     "commons",
@@ -521,7 +521,7 @@ def search(  # noqa: C901, PLR0913 - documented provider dispatch and recoverabl
     if not isinstance(query, str) or not query.strip() or len(query) > 500:  # noqa: PLR2004 - matches the "entre 1 e 500 caracteres" message below
         raise ProviderError("Consulta deve ter entre 1 e 500 caracteres")
     if media not in MEDIA_CHOICES:
-        raise ProviderError("--media aceita image, video ou any")
+        raise ProviderError("--media accepts image, video or any")
     selected_filters = catalogs.filters(provider, catalog_filters, language)
     if provider == "mapillary":
         return account_catalogs.mapillary_search(query.strip(), limit, media, selected_filters)
@@ -553,9 +553,9 @@ def search(  # noqa: C901, PLR0913 - documented provider dispatch and recoverabl
         "archive": archive_search,
     }.get(provider)
     if not fn:
-        raise ProviderError("Busca indisponível nesta fonte; forneça URL ou arquivo local")
-    # YouTube e os bancos só devolvem vídeo: pedir imagem ali não é erro do usuário,
-    # é fonte errada — e quem escolhe a fonte é o beat, não esta função.
+        raise ProviderError("Search unavailable on this source; provide a URL or a local file")
+    # YouTube and the stock libraries only return video: asking for an image there is not a user error,
+    # it is the wrong source — and whoever chooses the source is the beat, not this function.
     items = fn(query.strip(), limit, media) if provider in MEDIA_AWARE else fn(query.strip(), limit)
     for item in items:
         item["query"] = query.strip()
@@ -564,7 +564,7 @@ def search(  # noqa: C901, PLR0913 - documented provider dispatch and recoverabl
 
 
 def _pick_largest(variants, cap=1920):
-    """Maior variante cujo lado maior não passe de `cap`; sem isso, a maior de todas."""
+    """Largest variant whose longer side does not exceed `cap`; without one, the largest of all."""
     fitting = [v for v in variants if max(v.get("width") or 0, v.get("height") or 0) <= cap]
     return max(
         fitting or variants,
@@ -888,7 +888,7 @@ def _remember_nasa(item, meta):
 
 
 def _commons_item(row, info):
-    """Um arquivo do Commons vira candidato: mesma leitura na busca e na página dele."""
+    """A Commons file becomes a candidate: the same read in the search and on its page."""
     item = _base("commons", row["pageid"], row["title"], info.get("descriptionurl"))
     metadata = info.get("extmetadata", {})
 
@@ -915,10 +915,10 @@ def _commons_item(row, info):
 
 
 def _commons_file(title):
-    """`commons.wikimedia.org/wiki/File:…` vira candidato pela mesma API pública da busca.
+    """`commons.wikimedia.org/wiki/File:…` becomes a candidate through the same public API as the search.
 
-    Recusar a página enquanto `search --provider commons` existe deixava quem já tem o
-    link do arquivo sem rota nenhuma — e o Commons é onde mora a foto histórica literal.
+    Refusing the page while `search --provider commons` exists left whoever already has the
+    file's link with no route at all — and Commons is where the literal historical photo lives.
     """
     data = get_json(
         "https://commons.wikimedia.org/w/api.php",
@@ -935,9 +935,9 @@ def _commons_file(title):
     row = pages[0] if pages else {}
     info = (row.get("imageinfo") or [{}])[0]
     if row.get("missing") is not None or not info.get("url") or not row.get("pageid"):
-        raise ProviderError(f"O Commons não tem o arquivo {title!r}; confira o endereço da página.")
+        raise ProviderError(f"Commons has no file {title!r}; check the page address.")
     if _commons_kind(info) is None:
-        raise ProviderError(f"O arquivo {title!r} não é vídeo nem imagem; o Commons também guarda som e documento.")
+        raise ProviderError(f"File {title!r} is neither video nor image; Commons also stores sound and documents.")
     item = _commons_item(row, info)
     # Search stays one imageinfo response. Derivatives and timed text are per file.
     if item["media"].get("kind") == "video":
@@ -970,13 +970,13 @@ def _nasa(query, limit, media="any"):
             "https://images.nasa.gov/details/" + quote(ident, safe=""),
         )
         _remember_nasa(item, meta)
-        # Sem isto o relatório da busca mostrava `media.kind: None` para todo item da NASA.
+        # Without this the search report showed `media.kind: None` for every NASA item.
         item["media"]["kind"] = kind
         if kind == "image":
             item["asset_type"] = "image"
         _license(
             item,
-            "Verificar condições NASA e autoria do item",
+            "Check the NASA conditions and the item's authorship",
             "https://www.nasa.gov/nasa-brand-center/images-and-media/",
             item["creator"]["name"],
         )
@@ -995,12 +995,12 @@ def _nasa(query, limit, media="any"):
     return out
 
 
-# Arquivos de imagem que o acervo da NASA publica para um mesmo item.
+# Image files the NASA archive publishes for the same item.
 NASA_IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".tif", ".tiff")
 
 
 def _nasa_asset_urls(ident, suffixes):
-    """Arquivos públicos deste item, do mais completo para o mais leve."""
+    """Public files of this item, from the most complete to the lightest."""
     data = get_json("https://images-api.nasa.gov/asset/" + quote(ident, safe=""), cache_ttl=86400)
     urls = [
         encoded_url(v["href"])
@@ -1012,16 +1012,16 @@ def _nasa_asset_urls(ident, suffixes):
 
 
 def _nasa_details(ident):
-    """`images.nasa.gov/details/<id>` vira candidato pela mesma API pública da busca.
+    """`images.nasa.gov/details/<id>` becomes a candidate through the same public API as the search.
 
-    Recusar esta página enquanto `search --provider nasa` existe deixava o beat de
-    foto estática sem rota nenhuma: a pessoa tem o link do item e não consegue usá-lo.
+    Refusing this page while `search --provider nasa` exists left the still-photo beat
+    with no route at all: the person has the item's link and cannot use it.
     """
     data = get_json("https://images-api.nasa.gov/search", {"nasa_id": ident}, cache_ttl=86400)
     rows = data.get("collection", {}).get("items", [])
     meta = (rows[0].get("data") or [{}])[0] if rows else {}
     if not meta.get("nasa_id"):
-        raise ProviderError(f"O acervo da NASA não tem item com o id {ident!r}; confira o endereço da página.")
+        raise ProviderError(f"The NASA archive has no item with id {ident!r}; check the page address.")
     nasa_id = str(meta["nasa_id"])
     video = meta.get("media_type") == "video"
     item = _base(
@@ -1033,7 +1033,7 @@ def _nasa_details(ident):
     _remember_nasa(item, meta)
     _license(
         item,
-        "Verificar condições NASA e autoria do item",
+        "Check the NASA conditions and the item's authorship",
         "https://www.nasa.gov/nasa-brand-center/images-and-media/",
         item["creator"]["name"],
     )
@@ -1087,11 +1087,11 @@ def resolve(url, archive_file=None, catalog_file=None):  # noqa: C901, PLR0912, 
             else (parse_qs(p.query).get("v") or [None])[0]
             if path == "watch"
             else path.split("/")[1]
-            if path.startswith(("shorts/", "embed/")) and len(path.split("/")) == 2  # noqa: PLR2004 - caminho "shorts/<id>" ou "embed/<id>": exatamente 2 partes
+            if path.startswith(("shorts/", "embed/")) and len(path.split("/")) == 2  # noqa: PLR2004 - path "shorts/<id>" or "embed/<id>": exactly 2 parts
             else None
         )
         if not ident or not re.fullmatch(r"[A-Za-z0-9_-]{11}", ident):
-            raise ProviderError("URL de vídeo YouTube inválida")
+            raise ProviderError("Invalid YouTube video URL")
         item = _base(
             "youtube",
             ident,
@@ -1107,7 +1107,7 @@ def resolve(url, archive_file=None, catalog_file=None):  # noqa: C901, PLR0912, 
     elif host in ("instagram.com", "www.instagram.com"):
         match = re.fullmatch(r"(?:[A-Za-z0-9_.]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)", path)
         if not match:
-            raise ProviderError("Forneça URL completa do post/reel Instagram")
+            raise ProviderError("Provide the full URL of the Instagram post/reel")
         item = _base(
             "instagram",
             match[1],
@@ -1117,21 +1117,21 @@ def resolve(url, archive_file=None, catalog_file=None):  # noqa: C901, PLR0912, 
     elif host in ("images.nasa.gov", "www.images.nasa.gov"):
         match = re.fullmatch(r"details/(.+)", path)
         if not match:
-            raise ProviderError("Forneça a URL completa do item: https://images.nasa.gov/details/<id>")
+            raise ProviderError("Provide the full URL of the item: https://images.nasa.gov/details/<id>")
         return _nasa_details(unquote(match[1]))
     elif host in ("commons.wikimedia.org", "commons.m.wikimedia.org"):
         match = re.fullmatch(r"wiki/(File:.+)", unquote(path))
         if not match:
-            raise ProviderError("Forneça a URL completa do arquivo: https://commons.wikimedia.org/wiki/File:<nome>")
+            raise ProviderError("Provide the full URL of the file: https://commons.wikimedia.org/wiki/File:<name>")
         return _commons_file(match[1].replace("_", " "))
     elif host in ("tiktok.com", "www.tiktok.com", "m.tiktok.com"):
         match = re.fullmatch(r"@([A-Za-z0-9_.-]+)/video/(\d+)", path)
         if not match:
-            raise ProviderError("Forneça URL completa TikTok @usuario/video/ID; links curtos não são expandidos")
+            raise ProviderError("Provide the full TikTok URL @user/video/ID; short links are not expanded")
         item = _base("tiktok", match[2], "TikTok · " + match[2], "https://www.tiktok.com/" + path)
     else:
         raise ProviderError(
-            "Fonte de URL não suportada; use busca do banco (`search --provider ...`) ou original local"
+            "Unsupported URL source; use the stock library search (`search --provider ...`) or a local original"
         )
     item["state"] = "candidate"
     item["acquisition"].update({"status": "available", "method": "yt-dlp"})
@@ -1166,7 +1166,7 @@ def refresh(item):  # noqa: C901, PLR0911, PLR0912 - source-specific refresh con
         return current
     if name == "pexels":
         if not ident.isdigit():
-            raise ProviderError("ID Pexels inválido")
+            raise ProviderError("Invalid Pexels ID")
         row = get_json(
             "https://api.pexels.com/v1/videos/videos/" + ident,
             headers={"Authorization": _key(name)},
@@ -1174,7 +1174,7 @@ def refresh(item):  # noqa: C901, PLR0911, PLR0912 - source-specific refresh con
         rows = _pexels_rows({"videos": [row]})
     elif name == "pixabay":
         if not ident.isdigit():
-            raise ProviderError("ID Pixabay inválido")
+            raise ProviderError("Invalid Pixabay ID")
         data = get_json(
             "https://pixabay.com/api/videos/",
             {"key": _key(name), "id": ident},
@@ -1185,7 +1185,7 @@ def refresh(item):  # noqa: C901, PLR0911, PLR0912 - source-specific refresh con
         image = (item.get("media") or {}).get("kind") == "image"
         urls = _nasa_asset_urls(ident, NASA_IMAGE_SUFFIXES if image else (".mp4",))
         if not urls:
-            raise ProviderError("Arquivo do provedor não está mais disponível")
+            raise ProviderError("The provider's file is no longer available")
         current["media_url"] = urls[0]
         return current
     elif name == "commons":
@@ -1194,7 +1194,7 @@ def refresh(item):  # noqa: C901, PLR0911, PLR0912 - source-specific refresh con
         return current
     match = next((v for v in rows if v["source_id"] == ident), None)
     if not match or not match.get("media_url"):
-        raise ProviderError("Arquivo do provedor não está mais disponível")
+        raise ProviderError("The provider's file is no longer available")
     return _copy_refreshed_media(current, match)
 
 
@@ -1225,7 +1225,7 @@ def _refresh_commons(current, ident):
     kind = _commons_kind(info)
     media_url = public_url(info.get("url")) if kind else None
     if not media_url:
-        raise ProviderError("Arquivo do provedor não está mais disponível")
+        raise ProviderError("The provider's file is no longer available")
     if page.get("title") and not current.get("title"):
         current["title"] = page["title"]
     _remember_commons(current, info)
