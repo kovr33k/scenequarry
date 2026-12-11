@@ -401,7 +401,7 @@ def _open_cooldown(provider, state, moment, reason=None):
 
 def mark(data, item_id, status, reason=None, at=None):
     if status not in ("done", "failed", "skipped"):
-        raise ValueError("mark: use --done, --failed ou --skipped.")
+        raise ValueError("mark: use --done, --failed or --skipped.")
     item = next((i for i in data["items"] if i["id"] == item_id), None)
     if item is None:
         raise ValueError(f"Item is not in the queue: {item_id}")

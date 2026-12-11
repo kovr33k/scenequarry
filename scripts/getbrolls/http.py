@@ -493,7 +493,7 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
                 output = target.open("xb")
             except OSError as error:
                 raise ProviderError(
-                    f"Falha ao gravar arquivo (errno {error.errno}): {error.filename or target}"
+                    f"Failed to write the file (errno {error.errno}): {error.filename or target}"
                 ) from error
             with output:
                 created = True
@@ -509,7 +509,7 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
                         output.write(chunk)
                     except OSError as error:
                         raise ProviderError(
-                            f"Falha ao gravar arquivo (errno {error.errno}): {error.filename or target}"
+                            f"Failed to write the file (errno {error.errno}): {error.filename or target}"
                         ) from error
                 received_bytes = received
                 if not received:

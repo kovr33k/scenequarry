@@ -517,9 +517,9 @@ def search(  # noqa: C901, PLR0913 - documented provider dispatch and recoverabl
     from .archive import search as archive_search
 
     if not isinstance(limit, int) or not 1 <= limit <= 50:  # noqa: PLR2004 - matches the "entre 1 e 50" message below
-        raise ProviderError("Limite deve estar entre 1 e 50")
+        raise ProviderError("Limit must be between 1 and 50")
     if not isinstance(query, str) or not query.strip() or len(query) > 500:  # noqa: PLR2004 - matches the "entre 1 e 500 caracteres" message below
-        raise ProviderError("Consulta deve ter entre 1 e 500 caracteres")
+        raise ProviderError("Query must have between 1 and 500 characters")
     if media not in MEDIA_CHOICES:
         raise ProviderError("--media accepts image, video or any")
     selected_filters = catalogs.filters(provider, catalog_filters, language)

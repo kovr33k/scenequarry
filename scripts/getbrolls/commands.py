@@ -236,7 +236,7 @@ def _count(value, singular, plural):
 
 
 def _identifier(result):
-    return result.get("id") or "candidato"
+    return result.get("id") or "candidate"
 
 
 def _rejection_note(result):
@@ -633,7 +633,7 @@ def brief_report(args):
                     # "ready to search" until they answer.
                     blocked_beats_question(stalled)
                     if stalled
-                    else "Resolva os pontos acima e repita `brief --validate --project ...`."
+                    else "Resolve the points above and repeat `brief --validate --project ...`."
                     if problems
                     else "Ready to search: `brief --project ...` shows the ready command for each beat."
                 ),
@@ -2122,7 +2122,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         if args.file:
             path = Path(args.file).expanduser().resolve()
             if not path.is_file():
-                raise ValueError("Arquivo local inexistente.")
+                raise ValueError("Local file does not exist.")
             sha = digest(path)
             c = candidate("local", sha[:16], path.name)
             c["local_path"] = str(path)

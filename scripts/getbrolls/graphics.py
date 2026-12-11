@@ -4278,7 +4278,7 @@ def approve_command(ledger, args):
     by = (getattr(args, "by", None) or "").strip()
     statement = getattr(args, "statement", None)
     if not by:
-        raise ValueError("Informe quem aprovou.")
+        raise ValueError("Say who approved.")
     if not isinstance(statement, str) or not statement.strip():
         raise ValueError("Graphics approval requires --statement with the exact sentence the person said.")
     graphics = ledger.data.get("graphics")
@@ -6344,7 +6344,7 @@ def timing_resolve_command(ledger, args):
     statement = getattr(args, "statement", None)
     by = getattr(args, "by", None)
     if not isinstance(by, str) or not by.strip():
-        raise ValueError("Informe quem corrigiu o intervalo.")
+        raise ValueError("Say who corrected the range.")
     if not isinstance(statement, str) or not statement.strip():
         raise ValueError("The correction requires --statement with the exact sentence already received.")
     profile = _as_dict(graphics.get("profile"))

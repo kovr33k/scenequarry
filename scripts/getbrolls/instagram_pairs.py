@@ -228,7 +228,7 @@ def infer_output_for_stem(stem: str, output_dir: Path, layout: str) -> Path:
     is_student_stem = student_match is not None and not re.match(r"^[0-9]{2}$", student_match.group(1))
     if layout == "student" or (layout == "auto" and is_student_stem):
         if not student_match:
-            die(f"layout=student exige stem '<username>_<rank>_<code>', recebido: {stem}")
+            die(f"layout=student requires stem '<username>_<rank>_<code>', received: {stem}")
         username, rank, code = student_match.groups()
         candidate = output_dir / username / f"{rank}_{code}.mp4"
     else:

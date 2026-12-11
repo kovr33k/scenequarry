@@ -184,7 +184,7 @@ def log_level():
     if value == "OFF":
         return "OFF"
     if value not in LOG_LEVELS:
-        raise ValueError("GB_LOG_LEVEL: use DEBUG, INFO, WARNING, ERROR ou off.")
+        raise ValueError("GB_LOG_LEVEL: use DEBUG, INFO, WARNING, ERROR or off.")
     return value
 
 
@@ -210,10 +210,10 @@ def settings():
     log_level()
     mode = os.getenv("GB_PREVIEW_MODE", "gif")
     if mode not in ("gif", "static"):
-        raise ValueError("GB_PREVIEW_MODE: use gif ou static.")
+        raise ValueError("GB_PREVIEW_MODE: use gif or static.")
     scope = os.getenv("GB_GIF_SCOPE", "broll")
     if scope not in ("broll", "full"):
-        raise ValueError("GB_GIF_SCOPE: use broll ou full.")
+        raise ValueError("GB_GIF_SCOPE: use broll or full.")
     return {
         "scope": scope,
         "mode": mode,
