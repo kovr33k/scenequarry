@@ -313,7 +313,7 @@ The [source reference](SOURCE-CATALOGS.md) describes current capabilities and ro
 
 ## Verification policy
 
-Follow [CONTRIBUTING](../CONTRIBUTING.md#desenvolvimento-e-verificação) to reuse evidence that still represents the affected code, dependencies, configuration, artifacts and environment. The complete maintained Windows PR CI must pass for the final revision before integration. Documentation-only changes validate frontmatter, relative links and any affected command examples; they do not require new runtime tests or repeated media acquisition. Required release gates and route-specific real/human checks remain separate.
+Follow [CONTRIBUTING](../CONTRIBUTING.md#development-and-verification) to reuse evidence that still represents the affected code, dependencies, configuration, artifacts and environment. The complete maintained Windows PR CI must pass for the final revision before integration. Documentation-only changes validate frontmatter, relative links and any affected command examples; they do not require new runtime tests or repeated media acquisition. Required release gates and route-specific real/human checks remain separate.
 
 ## Blind tests
 

@@ -57,7 +57,7 @@ Usa a NASA, que não pede chave. **Rode um por vez, na ordem.**
 **Como ler os blocos de código:**
 - Linha que começa com `#` é **explicação**: não precisa copiar.
 - Troque `/caminho/meu-video` pela pasta do seu vídeo e `<ID>` pelo código que a busca devolver. **Mantenha as aspas.**
-- Rode **dentro da pasta da skill** (onde está o `scripts/gb.py`). Instalou como plugin do Claude Code? A pasta é a do plugin: veja [instalação](GUIDE.md#instalação).
+- Rode **dentro da pasta da skill** (onde está o `scripts/gb.py`). Instalou como plugin do Claude Code? A pasta é a do plugin: veja [instalação](GUIDE.md#installation).
 - No Windows, escreva `python` no lugar de `python3`.
 
 ```bash

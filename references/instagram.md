@@ -12,7 +12,7 @@ This is the skill's most fragile route. Follow the procedure as written; yt-dlp 
 
 > **Paths.** Examples write `scripts/gb.py` for brevity. Always run it by the **absolute path of the skill installation** (in the plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) and pass `--project` with the user's absolute folder on every command. On Windows, use `python` instead of `python3`.
 
-Read the guide's [Instagram](../docs/GUIDE.md#instagram--navegadorplaywright-dois-streams-e-mp4) section first.
+Read the guide's [Instagram](../docs/GUIDE.md#instagram--browserplaywright-two-streams-and-mp4) section first.
 
 ## One Reel
 
@@ -33,7 +33,7 @@ python3 scripts/gb.py resolve --file <MP4> --source-url <post URL> --creator <@a
 
 Keep the session and **never publish signed URLs or the `.conf` files**.
 
-When the Reel already entered through `search-import`, use the linked handoff with `resolve --original-for`, the same canonical `--source-url` and `--original-conditions` describing the observed pair. The [common-flow guide](../docs/GUIDE.md#4-entrar-no-fluxo-comum-de-b-roll) has the full command and checks; the link preserves the discovery without granting rights or approval.
+When the Reel already entered through `search-import`, use the linked handoff with `resolve --original-for`, the same canonical `--source-url` and `--original-conditions` describing the observed pair. The [common-flow guide](../docs/GUIDE.md#4-enter-the-common-b-roll-flow) has the full command and checks; the link preserves the discovery without granting rights or approval.
 
 ## Batches of Reels
 
@@ -56,4 +56,4 @@ An HTTP 403 or 429 opens a cooldown on the queue. **Stop. Do not insist.** Tell 
 
 ## Recovery and audit
 
-When a batch breaks midway, the checking routine is in [Instagram — recovery and audit](../docs/GUIDE.md#instagram--recuperação-e-auditoria).
+When a batch breaks midway, the checking routine is in [Instagram — recovery and audit](../docs/GUIDE.md#instagram--recovery-and-audit).

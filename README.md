@@ -71,7 +71,7 @@ cd scenequarry
 | Codex | `~/.agents/skills/scenequarry/` | `.agents/skills/scenequarry/` | `$scenequarry` |
 | Claude Code | `~/.claude/skills/scenequarry/` | `.claude/skills/scenequarry/` | `/scenequarry` |
 
-When copying a development folder, exclude `.venv/`, `.tools/`, caches, projects, and private files. `skills/` and `.claude-plugin/` are Claude Code plugin artifacts and can be omitted when copying to Codex. Install dependencies in the final destination and open a new agent session. [See installation, updates, and compatibility.](docs/GUIDE.md#instalação)
+When copying a development folder, exclude `.venv/`, `.tools/`, caches, projects, and private files. `skills/` and `.claude-plugin/` are Claude Code plugin artifacts and can be omitted when copying to Codex. Install dependencies in the final destination and open a new agent session. [See installation, updates, and compatibility.](docs/GUIDE.md#installation)
 
 #### Install as a Claude Code plugin
 
@@ -88,7 +88,7 @@ The skill triggers from the context of your request ("collect b-roll for this vi
 
 ### 2. Prepare the environment
 
-Requirements are the stack from step 0. The [installation guide](docs/GUIDE.md#instalação) covers both platforms in full.
+Requirements are the stack from step 0. The [installation guide](docs/GUIDE.md#installation) covers both platforms in full.
 
 Run the installer for your operating system from the installed skill folder.
 
@@ -266,7 +266,7 @@ Share the complete **`brolls/` folder** so that its images and GIFs remain acces
 
 Pexels and Pixabay are an optional route: the agent turns to stock libraries only when you explicitly ask for stock. The default is the literal source of what the narration cites.
 
-For Instagram, the agent operates the authorized browser and passes both streams to the collector; the script does not capture the session by itself. The [Instagram guide](docs/GUIDE.md#instagram--navegadorplaywright-dois-streams-e-mp4) covers stream pairing, download, audio, and recovery. Instagram and TikTok depend on URL discovery in the browser; the CLI does not implement global keyword search for those platforms.
+For Instagram, the agent operates the authorized browser and passes both streams to the collector; the script does not capture the session by itself. The [Instagram guide](docs/GUIDE.md#instagram--browserplaywright-two-streams-and-mp4) covers stream pairing, download, audio, and recovery. Instagram and TikTok depend on URL discovery in the browser; the CLI does not implement global keyword search for those platforms.
 
 The collector accepts only public HTTPS URLs without credentials, rejects hostnames that resolve to local networks, pins downloads to the validated address, and does not follow redirects. Files declared through `output=` must remain inside `--config-output-root`; batch outputs stay in the selected directory, and existing files are never overwritten.
 
@@ -298,7 +298,7 @@ python3 scripts/gb.py verify --project /path/to/my-video
 
 Replace the name and evidence with real data. Repeat `permit` and `fetch` for every approved candidate. `approve` can also record an explicit decision you have already received. `verify` checks file integrity and decoding; the editorial judgment remains yours.
 
-`status` answers where the collection stands at any moment — candidates, previews, decisions, permissions, and deliveries, with the suggested next step — and never changes the project. Flow commands also return a `summary` field with a one-line account of what just happened. [Project state and progress.](docs/GUIDE.md#estado-do-projeto-e-progresso)
+`status` answers where the collection stands at any moment — candidates, previews, decisions, permissions, and deliveries, with the suggested next step — and never changes the project. Flow commands also return a `summary` field with a one-line account of what just happened. [Project state and progress.](docs/GUIDE.md#project-state-and-progress)
 
 <details>
 <summary>URLs, local files, and settings</summary>
@@ -308,7 +308,7 @@ Replace the name and evidence with real data. Repeat `permit` and `fetch` for ev
 - Exact narration: add `--narration` to the preview when a script has been supplied.
 - Project rules: `init-rules --project /path/to/my-video` creates an editable [RULES.md](docs/RULES.md) with formats, preferred sources, and blocks.
 - Choice memory: `remember` records approved or rejected references; `references` reads the history for that project.
-- Images and news: import the file or screenshot with its provenance. See [media types](docs/GUIDE.md#tipos-de-assets-e-formatos) and [browser captures](docs/GUIDE.md#captura-de-notícias-e-páginas-pelo-navegador).
+- Images and news: import the file or screenshot with its provenance. See [media types](docs/GUIDE.md#asset-types-and-formats) and [browser captures](docs/GUIDE.md#capturing-news-and-pages-through-the-browser).
 - Default GIF: 360 px, 8 fps, 128 colors, up to 10 seconds and 5 MB. A time range beyond the duration limit is rejected; an oversized result falls back to a still preview with a warning. `GB_PREVIEW_MODE=static` uses a poster and contact sheet.
 - `--reference-only` prepares a static reference without obtaining remote media; a poster alone does not prove motion.
 - The utilities in `scripts/getbrolls/tools/youtube/` provide YouTube search, frames, clips, and verification by `VIDEO_ID`. Their output must be imported through the CLI to become part of the project's record and review.
@@ -317,7 +317,7 @@ Use `python3 scripts/gb.py --help` and `python3 scripts/gb.py preview --help` to
 
 </details>
 
-When upgrading to 2.3.5, regenerate the Storyboard and export a current review. JSON files based on superseded decisions or missing `reviewEpoch` are rejected. [Migration guide (Portuguese).](docs/GUIDE.md#migração-para-235)
+When upgrading to 2.3.5, regenerate the Storyboard and export a current review. JSON files based on superseded decisions or missing `reviewEpoch` are rejected. [Migration guide (Portuguese).](docs/GUIDE.md#migration-to-235)
 
 ## Limits and privacy
 
@@ -327,7 +327,7 @@ The storyboard is intended for trusted local projects and does not authenticate 
 
 Final resolution depends on the source: prefer 1080p when available and inspect the actual dimensions. The tool preserves aspect ratio and reports format mismatches. It does not automatically assemble the complete video, perform image search through an API, or deliver isolated audio as a final asset.
 
-Run one command per project at a time. Preserve originals, cache, and event history. If the record is saved but page generation fails, run `review` again. The CLI and installer are native on macOS and Windows; the Bash YouTube helpers are optional and have equivalents in the main CLI workflow. See [compatibility](docs/GUIDE.md#compatibilidade).
+Run one command per project at a time. Preserve originals, cache, and event history. If the record is saved but page generation fails, run `review` again. The CLI and installer are native on macOS and Windows; the Bash YouTube helpers are optional and have equivalents in the main CLI workflow. See [compatibility](docs/GUIDE.md#compatibility).
 
 ## Documentation
 
