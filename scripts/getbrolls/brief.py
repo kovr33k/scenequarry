@@ -208,8 +208,7 @@ def _text(value, field, required=True):
         return None
     if not isinstance(value, str) or (required and not value.strip()):
         raise ValueError(
-            f'In BRIEF.md, "{field}" has to be a text in quotes'
-            + ("." if not required else " and cannot be empty.")
+            f'In BRIEF.md, "{field}" has to be a text in quotes' + ("." if not required else " and cannot be empty.")
         )
     return value
 
@@ -244,7 +243,9 @@ def _sources(value, field):
         or len(set(value)) != len(value)
     ):
         raise ValueError(
-            f'In BRIEF.md, "{field}" only accepts, without repeats, a list of these sources: ' + ", ".join(SOURCES) + "."
+            f'In BRIEF.md, "{field}" only accepts, without repeats, a list of these sources: '
+            + ", ".join(SOURCES)
+            + "."
         )
     return list(value)
 

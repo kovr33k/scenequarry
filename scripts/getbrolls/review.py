@@ -164,28 +164,18 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
         )
     items = data.get("items")
     if "items" not in data or not isinstance(items, list):
-        raise ValueError(
-            "The choices file is empty. Go back to the page, decide the clips and click “Save decisions”."
-        )
+        raise ValueError("The choices file is empty. Go back to the page, decide the clips and click “Save decisions”.")
     if "graphics" in data and not isinstance(data.get("graphics"), list):
-        raise ValueError(
-            "The choices file is empty. Go back to the page, decide the clips and click “Save decisions”."
-        )
+        raise ValueError("The choices file is empty. Go back to the page, decide the clips and click “Save decisions”.")
     if "alignment" in data and not isinstance(data.get("alignment"), list):
-        raise ValueError(
-            "The choices file is empty. Go back to the page, decide the clips and click “Save decisions”."
-        )
+        raise ValueError("The choices file is empty. Go back to the page, decide the clips and click “Save decisions”.")
     if "ai" in data and not isinstance(data.get("ai"), list):
-        raise ValueError(
-            "The choices file is empty. Go back to the page, decide the clips and click “Save decisions”."
-        )
+        raise ValueError("The choices file is empty. Go back to the page, decide the clips and click “Save decisions”.")
     graphics_rows = data.get("graphics", [])
     alignment_rows = data.get("alignment", [])
     ai_rows = data.get("ai", [])
     if not items and not graphics_rows and not alignment_rows and not ai_rows:
-        raise ValueError(
-            "The choices file is empty. Go back to the page, decide the clips and click “Save decisions”."
-        )
+        raise ValueError("The choices file is empty. Go back to the page, decide the clips and click “Save decisions”.")
     logs.event(
         _log,
         logging.INFO,

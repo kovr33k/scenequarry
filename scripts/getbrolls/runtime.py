@@ -310,7 +310,9 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
                 current["warnings"].append({"code": "PROVIDER_ERROR", "message": redact(exc)})
                 event["warnings"] = current["warnings"]
         else:
-            event["error_code"] = getattr(exc, "error_code", None) or ("IO_ERROR" if isinstance(exc, OSError) else "INVALID_DATA")
+            event["error_code"] = getattr(exc, "error_code", None) or (
+                "IO_ERROR" if isinstance(exc, OSError) else "INVALID_DATA"
+            )
             event["message"] = redact(exc)
         failure = OperationError(
             {

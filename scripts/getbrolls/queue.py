@@ -48,7 +48,9 @@ _COOLDOWN_CATEGORIES = (
     (re.compile(r"\blogin\b|access\s+session|sess[ãa]o\s+de\s+acesso", re.IGNORECASE), "login"),
     (re.compile(r"blocked\s+this\s+network's\s+ip|bloqueou\s+o\s+ip", re.IGNORECASE), "ip_block"),
     (
-        re.compile(r"rate[\s-]?limit|too\s+many\s+requests|request\s+limit|limite\s+de\s+requisi[çc][õo]es", re.IGNORECASE),
+        re.compile(
+            r"rate[\s-]?limit|too\s+many\s+requests|request\s+limit|limite\s+de\s+requisi[çc][õo]es", re.IGNORECASE
+        ),
         "rate_limit",
     ),
 )

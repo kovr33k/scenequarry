@@ -3731,12 +3731,12 @@ def _changes_scope(ctx, row, ident):
     if scope is None:
         scope = "scene"
     if scope not in ("scene", "shared"):
-        _skip_row(
-            ctx["skipped"], ident, "invalid_item", "Invalid review scope in " + ident + ". Use scene or shared."
-        )
+        _skip_row(ctx["skipped"], ident, "invalid_item", "Invalid review scope in " + ident + ". Use scene or shared.")
         return None
     if scope == "shared" and row.get("scope") != "shared":
-        _skip_row(ctx["skipped"], ident, "invalid_item", "Shared scope requires an explicit value in the exported file.")
+        _skip_row(
+            ctx["skipped"], ident, "invalid_item", "Shared scope requires an explicit value in the exported file."
+        )
         return None
     return scope
 
@@ -3976,9 +3976,7 @@ def _resolve_graphics_row(ctx, row):
     try:
         content = graphics_content_sha256(version)
     except (TypeError, ValueError):
-        _skip_row(
-            ctx["skipped"], ident, "stale_target", "Could not compute the content signature of " + ident + "."
-        )
+        _skip_row(ctx["skipped"], ident, "stale_target", "Could not compute the content signature of " + ident + ".")
         return None
     parsed = _graphics_row_comment(ctx, row, ident)
     if parsed is None:

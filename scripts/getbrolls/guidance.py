@@ -355,8 +355,7 @@ def _done_action(state, counts):
     return _action(
         "done",
         "Every approved item is collected, permitted and verified." + aside,
-        "Flow complete: all approved clips are collected, permitted, "
-        "checked and organized in `entrega/`." + aside,
+        "Flow complete: all approved clips are collected, permitted, checked and organized in `entrega/`." + aside,
         state,
         command=None,
     )
@@ -444,8 +443,7 @@ def next_action(state):  # noqa: C901, PLR0911, PLR0912 - existing size; one bra
         warning = f" Before that, resolve: {conflicts[0]}" if conflicts else ""
         return _action(
             "search",
-            "No candidate registered in the project yet."
-            + (f" Pending conflict: {conflicts[0]}" if conflicts else ""),
+            "No candidate registered in the project yet." + (f" Pending conflict: {conflicts[0]}" if conflicts else ""),
             "There is no candidate in the project yet: I will search the sources and "
             "show you what came up." + _library_hint() + warning,
             state,

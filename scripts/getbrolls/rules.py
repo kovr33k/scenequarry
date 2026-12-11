@@ -30,8 +30,7 @@ def read_rules_block(path):
             "quote). Run `init-rules --force` to generate a clean file."
         ),
         not_object=(
-            "The RULES.md json block has to be an object in braces. Run "
-            "`init-rules --force` to generate a clean file."
+            "The RULES.md json block has to be an object in braces. Run `init-rules --force` to generate a clean file."
         ),
     )
 
@@ -151,9 +150,7 @@ def load_rules(project):  # noqa: C901, PLR0912 - existing size; validator with 
         or any(not isinstance(t, str) or t not in TYPES for t in r["asset_types"])
     ):
         raise ValueError(
-            'In RULES.md, "asset_types" has to be a list with at least one of these: '
-            + ", ".join(sorted(TYPES))
-            + "."
+            'In RULES.md, "asset_types" has to be a list with at least one of these: ' + ", ".join(sorted(TYPES)) + "."
         )
     if r.get("video_format") not in ("native", "reels", "horizontal"):
         raise ValueError('In RULES.md, "video_format" has to be "native", "reels" or "horizontal".')

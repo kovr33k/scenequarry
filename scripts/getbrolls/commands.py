@@ -324,9 +324,7 @@ FLOW_SUMMARIES = {
     ),
     "fetch": lambda r: f"Collected the final cut of {_identifier(r)} at {(r.get('output') or {}).get('path')}.",
     "verify": lambda r: (
-        f"Verified "
-        f"{_count(r.get('count') or 0, 'collected file', 'collected files')}: "
-        f"{'intact and decodable' if (r.get('count') or 0) == 1 else 'intact and decodable'}."
+        f"Verified {_count(r.get('count') or 0, 'collected file', 'collected files')}: intact and decodable."
     ),
     "status": _status_line,
     "queue": queue_summary_line,
@@ -650,9 +648,7 @@ def brief_report(args):
         chosen = [b for b in beats if b["id"] == args.beat]
         if not chosen:
             raise ValueError(
-                f'BRIEF.md has no beat "{args.beat}". The available ids are: '
-                + ", ".join(b["id"] for b in beats)
-                + "."
+                f'BRIEF.md has no beat "{args.beat}". The available ids are: ' + ", ".join(b["id"] for b in beats) + "."
             )
         beats = chosen
     root = Path(args.project).expanduser().resolve() / "brolls"
@@ -1980,9 +1976,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         dry_run = bool(getattr(args, "dry_run", False))
         names = rules["preferred_providers"][args.intent] if args.provider == "auto" else [args.provider]
         if not names:
-            raise ValueError(
-                "No source configured: use resolve --file, Commons/NASA or configure a stock library key."
-            )
+            raise ValueError("No source configured: use resolve --file, Commons/NASA or configure a stock library key.")
         if args.provider == "auto" and (media == "image" or video_disabled):
             names = [name for name in names if name in providers.MEDIA_AWARE]
             if not names:

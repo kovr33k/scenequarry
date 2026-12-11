@@ -123,7 +123,10 @@ class AICoreTests(unittest.TestCase):
         with runtime.project_lock(self.project):
             with self.assertRaisesRegex(ValueError, "Another command"), runtime.project_lock(self.project):
                 self.fail("A competing writer must never enter")
-            with self.assertRaisesRegex(ValueError, "Another command"), runtime.project_lock(self.project, timeout=0.05):
+            with (
+                self.assertRaisesRegex(ValueError, "Another command"),
+                runtime.project_lock(self.project, timeout=0.05),
+            ):
                 self.fail("A lock timeout must never enter the critical section")
         with runtime.project_lock(self.project, timeout=0.05):
             self.assertEqual("queued", self.stored()["jobs"][self.job["id"]]["state"])

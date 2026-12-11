@@ -79,9 +79,7 @@ def split_frontmatter(text: str) -> tuple[str, str]:
 def replace_sync_comment(body: str) -> str:
     matches = SYNC_COMMENT_RE.findall(body)
     if len(matches) != 1:
-        raise ValueError(
-            f"{ROOT_SKILL}: expected exactly 1 sync comment line in the body, found {len(matches)}"
-        )
+        raise ValueError(f"{ROOT_SKILL}: expected exactly 1 sync comment line in the body, found {len(matches)}")
     return SYNC_COMMENT_RE.sub(MIRROR_SYNC_COMMENT, body, count=1)
 
 

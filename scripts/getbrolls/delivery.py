@@ -244,9 +244,7 @@ def link_or_copy(src, dest, read_only=False):  # noqa: C901 - existing size; har
         except (OSError, NotImplementedError, AttributeError):
             if dest.is_symlink() or dest.exists():
                 _thaw_unlink(dest)
-    raise OSError(
-        f"Could not link or copy {src} to {dest}. Check space and write permission in the project folder."
-    )
+    raise OSError(f"Could not link or copy {src} to {dest}. Check space and write permission in the project folder.")
 
 
 def _frontmatter(kind, created, tags, updated=None):
@@ -2161,7 +2159,9 @@ def _deliver_graphics(ledger, root, dry_run, expected):
                     "scene_id": version.get("scene_id"),
                     "version": version.get("id"),
                     "reason": "conflict"
-                    if "it looks like your edit" in detail or "symlink" in detail.lower() or "junction" in detail.lower()
+                    if "it looks like your edit" in detail
+                    or "symlink" in detail.lower()
+                    or "junction" in detail.lower()
                     else detail,
                     "reasons": [detail],
                 }
