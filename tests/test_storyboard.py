@@ -382,7 +382,8 @@ class StoryboardV2Test(unittest.TestCase):
         page = self.render_two()
         self.assertIn('<span class="wordmark">SceneQuarry</span>', page)
         self.assertNotIn("brand-logo", page)
-        self.assertIn("--accent:#126558", page)
+        self.assertIn("--accent:#5cc2ad", page)
+        self.assertIn("color-scheme:dark", page)
 
 
 class PanelStringsSnapshotTest(unittest.TestCase):
