@@ -30,7 +30,7 @@ def _load_index(cache):
     except OSError as error:
         record_warning(
             "SOURCE_INDEX_UNREADABLE",
-            f"Índice de fontes ilegível ({type(error).__name__}); tratado como vazio.",
+            f"Unreadable source index ({type(error).__name__}); treated as empty.",
         )
         return {}
     try:
@@ -38,7 +38,7 @@ def _load_index(cache):
     except ValueError:
         record_warning(
             "SOURCE_INDEX_UNREADABLE",
-            "Índice de fontes corrompido (JSON inválido); renomeado para .bad e tratado como vazio.",
+            "Corrupted source index (invalid JSON); renamed to .bad and treated as empty.",
         )
         with contextlib.suppress(OSError):
             path.replace(path.with_name(path.name + ".bad"))
@@ -49,7 +49,7 @@ def _load_index(cache):
 def _save_index(cache, index):
     """Atomic write via a unique temp file (mkstemp, not a fixed name shared by every writer)."""
     if not isinstance(index, dict):
-        raise ValueError("Índice de fontes inválido: esperado objeto {candidato: [entradas]}.")
+        raise ValueError("Invalid source index: expected an object {candidate: [entries]}.")
     path = cache / INDEX_NAME
     fd, temp_name = tempfile.mkstemp(dir=str(cache), prefix=".index-", suffix=".tmp")
     temp = Path(temp_name)
@@ -98,7 +98,7 @@ def _reuse_from_index(cache, candidate_id, start, end):
         if digest(path) != entry.get("sha"):
             record_warning(
                 "SOURCE_CACHE_STALE",
-                f"Cache de fonte para {candidate_id} tem sha divergente; ignorado, não reutilizado.",
+                f"Source cache for {candidate_id} has a diverging sha; ignored, not reused.",
             )
             logs.event(log, logging.INFO, "source_cache", candidate=candidate_id, result="stale", reason="sha_mismatch")
             continue
@@ -109,21 +109,21 @@ def _reuse_from_index(cache, candidate_id, start, end):
 
 
 def direct_media(candidate):
-    """A fonte publica o arquivo direto (mp4/jpg) em vez de uma página para o yt-dlp?
+    """Does the source publish the file directly (mp4/jpg) instead of a page for yt-dlp?
 
-    É o caso do acervo da NASA e dos bancos de imagem: `source_url` é a página do
-    item, e mandá-la ao yt-dlp devolve "Unsupported URL". Quem tem `media_url` e não
-    é rota de yt-dlp se lê pelo próprio arquivo.
+    That is the case of the NASA archive and the image libraries: `source_url` is the item's
+    page, and sending it to yt-dlp returns "Unsupported URL". Whoever has `media_url` and is not
+    a yt-dlp route is read through the file itself.
     """
     method = (candidate.get("acquisition") or {}).get("method")
     return method in ("mapillary", "telethon") or (bool(candidate.get("media_url")) and method != "yt-dlp")
 
 
 def cache_direct_media(ledger, candidate, refresh=True):  # noqa: C901, PLR0915 - identity/access checks and private typed-media cache transaction
-    """Baixa uma vez o arquivo direto no cache privado e devolve o caminho local.
+    """Downloads the direct file once into the private cache and returns the local path.
 
-    Só mexe no cache: nada é gravado no candidato nem em `brolls/`, então `inspect`
-    continua somente leitura sobre decisão, intervalo e direitos.
+    It only touches the cache: nothing is written to the candidate nor to `brolls/`, so `inspect`
+    stays read-only about decision, range and rights.
     """
     from .broadcasts import refresh_working_item, require_access
 
@@ -159,7 +159,7 @@ def cache_direct_media(ledger, candidate, refresh=True):  # noqa: C901, PLR0915 
             raise ValueError("Selected Archive.org file requires separate access; public acquisition is unavailable.")
         url = refreshed.get("media_url") if candidate["provider"] in NAMES else refreshed.get("media_url") or url
     if not url and not account_transport:
-        raise ValueError("Arquivo do provedor não está mais disponível.")
+        raise ValueError("The provider's file is no longer available.")
     from .http import download
 
     started = time.monotonic()
@@ -200,7 +200,7 @@ def cache_direct_media(ledger, candidate, refresh=True):  # noqa: C901, PLR0915 
                 result="stale",
                 reason="digest_mismatch",
             )
-            raise ValueError("Cache de mídia inconsistente; não foi sobrescrito.")
+            raise ValueError("Inconsistent media cache; it was not overwritten.")
     logs.event(
         log,
         logging.INFO,
@@ -257,12 +257,12 @@ def download_https_media(fresh, target, *, fallback=None):
 
 
 def prepare_source(ledger, candidate, start, end, tolerant=False):  # noqa: C901, PLR0912, PLR0915 - source-readiness states plus explicit provider access refusal
-    """Deixa a mídia de trabalho pronta para [start, end] em tempo da fonte.
+    """Gets the working media ready for [start, end] in source time.
 
-    `tolerant=True` aceita que o arquivo baixado seja mais curto do que o pedido — é
-    o caso da varredura, que pede o vídeo inteiro e não pode falhar porque a fonte
-    entregou alguns segundos a menos do que a duração anunciada. Quem chama com
-    `tolerant` precisa reler `local_duration_s` antes de montar a grade.
+    `tolerant=True` accepts a downloaded file shorter than requested — that is
+    the case of the sweep, which asks for the whole video and cannot fail because the source
+    delivered a few seconds less than the announced duration. Whoever calls with
+    `tolerant` must reread `local_duration_s` before building the grid.
     """
     c = candidate
     from .broadcasts import refresh_working_item, require_access
@@ -277,7 +277,7 @@ def prepare_source(ledger, candidate, start, end, tolerant=False):  # noqa: C901
     path = c.get("local_path")
     if path and Path(path).is_file():
         if digest(path) != c["local_sha256"]:
-            raise ValueError("Fonte de trabalho alterada; importe novamente antes de revisar.")
+            raise ValueError("Working source changed; import it again before reviewing.")
         offset = c.get("local_start_s", 0)
         duration = c.get("local_duration_s")
         if duration is not None and start >= offset and end <= offset + duration + 0.05:
@@ -329,7 +329,7 @@ def prepare_source(ledger, candidate, start, end, tolerant=False):  # noqa: C901
 
             fresh = refresh(c)
             if not fresh.get("media_url"):
-                raise ValueError("Arquivo do provedor não está mais disponível.")
+                raise ValueError("The provider's file is no longer available.")
             used = download_https_media(fresh, target, fallback=c.get("representations"))
             if used != fresh["media_url"]:
                 record_warning(
@@ -340,13 +340,13 @@ def prepare_source(ledger, candidate, start, end, tolerant=False):  # noqa: C901
             offset = 0
         else:
             method = c["acquisition"].get("method")
-            raise ValueError(f"Esta fonte requer importação do original local (method={method!r}).")
+            raise ValueError(f"This source requires importing the local original (method={method!r}).")
         info = probe(target)
         from .social import SEGMENT_END_SLACK_S
 
         slack = SEGMENT_END_SLACK_S if c["acquisition"].get("method") == "yt-dlp" else 0.1
         if end - offset > info["duration_s"] + slack and not tolerant:
-            raise ValueError("Original não contém o intervalo solicitado.")
+            raise ValueError("The original does not contain the requested range.")
         sha = digest(target)
         final = cache / (id_stem(c["id"]) + "-" + sha + ".mp4")
         if not final.exists():
@@ -356,7 +356,7 @@ def prepare_source(ledger, candidate, start, end, tolerant=False):  # noqa: C901
             logs.event(
                 log, logging.WARNING, "source_cache", candidate=c["id"], result="stale", reason="digest_mismatch"
             )
-            raise ValueError("Cache de mídia inconsistente; não foi sobrescrito.")
+            raise ValueError("Inconsistent media cache; it was not overwritten.")
     c.update(
         local_path=str(final.resolve()), local_sha256=sha, local_start_s=offset, local_duration_s=info["duration_s"]
     )

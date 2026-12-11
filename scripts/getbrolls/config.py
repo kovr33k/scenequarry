@@ -3,19 +3,19 @@
 import os
 from pathlib import Path
 
-# Folga de ponto flutuante ao comparar um intervalo com o teto de prévia. `16.1 - 6.1`
-# dá 10.000000000000002 em binário: sem a folga, o `--end` que o próprio `inspect`
-# sugere seria recusado pelo `preview` logo depois. Um intervalo igual ao teto vale.
+# Floating-point slack when comparing a range with the preview ceiling. `16.1 - 6.1`
+# gives 10.000000000000002 in binary: without the slack, the `--end` that `inspect` itself
+# suggests would be refused by `preview` right after. A range equal to the ceiling is valid.
 CAP_EPSILON = 1e-6
 
 KEYS = {
     "GB_GIF_SCOPE",
     "GB_RULES_FILE",
-    # Caminho alternativo do BRIEF.md do projeto; padrão `<projeto>/BRIEF.md`.
+    # Alternative path of the project's BRIEF.md; default `<project>/BRIEF.md`.
     "GB_BRIEF_FILE",
-    # Pasta pessoal da skill (RULES.md global e biblioteca); padrão ~/.getbrolls.
+    # The skill's personal folder (global RULES.md and library); default ~/.getbrolls.
     "GB_HOME",
-    # `off` desliga leitura e escrita da biblioteca global.
+    # `off` turns off reading and writing of the global library.
     "GB_LIBRARY",
     "PEXELS_API_KEY",
     "PIXABAY_API_KEY",
@@ -47,31 +47,31 @@ KEYS = {
     "GB_GIF_COLORS",
     "GB_GIF_MAX_MB",
     "GB_PREVIEW_MAX_SECONDS",
-    # Teto da varredura do vídeo inteiro em `preview --scan`, em segundos.
+    # Ceiling of the whole-video sweep in `preview --scan`, in seconds.
     "GB_SCAN_MAX_SECONDS",
     "GB_STATIC_FRAMES",
     "GB_YTDLP_PATH",
     "GB_VENV_PATH",
     "GB_FFMPEG_PATH",
     "GB_FFPROBE_PATH",
-    # Fonte TrueType para rotular o contact sheet (CLI e helpers Bash de YouTube).
+    # TrueType font to label the contact sheet (CLI and the YouTube Bash helpers).
     "GB_FONT_FILE",
-    # Ritmo da fila social (`queue`): intervalo e tetos por provedor.
+    # Pace of the social queue (`queue`): interval and ceilings per provider.
     "GB_PACE_MIN_S",
     "GB_PACE_MAX_S",
     "GB_MAX_PER_HOUR",
     "GB_MAX_PER_DAY",
-    # Pausas do yt-dlp entre pedidos: "requests,min,max" em segundos.
+    # yt-dlp pauses between requests: "requests,min,max" in seconds.
     "GB_YTDLP_SLEEP",
-    # `1` faz `deliver` copiar em vez de hardlinkar: cópias independentes, editáveis.
+    # `1` makes `deliver` copy instead of hardlinking: independent, editable copies.
     "GB_DELIVERY_COPY",
-    # Pasta do cache local (drawtext, respostas HTTP); padrão ~/.cache/getbrolls.
-    # GETBROLLS_CACHE_DIR (nome antigo) continua funcionando via ambiente real, mas
-    # só o nome novo é aceito em `.env`.
+    # Local cache folder (drawtext, HTTP responses); default ~/.cache/getbrolls.
+    # GETBROLLS_CACHE_DIR (old name) keeps working through the real environment, but
+    # only the new name is accepted in `.env`.
     "GB_CACHE_DIR",
-    # Nível do getbrolls.log: DEBUG, INFO, WARNING, ERROR ou off. Padrão INFO.
+    # getbrolls.log level: DEBUG, INFO, WARNING, ERROR or off. Default INFO.
     "GB_LOG_LEVEL",
-    # `1` espelha as linhas do getbrolls.log em stderr, antes do envelope JSON.
+    # `1` mirrors the getbrolls.log lines to stderr, before the JSON envelope.
     "GB_LOG_STDERR",
 }
 
@@ -95,17 +95,17 @@ def load_env(path):
         if not line or line.startswith("#"):
             continue
         if "=" not in line:
-            raise ValueError(f".env: linha {number} inválida.")
+            raise ValueError(f".env: invalid line {number}.")
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip()
         if key not in KEYS:
             raise ValueError(
-                f".env: variável desconhecida na linha {number}: {key}. Aceitas: " + ", ".join(sorted(KEYS)) + "."
+                f".env: unknown variable on line {number}: {key}. Accepted: " + ", ".join(sorted(KEYS)) + "."
             )
         if value[:1] in ('"', "'"):
             if len(value) < 2 or value[-1] != value[0]:  # noqa: PLR2004 - a pair of quotes: opening + closing
-                raise ValueError(f".env: aspas inválidas na linha {number}.")
+                raise ValueError(f".env: invalid quotes on line {number}.")
             value = value[1:-1]
         os.environ.setdefault(key, value)
 
@@ -120,14 +120,14 @@ def executable_override(key):
     value = _pinned(key)
     if value is None:
         return None
-    # Absoluto antes de validar: o pin não pode depender da pasta atual.
+    # Absolute before validating: the pin cannot depend on the current folder.
     path = Path(value).expanduser().resolve()
     if not path.is_file():
-        detail = "não é um arquivo executável" if path.exists() else "não existe"
-        raise ValueError(f"{key}: {value} {detail}. Aponte para o executável correto ou remova a variável.")
-    # No Windows a executabilidade vem da extensão; os.access(X_OK) aceita qualquer legível.
+        detail = "is not an executable file" if path.exists() else "does not exist"
+        raise ValueError(f"{key}: {value} {detail}. Point it to the correct executable or remove the variable.")
+    # On Windows executability comes from the extension; os.access(X_OK) accepts anything readable.
     if os.name != "nt" and not os.access(path, os.X_OK):
-        raise ValueError(f"{key}: {value} não é executável. Ajuste as permissões ou remova a variável.")
+        raise ValueError(f"{key}: {value} is not executable. Adjust the permissions or remove the variable.")
     return str(path)
 
 
@@ -139,7 +139,7 @@ def venv_override():
     path = Path(value).expanduser().resolve()
     if not path.is_dir():
         raise ValueError(
-            f"GB_VENV_PATH: {value} não é um diretório existente. Aponte para a pasta .venv ou remova a variável."
+            f"GB_VENV_PATH: {value} is not an existing directory. Point it to the .venv folder or remove the variable."
         )
     return path
 
@@ -164,11 +164,11 @@ def active_overrides():
 
 
 def cache_root():
-    """Pasta do cache local: GB_CACHE_DIR vence; GETBROLLS_CACHE_DIR é o fallback antigo.
+    """Local cache folder: GB_CACHE_DIR wins; GETBROLLS_CACHE_DIR is the old fallback.
 
-    Uma string vazia conta como "não definida" (o `or` cai para o nome antigo,
-    e depois para o padrão) — isso é proposital: uma variável exportada vazia
-    não deve forçar o cache para a raiz.
+    An empty string counts as "not set" (the `or` falls to the old name,
+    and then to the default) — that is on purpose: an exported empty variable
+    must not force the cache to the root.
     """
     value = os.environ.get("GB_CACHE_DIR") or os.environ.get("GETBROLLS_CACHE_DIR")
     return Path(value) if value else Path.home() / ".cache" / "getbrolls"
