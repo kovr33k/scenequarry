@@ -135,7 +135,7 @@ class ExecutableOverrideTests(unittest.TestCase):
                 config.tool_path("ffmpeg")
             message = str(caught.exception)
             self.assertIn("is not an executable file", message)
-            self.assertNotIn("não existe", message)
+            self.assertNotIn("does not exist", message)
 
 
 class VenvOverrideTests(unittest.TestCase):

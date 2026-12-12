@@ -340,7 +340,7 @@ class AccountContracts(unittest.TestCase):
             audited(SimpleNamespace(command="telegram-login"), lambda args: accounts.telegram_login())
         self.assertEqual("INTERRUPTED", ctx.exception.payload["error_code"])
         self.assertIn("telegram-login again locally", ctx.exception.payload["message"])
-        self.assertNotIn("gravação", ctx.exception.payload["message"])
+        self.assertNotIn("pending write", ctx.exception.payload["message"])
         fake.disconnect.assert_awaited_once()
 
     def test_whitelist_message_identity_and_public_channel_boundary(self):

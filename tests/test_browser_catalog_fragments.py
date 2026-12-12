@@ -445,7 +445,7 @@ class BrowserCatalogFragments(unittest.TestCase):
             "Synthetic fixture preview approval",
         )
         call(self.project, "permit", "--candidate", ident, "--evidence", "Synthetic fixture media")
-        with self.assertRaisesRegex(OperationError, "somente referência"):
+        with self.assertRaisesRegex(OperationError, "reference only"):
             call(self.project, "fetch", "--candidate", ident)
 
     def test_direct_locator_metadata_rejects_wrong_identity_secrets_and_unrelated_players(self):
@@ -465,7 +465,7 @@ class BrowserCatalogFragments(unittest.TestCase):
                     call(self.project, "resolve", "--un-asset-id", "d3411148", "--locator-metadata", str(metadata))
                 self.assertEqual(before, (self.project / "brolls/manifest.json").read_bytes())
         metadata.write_text(json.dumps({"url": UN, "preview_url": UN}), encoding="utf-8")
-        with self.assertRaisesRegex(OperationError, "diferentes"):
+        with self.assertRaisesRegex(OperationError, "different"):
             call(self.project, "resolve", "--un-asset-id", "d3411148", "--locator-metadata", str(metadata))
         self.assertEqual(before, (self.project / "brolls/manifest.json").read_bytes())
         self.assertEqual("manual", initial["acquisition"]["method"])
@@ -635,7 +635,7 @@ class BrowserCatalogFragments(unittest.TestCase):
             "Synthetic fixture preview approval",
         )
         call(self.project, "permit", "--candidate", ident, "--evidence", "Synthetic fixture media")
-        with self.assertRaisesRegex(OperationError, "somente referência"):
+        with self.assertRaisesRegex(OperationError, "reference only"):
             call(self.project, "fetch", "--candidate", ident)
         original = call(
             self.project,

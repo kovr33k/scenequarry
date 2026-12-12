@@ -325,7 +325,7 @@ class AIDeliveryPublicTests(unittest.TestCase):
             status = media.call("status")
         self.assertEqual(original, manifest.read_bytes())
         self.assertEqual(1, status["ai"]["delivery"]["undelivered"])
-        self.assertIn("AI: 0 entregues, 1 pronto", status["summary"]["line"])
+        self.assertIn("AI: 0 delivered, 1 ready for deliver", status["summary"]["line"])
         self.assertEqual("deliver", status["summary"]["do"]["step"])
         entry = media.call("deliver")["ai"][0]
         status = media.call("status")

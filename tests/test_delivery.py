@@ -321,8 +321,8 @@ class Build(unittest.TestCase):
             )
             # Quem lê este arquivo está na pasta, não na conversa: prometer que o
             # agente "vai subir o Storyboard" aqui é promessa que o README não cumpre.
-            self.assertNotIn("vou subir o Storyboard", index)
-            self.assertNotIn("Agora é com você", index)
+            self.assertNotIn("I will bring up the Storyboard", index)
+            self.assertNotIn("Now it is up to you", index)
 
     def test_a_stray_note_inside_a_beat_folder_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:

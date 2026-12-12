@@ -153,7 +153,7 @@ class ActionableErrorTests(unittest.TestCase):
 
         with self.assertRaises(ValueError) as failed:
             media.run([sys.executable, "-c", "raise SystemExit(3)"])
-        self.assertNotIn("não encontrado", str(failed.exception))
+        self.assertNotIn("not found", str(failed.exception))
         self.assertIn("doctor", str(failed.exception))
 
 

@@ -480,24 +480,26 @@ class AudioHashOptionalTests(unittest.TestCase):
 
 
 class Finding9ProviderErrorAuditedTests(unittest.TestCase):
-    """#9: ProviderError -> INVALID_DATA with RULES.md hint + PROVIDER_ERROR warning."""
+    """#9: ProviderError -> INVALID_DATA with the provider's own message + PROVIDER_ERROR warning."""
 
-    def test_provider_error_becomes_invalid_data_with_rules_hint(self):
+    def test_provider_error_becomes_invalid_data_without_a_rules_hint(self):
         args = __import__("argparse").Namespace(command="status", project=None)
 
         def boom(_args):
-            raise ProviderError("fonte recusou")
+            raise ProviderError("source refused")
 
         with self.assertRaises(runtime.OperationError) as ctx:
             runtime.audited(args, boom)
         self.assertEqual(ctx.exception.payload["error_code"], "INVALID_DATA")
-        self.assertIn("RULES.md", ctx.exception.payload["message"])
+        # Provider errors are transport/access facts: the editorial rules template does not fix them.
+        self.assertEqual("source refused", ctx.exception.payload["message"])
+        self.assertNotIn("RULES.md", ctx.exception.payload["message"])
 
     def test_provider_error_emits_provider_error_warning(self):
         args = __import__("argparse").Namespace(command="status", project=None)
 
         def boom(_args):
-            raise ProviderError("fonte recusou")
+            raise ProviderError("source refused")
 
         with self.assertRaises(runtime.OperationError) as ctx:
             runtime.audited(args, boom)

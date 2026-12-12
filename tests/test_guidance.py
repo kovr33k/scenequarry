@@ -348,7 +348,7 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
         self.assertIn("Flow complete", action["for_human"])
         self.assertIn("13 candidates are left without a decision", action["for_human"])
         self.assertIn("reject", action["for_human"])
-        self.assertNotIn("prévia dos candidatos", action["for_human"])
+        self.assertNotIn("preview of the candidates", action["for_human"])
         self.assertFalse(action["blocking_human"])
 
     def test_the_same_finished_flow_reads_the_same_in_status_next(self):
@@ -368,7 +368,7 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
         self.assertEqual("approve", action["step"])
         self.assertTrue(action["blocking_human"])
         self.assertNotIn("Flow complete", action["for_human"])
-        self.assertNotIn("sem decisão", action["for_human"])
+        self.assertNotIn("without a decision", action["for_human"])
         # E com as três decididas, aí sim o fluxo fecha.
         decided = full(candidates=5, previews=5, approved=5, permitted=5, delivered=5, verified=5)
         decided["pending"] = 0
@@ -412,7 +412,7 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
         counts.update(pending=3, rejected=0)
         phrase = status_next(counts, 0, pending_preview=5, undelivered=0)
         self.assertIn("human decision", phrase)
-        self.assertNotIn("Gere prévias", phrase)
+        self.assertNotIn("Generate previews", phrase)
 
 
 class HumanDecisionOutranksAgentWork(unittest.TestCase):

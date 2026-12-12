@@ -42,7 +42,7 @@ class WorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / ".env"
             p.write_text("UNKNOWN=secret", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "variável desconhecida"):
+            with self.assertRaisesRegex(ValueError, "unknown variable"):
                 load_env(p)
 
     def test_review_atomic_validation_stale_and_rights(self):
@@ -82,7 +82,7 @@ class WorkflowTests(unittest.TestCase):
             path.write_text(json.dumps(payload), encoding="utf-8")
             import_review(ledger, path, "Human")
             self.assertEqual(ledger.get("local:0")["approval"]["status"], "approved")
-            with self.assertRaisesRegex(ValueError, "autorização"):
+            with self.assertRaisesRegex(ValueError, "authorization"):
                 require_fetch(ledger.get("local:0"))
             set_segment(ledger.get("local:0"), 0, 2)
             with self.assertRaises(ValueError):
