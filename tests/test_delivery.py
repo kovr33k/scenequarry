@@ -1,9 +1,10 @@
-"""Camada `entrega/`: a mesma coleta, organizada por beat, sem tocar no que é canônico.
+"""The `entrega/` layer: the same collection, organized by beat, without touching the canonical.
 
-`brolls/` continua sendo a verdade; `entrega/` é derivado e regenerável. Por isso os
-testes cobrem: nome estável, repetir sem estragar, link órfão removido, queda para
-cópia quando o sistema não deixa linkar, ensaio sem gravar, caminho perigoso recusado,
-arquivo editado pela pessoa preservado e `verify` que avisa em vez de reprovar.
+`brolls/` is still the truth; `entrega/` is derived and can be regenerated. So the
+tests cover: stable names, repeating without damage, removed orphan links, falling back
+to a copy when the system refuses to link, a dry run that writes nothing, refused
+dangerous paths, preserved files the person edited and a `verify` that warns instead
+of failing.
 """
 
 import json
@@ -15,8 +16,8 @@ import unittest
 from pathlib import Path
 from typing import ClassVar
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import ROOT
 
 from getbrolls import delivery
@@ -48,7 +49,7 @@ def fetched(source_id, title, shot=None, clip: str | None = "clips/x.mp4", sheet
 
 
 def with_brief(tmp):
-    """BRIEF.md válido com um beat `opening`, para a escada ter onde chegar."""
+    """Valid BRIEF.md with an `opening` beat, so the ladder has somewhere to arrive."""
     import re
 
     raw = (ROOT / "docs" / "BRIEF.md").read_text(encoding="utf-8")
@@ -62,7 +63,7 @@ def with_brief(tmp):
 
 
 def project(tmp, items):
-    """Projeto sintético com os arquivos de `brolls/` realmente no disco."""
+    """Synthetic project with the `brolls/` files really on disk."""
     ledger = Ledger(tmp)
     stored = [ledger.add(c) for c in items]
     ledger.save_many("fixture", stored)
@@ -82,7 +83,7 @@ class DirectoryNames(unittest.TestCase):
         self.assertTrue(name.startswith("01-opening-"))
         self.assertLessEqual(len(name), 60)
         self.assertRegex(name, r"^[a-z0-9-]+$")
-        # Mesmo alvo, mesmo nome: a pasta não muda de lugar entre duas execuções.
+        # Same target, same name: the folder does not move between two runs.
         self.assertEqual(
             name,
             delivery.beat_dir_name(1, "opening", "Jensen Huang na GTC — palco, luzes & público"),
@@ -122,7 +123,7 @@ class Build(unittest.TestCase):
             readme = (root / "README.md").read_text(encoding="utf-8")
             self.assertIn("Palco", readme)
             self.assertIn("| Beat |", readme)
-            # O manifesto guarda onde o arquivo foi parar e como ele foi ligado.
+            # The manifest records where the file ended up and how it was linked.
             fresh = Ledger(tmp, recover=False).data["items"]
             for c in fresh:
                 self.assertIn(c["delivery"]["method"], ("hardlink", "symlink", "copy"))
@@ -187,8 +188,8 @@ class Build(unittest.TestCase):
             self.assertNotIn("delivery", Ledger(tmp, recover=False).data["items"][0])
 
     def test_dry_run_leaves_the_manifest_byte_identical(self):
-        # O ensaio passa pelo mesmo caminho de `deliver`, inclusive `sync_formats`:
-        # nenhuma etapa dele pode reescrever o manifesto.
+        # The dry run takes the same path as `deliver`, including `sync_formats`:
+        # none of its steps may rewrite the manifest.
         from getbrolls.commands import execute
         from getbrolls.runtime import audited
 
@@ -233,7 +234,7 @@ class Build(unittest.TestCase):
             media = Path(tmp) / report["items"][0]["path"]
             source = Path(tmp) / "brolls" / "clips" / "x.mp4"
             self.assertFalse(os.path.samestat(media.stat(), source.stat()))
-            # A promessa da variável é justamente poder editar dentro de `entrega/`.
+            # The variable's promise is precisely that `entrega/` can be edited.
             self.assertTrue(media.stat().st_mode & stat.S_IWUSR)
             media.write_bytes(b"editei aqui mesmo")
             origin = next((Path(tmp) / "entrega").rglob("ORIGEM.md")).read_text(encoding="utf-8")
@@ -259,13 +260,13 @@ class Build(unittest.TestCase):
             )
             audited(args, execute)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            # Com o brief válido e tudo conferido, o degrau antes da entrega seria
-            # justamente `deliver`: o índice precisa falar do estado DEPOIS dela.
+            # With a valid brief and everything checked, the step before delivery would be
+            # `deliver` itself: the index must describe the state AFTER it.
             self.assertNotIn("organizar os trechos conferidos", index)
             self.assertIn("Flow complete", index)
 
     def test_the_index_never_points_at_a_candidate_the_human_never_saw(self):
-        """Fricção 1 da rodada 2: o README nascia mandando inspecionar um descarte."""
+        """Friction 1 of round 2: the README was born telling people to inspect a discard."""
         from getbrolls.commands import execute
         from getbrolls.runtime import audited
 
@@ -285,14 +286,14 @@ class Build(unittest.TestCase):
             audited(args, execute)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
             self.assertIn("Flow complete", index)
-            # O descarte vira aparte, com a saída (`reject`) dita — nunca o próximo passo.
+            # The discard becomes an aside that names its way out (`reject`), never the next step.
             self.assertIn("1 candidate is left without a decision", index)
             self.assertIn("reject", index)
             self.assertNotIn("Before generating a preview", index)
             self.assertNotIn("inspect --project", index)
 
     def test_the_index_asks_for_the_pending_decision_instead_of_saying_it_is_done(self):
-        """Entregar o que foi aprovado não fecha o fluxo enquanto houver prévia sem decisão."""
+        """Delivering what was approved does not close the flow while a preview is undecided."""
         from getbrolls.commands import execute
         from getbrolls.runtime import audited
 
@@ -314,13 +315,13 @@ class Build(unittest.TestCase):
             audited(args, execute)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
             self.assertNotIn("Flow complete", index)
-            # A seção "Próximo passo" diz o que está pronto e o que ficou pendente.
+            # The "Next step" section says what is ready and what is still pending.
             self.assertIn(
                 "Delivery ready (1 clip). 1 preview without a decision in the project — decide or reject.",
                 index,
             )
-            # Quem lê este arquivo está na pasta, não na conversa: prometer que o
-            # agente "vai subir o Storyboard" aqui é promessa que o README não cumpre.
+            # Whoever reads this file is in the folder, not in the conversation: promising that the
+            # agent "will open the Storyboard" here is a promise the README cannot keep.
             self.assertNotIn("I will bring up the Storyboard", index)
             self.assertNotIn("Now it is up to you", index)
 
@@ -345,8 +346,8 @@ class Build(unittest.TestCase):
                     fetched("b", "Plateia", shot="fechamento", clip="clips/b.mp4", sheet="previews/b.jpg"),
                 ],
             )
-            # O ensaio diz onde cada arquivo cairia; plantamos um conflito antes da
-            # primeira entrega, para o item nunca ter tido um registro válido.
+            # The dry run says where each file would land; we plant a conflict before the
+            # first delivery, so the item never had a valid record.
             plan = delivery.build_delivery(tmp, dry_run=True)
             first = Path(tmp) / plan["items"][0]["path"]
             second = Path(tmp) / plan["items"][1]["path"]
@@ -355,11 +356,11 @@ class Build(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 delivery.build_delivery(tmp)
             self.assertIn(first.name, str(caught.exception))
-            # O item saudável foi materializado mesmo com o conflito do outro.
+            # The healthy item was materialized despite the other one's conflict.
             self.assertTrue(second.exists())
             self.assertEqual(b"corte que a pessoa mexeu na mao", first.read_bytes())
-            # O item em conflito não conta como entregue e sai da tabela, para o
-            # `status` continuar pedindo `deliver` em vez de dizer que terminou.
+            # The conflicting item does not count as delivered and leaves the table, so
+            # `status` keeps asking for `deliver` instead of saying it is finished.
             stored = Ledger(tmp, recover=False).data["items"]
             delivered = [c["id"] for c in stored if (c.get("delivery") or {}).get("path")]
             conflicted = next(c for c in stored if c["output"]["path"] == "clips/a.mp4")
@@ -384,7 +385,7 @@ class Build(unittest.TestCase):
 
 
 class FrozenFiles(unittest.TestCase):
-    """O que `deliver` congela precisa continuar apagável — inclusive no Windows."""
+    """What `deliver` freezes must stay deletable, including on Windows."""
 
     def test_thaw_unlink_removes_a_read_only_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -419,7 +420,7 @@ class FrozenFiles(unittest.TestCase):
             self.assertFalse(path.exists())
 
     def test_thaw_unlink_is_used_when_a_frozen_link_becomes_an_orphan(self):
-        """Renomear o beat apaga o link antigo mesmo que ele esteja somente-leitura."""
+        """Renaming the beat deletes the old link even when it is read-only."""
         with tempfile.TemporaryDirectory() as tmp:
             ledger = project(tmp, [fetched("a", "Palco", shot="opening")])
             delivery.build_delivery(tmp)
@@ -481,7 +482,7 @@ class VerifyHook(unittest.TestCase):
 
 
 class MixedDeliveryIndex(unittest.TestCase):
-    """Parte link, parte cópia: nenhum aviso global é verdade para os dois."""
+    """Part link, part copy: no global notice is true for both."""
 
     ROWS: ClassVar[list] = [
         {
@@ -510,7 +511,7 @@ class MixedDeliveryIndex(unittest.TestCase):
         self.assertIn("| 01/a.mp4 | verified | permitted | shared original |", index)
         self.assertIn("| 02/b.mp4 | verified | permitted | editable |", index)
         self.assertIn("**This delivery has both cases.**", index)
-        # Os avisos globais mentiriam sobre metade dos arquivos.
+        # The global notices would lie about half of the files.
         self.assertNotIn("**Editing here is editing the original.**", index)
         self.assertNotIn("**This is an independent copy**", index)
 
@@ -530,8 +531,8 @@ class MixedDeliveryIndex(unittest.TestCase):
         calls = {"n": 0}
 
         def alternating(src, dest, read_only=False):
-            # O primeiro arquivo vira link, o segundo cai para cópia — o caso real é
-            # o sistema recusar o link de um arquivo só (outro volume, por exemplo).
+            # The first file becomes a link, the second falls back to a copy. The real case is
+            # the system refusing the link for a single file (another volume, for example).
             calls["n"] += 1
             if calls["n"] == 2:  # noqa: PLR2004 - second file of the pair (see the comment above)
                 import shutil
@@ -560,7 +561,7 @@ class MixedDeliveryIndex(unittest.TestCase):
 
 
 class EmptyDeliveryIndex(unittest.TestCase):
-    """Projeto sem nenhum clipe ainda: a tabela do README precisa continuar uma tabela."""
+    """Project without any clip yet: the README table must still be a table."""
 
     def cells(self, line):
         return [cell.strip() for cell in line.strip().strip("|").split("|")]
@@ -571,7 +572,7 @@ class EmptyDeliveryIndex(unittest.TestCase):
         header, divider, row = table
         self.assertEqual(len(self.cells(header)), len(self.cells(row)))
         self.assertEqual(len(self.cells(header)), len(self.cells(divider)))
-        # A mensagem fica na coluna do arquivo, e as outras ficam em branco.
+        # The message stays in that file's column, and the others stay blank.
         self.assertEqual(["—", "—", "—", "no clip collected yet", "—", "—"], self.cells(row))
 
     def test_a_real_empty_project_writes_the_same_table(self):

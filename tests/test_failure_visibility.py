@@ -18,14 +18,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import acquisition, health, http, library, runtime
 from getbrolls.http import ProviderError
 
-skip_on_windows = unittest.skipIf(os.name == "nt", "Bits POSIX de permissão não existem no Windows")
+skip_on_windows = unittest.skipIf(os.name == "nt", "POSIX permission bits do not exist on Windows")
 
 
 # --- Item 2: http.download() must not reclassify programming bugs -----------------

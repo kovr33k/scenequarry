@@ -3136,7 +3136,7 @@
     comment.value = d.comment;
     suggestion.value = d.suggestion;
     alternative.checked = d.state === "alternative";
-    // "Outra fonte" virou esta caixinha: mesmo valor exportado, um botão a menos.
+    // "Other source" became this checkbox: same exported value, one button fewer.
     const wanted = () => (alternative.checked ? "alternative" : "changes");
     function reveal(open, asking = false) {
       fields.hidden = !open;
@@ -3146,8 +3146,8 @@
       toggle.textContent = open ? "Close comment" : comment.value ? "View comment" : "Comment";
     }
     function checkComment() {
-      // Validação na hora: o bloqueio aparece onde a pessoa escreve, não no fim —
-      // inclusive quando ela apaga o comentário de um pedido de ajuste já confirmado.
+      // Immediate validation: the block appears where the person writes, not at the end,
+      // including when they delete the comment of an already confirmed change request.
       if (!pending && !["changes", "alternative"].includes(d.state)) return;
       const empty = !comment.value.trim();
       confirm.disabled = empty;
@@ -4153,8 +4153,8 @@
     if (aiCards().length || aiRows.length) result.ai = exportAiRows();
     const save = window.GETBROLLS_SAVE;
     if (save && save.url && save.token) {
-      // Servido por `gb.py serve`: as decisões vão direto para dentro do projeto,
-      // sem passar pela pasta de Downloads nem depender de a pessoa achar o arquivo.
+      // Served by `gb.py serve`: the decisions go straight into the project, without
+      // the Downloads folder and without depending on the person finding the file.
       note("Saving to the project…");
       fetch(save.url, {
         method: "POST",
@@ -4191,7 +4191,7 @@
             note("The reference save was not confirmed; it may already be in the project. Keep this draft and retry the same request; no media package was downloaded.");
             return;
           }
-          // Servidor fora do ar ou recusa: cai no download, que nunca depende dele.
+          // Server down or refusing: fall back to the download, which never depends on it.
           note("Could not save to the project; downloaded the file instead.");
           download(result);
         });
@@ -4212,7 +4212,7 @@
     a.download = "scenequarry-review.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    // O maior buraco da jornada era aqui: a página acabava e ninguém dizia pra voltar.
+    // The biggest gap in the journey was here: the page ended and nobody said to go back.
     announce(
       "Decisions saved in scenequarry-review.json (in your Downloads folder). " +
         "Return to the chat and say where you saved the file.",
@@ -4220,10 +4220,10 @@
     );
   }
   function announce(text, path) {
-    // A região viva já nasce montada e vazia junto da barra de resumo, no load: um
-    // `role="status"` inserido no DOM já preenchido costuma não ser anunciado pelo
-    // leitor de tela. Aqui só trocamos o texto, sem `setTimeout` — o anúncio vira
-    // parte do mesmo passo do export, e o teste consegue observar o resultado.
+    // The live region is mounted empty next to the summary bar on load: a
+    // `role="status"` inserted into the DOM already filled is usually not announced by
+    // screen readers. Here we only change the text, without `setTimeout`: the announcement
+    // is part of the same export step, and the test can observe the result.
     const done = document.querySelector(".export-done");
     if (!done) return;
     done.textContent = text;

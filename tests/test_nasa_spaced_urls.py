@@ -1,12 +1,12 @@
-"""O acervo da NASA publica ids com espaço, e o fluxo inteiro quebrava por causa disso.
+"""The NASA archive publishes ids with spaces, and the whole flow broke because of it.
 
-Contra a API real, `search --provider nasa --query "Artemis I launch SLS"` devolve
-itens cujo arquivo mora em `.../Artemis I Launch 2022 CU tracking from Press Site_
-compressed~medium.mp4`. O `inspect --candidate` e o `preview` seguintes morriam em
-`http.download` com `InvalidURL: URL can't contain control characters` — e o relatório
-da busca ainda mostrava `media.kind: None`. Este teste refaz a sequência exata com a
-API e a rede dubladas: o que ele prova é que a URL sai percent-encoded e que os três
-comandos chegam ao fim.
+Against the real API, `search --provider nasa --query "Artemis I launch SLS"` returns
+items whose file lives at `.../Artemis I Launch 2022 CU tracking from Press Site_
+compressed~medium.mp4`. The following `inspect --candidate` and `preview` died in
+`http.download` with `InvalidURL: URL can't contain control characters`, and the search
+report still showed `media.kind: None`. This test repeats the exact sequence with the
+API and the network doubled: it proves that the URL goes out percent-encoded and that
+the three commands reach the end.
 """
 
 import io
@@ -16,10 +16,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _media import synth_image, synth_video
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import cli, http, providers
 from getbrolls.ledger import Ledger
@@ -64,7 +64,7 @@ def _asset_payload():
 
 
 class _Response(io.BytesIO):
-    """O mínimo que `http.download` usa de uma resposta HTTPS."""
+    """The minimum `http.download` uses from an HTTPS response."""
 
     def __init__(self, payload):
         super().__init__(payload)
@@ -116,7 +116,7 @@ class NasaSpacedUrlFlow(unittest.TestCase):
                 ["search", "--project", tmp, "--provider", "nasa", "--query", "Artemis I launch SLS", "--limit", "1"]
             )
             item = found["items"][0]
-            # A busca já entrega o arquivo utilizável e diz o que ele é.
+            # The search already delivers the usable file and says what it is.
             self.assertNotIn(" ", item["media_url"])
             self.assertIn("%20", item["media_url"])
             self.assertNotIn(" ", item["preview"]["poster_url"])
@@ -129,7 +129,7 @@ class NasaSpacedUrlFlow(unittest.TestCase):
             sheet = preview["preview"]["contact_sheet_path"]
             self.assertTrue((Path(tmp) / "brolls" / sheet).is_file(), preview)
 
-        # Nenhum pedido saiu com espaço cru, e o arquivo com id espaçado foi mesmo pedido.
+        # No request went out with a raw space, and the file with a spaced id was really requested.
         self.assertTrue(requested)
         for url in requested:
             self.assertNotIn(" ", url, requested)
@@ -139,7 +139,7 @@ class NasaSpacedUrlFlow(unittest.TestCase):
         encoded = "https://images-assets.nasa.gov/video/a%20b/a%20b~medium.mp4"
         self.assertEqual(encoded, http.encoded_url(encoded))
         self.assertEqual(encoded, http.encoded_url(http.encoded_url(encoded.replace("%20", " "))))
-        # Consulta e host ficam como estão; só o caminho é escapado.
+        # Query and host stay as they are; only the path is escaped.
         self.assertEqual(
             "https://host.example/a%20b?q=a b",
             http.encoded_url("https://host.example/a b?q=a b"),

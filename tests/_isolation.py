@@ -1,12 +1,12 @@
-"""Nenhum teste lê ou escreve a pasta pessoal real.
+"""No test reads or writes the real personal folder.
 
-`GB_HOME` aponta para um temporário por rodada, criado no primeiro import e
-apagado na saída. Quem já exportou `GB_HOME` no ambiente continua mandando —
-mas aí a pasta é dele, não a `~/.getbrolls` de verdade.
+`GB_HOME` points to a temporary folder per run, created on the first import and
+deleted on exit. Whoever already exported `GB_HOME` in the environment still decides,
+but then the folder is theirs, not the real `~/.getbrolls`.
 
-`discover -s tests` não importa `tests/__init__.py`, então cada módulo que
-toca a biblioteca (direta ou indiretamente, por `next_action`/`search`)
-importa este aqui antes de importar `getbrolls`.
+`discover -s tests` does not import `tests/__init__.py`, so every module that
+touches the library (directly or indirectly, through `next_action`/`search`)
+imports this one before importing `getbrolls`.
 """
 
 import atexit

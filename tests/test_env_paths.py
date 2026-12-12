@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _cli import run_cli
 from _paths import CLI, ROOT
 
@@ -35,7 +35,7 @@ def clean_env(**values):
 
 
 def make_executable(directory, name):
-    # Caminho real: os pins resolvem symlinks, e /var é symlink no macOS.
+    # Real path: pins resolve symlinks, and /var is a symlink on macOS.
     path = Path(directory).resolve() / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
@@ -98,7 +98,7 @@ class ExecutableOverrideTests(unittest.TestCase):
             self.assertIn("GB_FFMPEG_PATH", str(caught.exception))
             self.assertIn(missing, str(caught.exception))
 
-    @unittest.skipIf(os.name == "nt", "No Windows a executabilidade vem da extensão.")
+    @unittest.skipIf(os.name == "nt", "On Windows, executability comes from the extension.")
     def test_non_executable_path_fails(self):
         with tempfile.TemporaryDirectory() as d:
             plain = Path(d) / "ffprobe.txt"
@@ -226,7 +226,7 @@ class EnvFileVocabularyTests(unittest.TestCase):
 
 class DoctorReportTests(unittest.TestCase):
     def doctor(self, directory, **values):
-        """doctor com `.env` neutro: o `.env` do desenvolvedor não entra no teste."""
+        """doctor with a neutral `.env`: the developer's `.env` does not enter the test."""
         empty = Path(directory) / "vazio.env"
         empty.write_text("", encoding="utf-8")
         done = subprocess.run(
@@ -261,8 +261,8 @@ class DoctorReportTests(unittest.TestCase):
             self.assertEqual({}, payload["tool_paths"])
 
     def test_doctor_fix_names_the_installer_by_absolute_path(self):
-        # Só a entrada do pin inválido: ferramentas de sistema ausentes na máquina
-        # (ex.: ffmpeg num runner limpo) apontam para o gerenciador, não o instalador.
+        # Only the invalid pin's entry: system tools missing from the machine
+        # (e.g. ffmpeg on a clean runner) point to the package manager, not the installer.
         with tempfile.TemporaryDirectory() as d:
             payload = self.doctor(d, GB_VENV_PATH=str(Path(d) / "sem-venv"))
             entries = [e for e in payload["summary"]["missing"] if e["item"] == "GB_VENV_PATH"]
@@ -285,10 +285,10 @@ class DoctorReportTests(unittest.TestCase):
 
 
 class DeclaredKeys(unittest.TestCase):
-    """Toda `GB_*` lida pelo código precisa estar em `config.KEYS` e no `.env.example`.
+    """Every `GB_*` the code reads must be in `config.KEYS` and in `.env.example`.
 
-    Uma variável fora de `KEYS` faz `load_env` recusar o `.env` inteiro: a pessoa põe
-    no arquivo a variável que a documentação promete e todo comando para de rodar.
+    A variable outside `KEYS` makes `load_env` refuse the whole `.env`: the person adds
+    the variable the documentation promises and every command stops running.
     """
 
     READER = re.compile(r'(?:os\.environ\.get|os\.getenv|os\.environ\[)\(?"(GB_[A-Z0-9_]+)"')
@@ -344,18 +344,18 @@ class DeclaredKeys(unittest.TestCase):
 
 
 class BriefAndRulesOutsideTheProjectTests(unittest.TestCase):
-    """`GB_BRIEF_FILE`/`GB_RULES_FILE` podem morar em qualquer lugar da máquina."""
+    """`GB_BRIEF_FILE`/`GB_RULES_FILE` may live anywhere on the machine."""
 
     def test_init_brief_creates_the_parent_dirs_of_an_outside_path(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as vault:
-            # Fora do projeto e com duas pastas que ainda não existem.
+            # Outside the project and with two folders that do not exist yet.
             target = (Path(vault) / "clientes" / "acme" / "reel-01.md").resolve()
             result = run_cli("init-brief", "--project", tmp, env={"GB_BRIEF_FILE": str(target)})
             self.assertEqual(str(target), result["brief"])
             self.assertTrue(target.is_file())
-            # Nada foi criado na pasta do projeto: o arquivo que vale é o apontado.
+            # Nothing was created in the project folder: the file that counts is the one pointed to.
             self.assertFalse((Path(tmp) / "BRIEF.md").exists())
-            # E o `brief` lê exatamente esse arquivo.
+            # And `brief` reads exactly that file.
             report = run_cli("brief", "--project", tmp, env={"GB_BRIEF_FILE": str(target)})
             self.assertTrue(report["beats"])
 

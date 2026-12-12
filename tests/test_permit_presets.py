@@ -1,4 +1,4 @@
-"""#44: `permit --preset` escreve as condições genéricas da fonte — nunca uma licença."""
+"""#44: `permit --preset` writes the source's generic conditions, never a license."""
 
 import json
 import subprocess
@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from typing import Any
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import CLI
 
 from getbrolls.commands import PERMIT_PRESETS

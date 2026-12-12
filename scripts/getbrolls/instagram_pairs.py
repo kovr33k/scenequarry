@@ -123,7 +123,7 @@ def run(cmd: list[str], *, quiet: bool = False) -> subprocess.CompletedProcess[s
     except subprocess.CalledProcessError as exc:
         tail = stderr_tail(exc.stderr or "")
         die(f"{cmd[0]} falhou (exit {exc.returncode}): {tail}")
-        raise  # pragma: no cover - die() sempre levanta
+        raise  # pragma: no cover - die() always raises
 
 
 def sh_quote(value: str) -> str:

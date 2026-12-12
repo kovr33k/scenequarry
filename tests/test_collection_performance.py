@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import acquisition, providers, runtime
 from getbrolls.acquisition import prepare_source
@@ -265,7 +265,7 @@ class Finding21And26IndexRobustnessTests(unittest.TestCase):
             cache = Path(tmp)
             acquisition._save_index(cache, {"a": []})
             mode = stat.S_IMODE((cache / acquisition.INDEX_NAME).stat().st_mode)
-            if os.name != "nt":  # Windows não tem bits POSIX de permissão
+            if os.name != "nt":  # Windows has no POSIX permission bits
                 self.assertEqual(mode, 0o600)
 
 

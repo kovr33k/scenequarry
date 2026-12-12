@@ -1,4 +1,4 @@
-"""Brief/intake: BRIEF.md legível, validação em PT-BR e beats prontos para virar comando."""
+"""Brief/intake: readable BRIEF.md, validation and beats ready to become a command."""
 
 import copy
 import json
@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _cli import run_cli
 from _paths import ROOT, SKILLS
 
@@ -205,8 +205,8 @@ class ValidateBriefTests(unittest.TestCase):
         self.assertEqual([], conflicts)
 
     def test_user_declaration_is_refused_when_the_rules_cannot_be_read(self):
-        # RULES.md ausente/ilegível vira rules=None em brief_report: uma postura que
-        # transfere responsabilidade não pode passar por falta de arquivo para conferir.
+        # A missing or unreadable RULES.md becomes rules=None in brief_report: a posture that
+        # transfers responsibility cannot pass because there was no file to check.
         data = copy.deepcopy(VALID)
         data["rights"]["posture"] = "user_declaration"
         with self.assertRaises(ValueError) as raised:
@@ -253,7 +253,7 @@ class BeatCommandTests(unittest.TestCase):
         parser = build_parser()
         out = {}
         for name, line in commands.items():
-            if name == "note":  # prosa para o agente, não comando
+            if name == "note":  # prose for the agent, not a command
                 continue
             tokens = shlex.split(line)
             self.assertTrue(tokens[1].endswith("gb.py"), line)
@@ -266,7 +266,7 @@ class BeatCommandTests(unittest.TestCase):
             for beat in data["beats"]:
                 commands, parsed = self.parsed_commands(tmp, beat["resolved"])
                 self.assertEqual({"search", "resolve", "inspect", "preview"}, set(commands))
-                # Analisar vem antes de pré-visualizar, nessa ordem, na resposta.
+                # Inspecting comes before previewing, in that order, in the answer.
                 self.assertLess(list(commands).index("inspect"), list(commands).index("preview"))
                 self.assertEqual("inspect", parsed["inspect"].command)
                 self.assertEqual(
@@ -275,13 +275,13 @@ class BeatCommandTests(unittest.TestCase):
                 )
                 self.assertEqual("search", parsed["search"].command)
                 self.assertEqual(beat["resolved"]["intent"], parsed["search"].intent)
-                # O `--shot` prometido pelo brief precisa existir também no `search`:
-                # sem ele o candidato nunca se liga ao beat sem re-registro por URL.
+                # The `--shot` the brief promises must exist in `search` too:
+                # without it the candidate never links to the beat unless re-registered by URL.
                 self.assertEqual(beat["id"], parsed["search"].shot)
                 self.assertFalse(parsed["search"].dry_run)
                 self.assertEqual(beat["id"], parsed["resolve"].shot)
                 self.assertEqual("preview", parsed["preview"].command)
-                # Intervalo não se inventa no brief: quem vê a fonte é que o define.
+                # The brief never invents an interval: whoever watches the source defines it.
                 self.assertIsNone(parsed["preview"].start)
                 self.assertIsNone(parsed["preview"].end)
                 self.assertEqual(Path(tmp).resolve(), Path(parsed["search"].project).resolve())
@@ -337,7 +337,7 @@ class BeatProgressTests(unittest.TestCase):
 
 
 class BlockedBeatTests(unittest.TestCase):
-    """Beat travado espera um fato da pessoa; ele não é "ainda vou buscar"."""
+    """A blocked beat waits for a fact from the person; it is not "still to be searched"."""
 
     def blocked(self):
         data = copy.deepcopy(VALID)
@@ -441,7 +441,7 @@ class RejectedCandidatesDoNotCoverABeatTests(unittest.TestCase):
 
 
 class StockOnlyBeatWithoutKeyTests(unittest.TestCase):
-    """Sem chave de API o problema é o ambiente; a pergunta certa é pela chave."""
+    """Without an API key the problem is the environment; the right question is about the key."""
 
     def setUp(self):
         self.saved = {key: os.environ.pop(key, None) for key in ("PEXELS_API_KEY", "PIXABAY_API_KEY")}
@@ -487,7 +487,7 @@ class StockOnlyBeatWithoutKeyTests(unittest.TestCase):
         commands = brief_module.beat_commands("/tmp/projeto", self.resolved())
         self.assertIn("search", commands)
         self.assertIn("--provider pexels", commands["search"])
-        # Continua sem `resolve --url`: banco não tem página para colar.
+        # Still no `resolve --url`: a stock library has no page to paste.
         self.assertNotIn("resolve", commands)
 
     def test_validate_warns_without_calling_the_brief_invalid(self):
@@ -545,8 +545,8 @@ class BriefCommandTests(unittest.TestCase):
             result = run_cli("brief", "--project", tmp)
             self.assertEqual("summary", next(iter(result)))
             self.assertEqual(["line", "problems", "next"], list(result["summary"]))
-            # `next` vem da mesma escada de `status` (guidance.next_action): nenhum
-            # beat tem candidato ainda, então o passo é buscar pelo primeiro.
+            # `next` comes from the same ladder as `status` (guidance.next_action): no
+            # beat has a candidate yet, so the step is to search for the first one.
             from getbrolls.guidance import next_action
 
             self.assertTrue(result["summary"]["next"])

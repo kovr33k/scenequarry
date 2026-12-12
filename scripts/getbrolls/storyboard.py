@@ -30,10 +30,10 @@ def render_page(  # noqa: PLR0913 - page text defaults plus the beat-board switc
     options = []
 
     def image(path, label):
-        # Sem imagem, a miniatura diz o mesmo que a tarja ao lado dela: "image only".
-        # A explicação comprida vive no painel de detalhe (`rendering.source_card`),
-        # onde há espaço e onde a pessoa já parou para ler; no cartão da galeria ela
-        # quebrava o layout e repetia a tarja.
+        # Without an image, the thumbnail says the same as the label beside it: "image only".
+        # The long explanation lives in the detail panel (`rendering.source_card`), where there
+        # is room and the person has already stopped to read; on the gallery card it broke the
+        # layout and repeated the label.
         return (
             f'<img loading="lazy" src="{esc(path)}" alt="{esc(label)}">'
             if path

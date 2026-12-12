@@ -1,8 +1,8 @@
-"""Fricções da rodada cega pós-2.4: metadado no resolve, motivo do reject, copy de erro.
+"""Frictions of the post-2.4 blind round: metadata in resolve, reject reason, error copy.
 
-Cada caso aqui nasceu de um relatório de executor, não de uma hipótese: o candidato
-de TikTok que entrava sem canal nem duração, o `reject` que anunciava uma revisão
-inexistente, o erro de tamanho que mandava ler as regras editoriais.
+Each case here came from an executor's report, not from a hypothesis: the TikTok
+candidate that entered without channel or duration, the `reject` that announced a
+nonexistent revision, the size error that told people to read the editorial rules.
 """
 
 import json
@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import ClassVar
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import ROOT, SKILLS
 
 from getbrolls import social
@@ -25,7 +25,7 @@ from getbrolls.runtime import audited
 TIKTOK = "https://www.tiktok.com/@kovr33k/video/7312345678901234567"
 YOUTUBE = "https://www.youtube.com/watch?v=abcdefghijk"
 
-# O que o `--dump-single-json` do yt-dlp devolve para um post público de TikTok.
+# What yt-dlp's `--dump-single-json` returns for a public TikTok post.
 TIKTOK_JSON = {
     "id": "7312345678901234567",
     "title": "Como eu corto b-roll em 3 minutos",
@@ -59,7 +59,7 @@ def resolve_args(project, url, **extra):
 
 
 class ResolveFillsRemoteMetadata(unittest.TestCase):
-    """C2 pede título, canal e duração; o candidato precisa trazê-los do resolve."""
+    """C2 asks for title, channel and duration; the candidate must bring them from resolve."""
 
     def stub(self, payload=TIKTOK_JSON):
         return patch.object(social, "run", return_value=(json.dumps(payload), []))
@@ -71,7 +71,7 @@ class ResolveFillsRemoteMetadata(unittest.TestCase):
         self.assertEqual("Engenheiro de Vídeo", item["creator"]["name"])
         self.assertEqual("@kovr33k", item["creator"]["handle"])
         self.assertEqual(47.0, item["media"]["duration_s"])
-        # O título genérico de antes não pode sobreviver ao preenchimento.
+        # The earlier generic title must not survive the fill.
         self.assertNotIn("TikTok · ", item["title"])
 
     def test_a_youtube_url_is_filled_the_same_way(self):
@@ -89,7 +89,7 @@ class ResolveFillsRemoteMetadata(unittest.TestCase):
         self.assertEqual(5400.0, item["media"]["duration_s"])
 
     def test_a_page_that_refuses_metadata_still_registers_the_url(self):
-        """Metadado é bônus; perder o candidato por causa dele seria pior que o vazio."""
+        """Metadata is a bonus; losing the candidate over it would be worse than the blank."""
         from getbrolls.http import ProviderError
 
         with (
@@ -121,7 +121,7 @@ class ResolveFillsRemoteMetadata(unittest.TestCase):
 
 
 class RejectReason(unittest.TestCase):
-    """O porquê do descarte fica gravado; a revisão inexistente não é anunciada."""
+    """The reason for the discard is recorded; the nonexistent revision is not announced."""
 
     def candidate(self, **extra):
         item = {"approval": {"status": "pending"}, "state": "awaiting_approval", "id": "local:a"}
@@ -196,7 +196,7 @@ class RejectReason(unittest.TestCase):
 
 
 class DownloadLimitCopy(unittest.TestCase):
-    """O teto de download é transporte, não regra editorial: a mensagem tem que dizer isso."""
+    """The download limit is transport, not an editorial rule: the message has to say so."""
 
     def message(self):
         from getbrolls.http import ProviderError, download
@@ -240,7 +240,7 @@ class DownloadLimitCopy(unittest.TestCase):
 
 
 class FormatConflictIsActionable(unittest.TestCase):
-    """O conflito de formato é um default desalinhado, não um brief inválido."""
+    """The format conflict is a misaligned default, not an invalid brief."""
 
     def conflict(self):
         from test_brief import VALID
@@ -285,7 +285,7 @@ class FormatConflictIsActionable(unittest.TestCase):
 
 
 class StillBeatsAskForImages(unittest.TestCase):
-    """Beat de foto não vai para o YouTube: ele pede imagem a um acervo de imagem."""
+    """A photo beat does not go to YouTube: it asks an image archive for an image."""
 
     def beat(self, target, sources=("youtube", "commons", "nasa")):
         return {
@@ -337,7 +337,7 @@ class StillBeatsAskForImages(unittest.TestCase):
 
 
 class SearchCarriesDuration(unittest.TestCase):
-    """C2 lista duração; ela tem que sobreviver à busca, inclusive com `--shot`."""
+    """C2 lists duration; it has to survive the search, including with `--shot`."""
 
     def rows(self):
         from getbrolls.models import candidate
@@ -385,7 +385,7 @@ class SearchCarriesDuration(unittest.TestCase):
 
 
 class ReleaseNotesCoverTheWave(unittest.TestCase):
-    """A onda herdada fica no arquivo de evidências, fora das releases atuais."""
+    """The inherited wave stays in the evidence file, outside the current releases."""
 
     def history(self):
         return (ROOT / "docs/archive/quality-evidence-through-2026-10-07.md").read_text(encoding="utf-8")
@@ -425,7 +425,7 @@ class ReleaseNotesCoverTheWave(unittest.TestCase):
         self.assertIn("[current status](../QUALITY.md)", text)
         self.assertIn("16 casos", text)
         self.assertIn("Rodada cega completa e onda pós-rodada", text)
-        # As três guardas continuam declaradas como intocadas.
+        # The three guards are still declared as untouched.
         for guard in ("require_fetch", "signature", "validate_manifest"):
             self.assertIn(guard, text)
 
@@ -433,7 +433,7 @@ class ReleaseNotesCoverTheWave(unittest.TestCase):
         text = (ROOT / "eval/README.md").read_text(encoding="utf-8")
         self.assertIn("16 cases", text)
         self.assertIn("Process state", text)
-        # O juiz é quem escreve as métricas; esta nota é só de processo.
+        # The judge writes the metrics; this note is only about process.
         self.assertIn("The per-beat scores, the metrics and each case's verdict belong to the judge", text)
 
     def test_the_corpus_really_has_sixteen_cases(self):
@@ -442,7 +442,7 @@ class ReleaseNotesCoverTheWave(unittest.TestCase):
 
 
 class BriefAndStatusNameTheSameNextStep(unittest.TestCase):
-    """Dois comandos, um projeto, um próximo passo: `brief` não pode discordar do `status`."""
+    """Two commands, one project, one next step: `brief` must not disagree with `status`."""
 
     def project(self, tmp, brief_data):
         from test_brief import write_brief
@@ -450,7 +450,7 @@ class BriefAndStatusNameTheSameNextStep(unittest.TestCase):
         from getbrolls.models import candidate, set_segment
 
         ledger = Ledger(tmp)
-        # Um item com prévia e sem decisão: é ele que trava o fluxo nos dois comandos.
+        # One item with a preview and no decision: it is what blocks the flow in both commands.
         item = candidate("local", "a", "Esperando decisão")
         set_segment(item, 0, 1)
         item["preview"]["contact_sheet_path"] = "previews/a.jpg"
@@ -459,7 +459,7 @@ class BriefAndStatusNameTheSameNextStep(unittest.TestCase):
         return ledger
 
     def both(self, tmp):
-        """`brief.summary.next` e `status.summary.do` do mesmo projeto."""
+        """`brief.summary.next` and `status.summary.do` of the same project."""
         from getbrolls.commands import _flow_state, brief_report
         from getbrolls.guidance import next_action
 
@@ -479,7 +479,7 @@ class BriefAndStatusNameTheSameNextStep(unittest.TestCase):
             brief_next, do = self.both(tmp)
         self.assertEqual("approve", do["step"])
         self.assertEqual(do["for_human"], brief_next)
-        # A regressão em uma frase: o `brief` mandava buscar o beat vazio.
+        # The regression in one sentence: `brief` told people to search for the empty beat.
         self.assertNotIn("vou buscar por ele", brief_next)
         self.assertNotIn("abertura", brief_next)
 
@@ -497,7 +497,7 @@ class BriefAndStatusNameTheSameNextStep(unittest.TestCase):
 
 
 class BlockedBriefNeverSaysGoAhead(unittest.TestCase):
-    """Brief com todos os beats travados não é um brief pronto para buscar."""
+    """A brief with every beat blocked is not a brief ready to search."""
 
     def all_blocked(self, count=3):
         from test_brief import VALID
@@ -551,7 +551,7 @@ class BlockedBriefNeverSaysGoAhead(unittest.TestCase):
 
 
 class EveryBlockedBeatIsAskedAtOnce(unittest.TestCase):
-    """A pessoa responde uma vez: a mensagem lista todos os travados, não só o primeiro."""
+    """The person answers once: the message lists every blocked beat, not just the first."""
 
     def beats(self, count):
         return [{"id": f"beat-{i}", "reason": f"Falta o fato {i}.", "target": "alvo"} for i in range(count)]
@@ -606,7 +606,7 @@ class EveryBlockedBeatIsAskedAtOnce(unittest.TestCase):
 
 
 class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
-    """A faixa `pt` traduzida não é a fala da fonte; o aviso saía invertido por isso."""
+    """The translated `pt` track is not the source's speech; the notice came out inverted because of it."""
 
     ORIGINAL_EN: ClassVar = {"subtitle_langs": ["pt", "en-orig"], "original_lang": "en-orig"}
 
@@ -614,7 +614,7 @@ class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
         from getbrolls.inspecting import source_language
 
         self.assertEqual("en", source_language(self.ORIGINAL_EN))
-        # Sem o campo explícito, o sufixo `-orig` resolve sozinho.
+        # Without the explicit field, the `-orig` suffix settles it alone.
         self.assertEqual("en", source_language({"subtitle_langs": ["pt", "en-orig"]}))
 
     def test_an_english_query_on_an_english_source_is_not_warned(self):
@@ -633,7 +633,7 @@ class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
         )
 
     def test_the_old_inverted_warning_is_gone(self):
-        """A regressão literal do relatório: "legenda em PT" para uma query em EN."""
+        """The report's literal regression: "captions in PT" for a query in EN."""
         from getbrolls.commands import inspect_warnings
 
         for query in (
@@ -653,7 +653,7 @@ class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
         self.assertEqual([], inspect_warnings(ambiguous, "o trecho em que ele fala do lançamento"))
 
     def test_the_probe_reports_the_original_track(self):
-        """`probe_remote` precisa entregar o campo, senão o detector não tem o que ler."""
+        """`probe_remote` must deliver the field, or the detector has nothing to read."""
         from getbrolls import social
 
         payload = {
@@ -667,7 +667,7 @@ class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
 
 
 class ResolveExposesTheSameFlatFieldsAsSearch(unittest.TestCase):
-    """C2 lê os dois comandos do mesmo jeito: título, canal, duração."""
+    """C2 reads both commands the same way: title, channel, duration."""
 
     def resolved(self):
         with (
@@ -689,7 +689,7 @@ class ResolveExposesTheSameFlatFieldsAsSearch(unittest.TestCase):
         self.assertEqual(item["media"]["duration_s"], item["duration_s"])
 
     def test_the_shortcuts_stay_out_of_the_manifest(self):
-        """Atalho é da resposta; o manifesto guarda `creator.name` e `media.duration_s`."""
+        """The shortcut belongs to the answer; the manifest keeps `creator.name` and `media.duration_s`."""
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(social, "run", return_value=(json.dumps(TIKTOK_JSON), [])):
                 audited(resolve_args(tmp, TIKTOK), execute)

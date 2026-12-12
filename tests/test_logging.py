@@ -13,10 +13,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _cli import run_cli
-from _paths import CLI, ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import CLI, ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import logs
 
@@ -129,7 +129,7 @@ class ReadOnlyCommandTests(unittest.TestCase):
 class FileModeAndRotationTests(unittest.TestCase):
     """(f) 0600 on POSIX; rotation keeps up to 3 backups."""
 
-    @unittest.skipIf(os.name == "nt", "permissões POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
     def test_log_file_is_created_0600(self):
         with tempfile.TemporaryDirectory() as tmp:
             done = _raw_run("init-rules", project=tmp)
@@ -254,7 +254,7 @@ class ConfigureRobustnessTests(unittest.TestCase):
             finally:
                 logs._degrade()
 
-    @unittest.skipIf(os.name == "nt", "permissões POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
     def test_unwritable_directory_never_raises(self):
         with tempfile.TemporaryDirectory() as tmp:
             locked = Path(tmp) / "locked"
@@ -268,7 +268,7 @@ class ConfigureRobustnessTests(unittest.TestCase):
                 locked.chmod(0o700)
                 logs._degrade()
 
-    @unittest.skipIf(os.name == "nt", "permissões POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
     def test_status_still_succeeds_when_the_project_is_unwritable(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "proj"

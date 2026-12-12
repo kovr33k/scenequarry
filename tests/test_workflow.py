@@ -8,7 +8,7 @@ from typing import Any
 from unittest.mock import patch
 
 from _media import synth_video
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls.config import load_env, settings
 from getbrolls.ledger import Ledger
@@ -66,8 +66,8 @@ class WorkflowTests(unittest.TestCase):
             path = Path(d) / "review.json"
             payload["items"][1]["signature"] = "stale"
             path.write_text(json.dumps(payload), encoding="utf-8")
-            # Importação parcial (#44): o trecho que mudou é pulado com o motivo, e
-            # só ele — o outro segue valendo, porque a decisão humana dele continua de pé.
+            # Partial import (#44): the segment that changed is skipped with the reason, and
+            # only that one; the other still counts, because its human decision still stands.
             result = import_review(ledger, path, "Human")
             self.assertEqual(1, result["imported"])
             self.assertEqual(
@@ -143,7 +143,7 @@ if __name__ == "__main__":
 class ContactSheetTests(unittest.TestCase):
     """The CLI contact sheet mirrors gb_contact.sh: padded grid, cell times, labels when possible."""
 
-    # Preenchido pelo fake de ffmpeg antes do diretório temporário sumir.
+    # Filled by the fake ffmpeg before the temporary directory disappears.
     banner_text = ""
 
     def make_source(self, root, seconds=4):

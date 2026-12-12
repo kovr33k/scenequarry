@@ -1,9 +1,9 @@
-"""Smoke de triggering: a description do SKILL.md cobre as palavras que a
-pessoa realmente usa.
+"""Triggering smoke test: the SKILL.md description covers the words people
+really use.
 
-Não simula o roteador de skills — só garante que, para cada frase típica do
-corpus, a palavra-gatilho dela está escrita na description. Sem isso, o melhor
-fluxo do mundo nunca chega a rodar.
+It does not simulate the skill router; it only guarantees that, for each typical
+phrase of the corpus, its trigger word is written in the description. Without that,
+the best flow in the world never gets to run.
 """
 
 import re

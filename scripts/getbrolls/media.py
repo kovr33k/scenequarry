@@ -112,7 +112,7 @@ def _drawtext_cache_path(ffmpeg_path):
     return _cache_dir() / f"drawtext-{key}.json"
 
 
-# Fontes TrueType habituais por sistema; GB_FONT_FILE sempre vence.
+# Usual TrueType fonts per system; GB_FONT_FILE always wins.
 DEFAULT_FONTS = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",

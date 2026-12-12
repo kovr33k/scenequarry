@@ -1,4 +1,4 @@
-"""Biblioteca global: ponteiro editorial entre projetos, nunca licença nem aprovação."""
+"""Global library: an editorial pointer across projects, never a license or an approval."""
 
 import json
 import os
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
 import _isolation
 from _cli import run_cli
 from _paths import ROOT
@@ -62,7 +62,7 @@ class LibraryTests(LibraryBase):
     def test_the_index_is_written_atomically_and_private(self):
         library.learn_query("foguete decolando", "youtube", "hit")
         path = library.index_path()
-        if os.name != "nt":  # Windows não tem bits POSIX de permissão
+        if os.name != "nt":  # Windows has no POSIX permission bits
             self.assertEqual(0o600, stat.S_IMODE(path.stat().st_mode))
         self.assertFalse(list(path.parent.glob("*.tmp")))
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -74,7 +74,7 @@ class LibraryTests(LibraryBase):
         answer = library.learn_query("foguete decolando", "youtube", "miss", note="Só resultados de simulação.")
         note = library.library_dir() / answer["entry"]["note"]
         self.assertIn("simulação", note.read_text(encoding="utf-8"))
-        if os.name != "nt":  # Windows não tem bits POSIX de permissão
+        if os.name != "nt":  # Windows has no POSIX permission bits
             self.assertEqual(0o600, stat.S_IMODE(note.stat().st_mode))
 
     def test_off_disables_reading_and_writing(self):
@@ -299,17 +299,17 @@ class LibraryCommandTests(LibraryBase):
 
 
 class IsolationIsStructural(unittest.TestCase):
-    """`tests/_isolation.py` era convenção: seis módulos importavam, o resto contava com a sorte.
+    """`tests/_isolation.py` was a convention: six modules imported it, the rest relied on luck.
 
-    `discover -s tests` não importa `tests/__init__.py`, e unittest não tem hook de
-    sessão, então não dá para pôr isso num lugar só. O que dá é garantir por teste:
-    todo módulo que chega na biblioteca, na escada ou na CLI — direta ou
-    indiretamente — importa `_isolation` antes, e nenhuma rodada toca `~/.getbrolls`.
+    `discover -s tests` does not import `tests/__init__.py`, and unittest has no session
+    hook, so this cannot live in a single place. What can be done is to guarantee it by
+    test: every module that reaches the library, the ladder or the CLI, directly or
+    indirectly, imports `_isolation` first, and no run touches `~/.getbrolls`.
     """
 
-    # `import execute`/`import main` pegam o caso de `execute`/`cli.main` entrarem só
-    # como referência (ex.: `audited(args, execute)`), sem "execute(" literal no texto;
-    # `load_rules` é o próprio ponto que lê `~/.getbrolls/RULES.md` em `rules.py`.
+    # `import execute`/`import main` catch `execute`/`cli.main` entering only as a
+    # reference (e.g. `audited(args, execute)`), with no literal "execute(" in the text;
+    # `load_rules` is the very place that reads `~/.getbrolls/RULES.md` in `rules.py`.
     REACHES_HOME = re.compile(
         r"\blibrary\b|\bguidance\b|next_action|commands\.execute|\bexecute\(|run_cli|gb\.py"
         r"|load_rules|import execute\b|from getbrolls\.cli import main\b"

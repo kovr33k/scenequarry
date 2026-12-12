@@ -20,8 +20,8 @@ def safe_preview_url(value):
     return None
 
 
-# Três botões: "outra fonte" virou opção dentro de "Request changes" — o valor exportado
-# (`alternative`) continua o mesmo, só o caminho até ele ficou mais curto.
+# Three buttons: "other source" became an option inside "Request changes". The exported value
+# (`alternative`) is unchanged; only the way to reach it got shorter.
 REVIEW_PANEL = (
     '<section class="review-panel"><h2>Does this clip work?</h2>'
     '<div class="review-actions">'
@@ -95,7 +95,7 @@ def source_card(c, source, sheet, poster, esc):
         "permitted": "permission recorded",
         "restricted": "restricted use",
     }.get(c["rights"]["status"], c["rights"]["status"])
-    # O id é um hash: fica no title, fora do lugar nobre do card.
+    # The id is a hash: it goes in the title attribute, not in the card's prime spot.
     details = [
         f"<strong>{esc(c['title'])}</strong>",
         f'<code title="Internal clip ID">{esc(c["id"])}</code>',
@@ -544,7 +544,7 @@ def render(ledger, *, ready_only=False):
                 "poster": None,
                 "time": segment_label(c),
                 "status": c["state"],
-                # A fala já está no painel de material como balão; nada a repetir.
+                # The narration is already a bubble in the material panel; nothing to repeat.
                 "narration": None,
             }
         )

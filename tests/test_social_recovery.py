@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import ROOT
 
 from getbrolls import providers
@@ -169,7 +169,7 @@ class RemotePreviewTests(unittest.TestCase):
 
 
 class HelperRuntimeTests(unittest.TestCase):
-    @unittest.skipIf(os.name == "nt", "Helpers Bash são opcionais no Windows nativo.")
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
     def test_original_helper_enables_node_without_deno(self):
         import shutil
         import subprocess
@@ -196,7 +196,7 @@ class HelperRuntimeTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("--js-runtimes\nnode\n", result.stdout)
 
-    @unittest.skipIf(os.name == "nt", "Helpers Bash são opcionais no Windows nativo.")
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
     def test_contact_helper_uses_portable_mktemp_and_linux_font(self):
         import shutil
         import subprocess

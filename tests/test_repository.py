@@ -6,17 +6,17 @@ import subprocess
 import unicodedata
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import ROOT
 
-# Caminho local de máquina: Unix (/Users, /home, com usuário maiúsculo ou não) e
-# Windows (C:\Users\...), mais o marcador do worktree temporário do agente.
+# Local machine path: Unix (/Users, /home, with or without an uppercase user) and
+# Windows (C:\Users\...), plus the marker of the agent's temporary worktree.
 LOCAL_PATH_PATTERN = re.compile(
     r"/Users/[A-Za-z0-9._-]+/|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+|/private/tmp/[A-Za-z0-9]|/home/[A-Za-z0-9._-]+/|claude-501"
 )
 
-# Extensões varridas pela procura de caminho local dentro do conteúdo rastreado.
+# Extensions scanned when looking for a local path inside tracked content.
 LOCAL_PATH_SCAN_SUFFIXES = (
     ".md",
     ".py",
@@ -43,7 +43,7 @@ def github_slug(heading):
     return value.replace(" ", "-")
 
 
-# Destinos que o hub de AGENTS.md precisa rotear: um por público/finalidade.
+# Destinations the AGENTS.md hub must route: one per audience or purpose.
 HUB_TARGETS = (
     "SKILL.md",
     "skills/scenequarry/SKILL.md",
@@ -59,7 +59,7 @@ HUB_TARGETS = (
     "references/visual-routes.md",
 )
 
-# Acionamento por agente: o hub nomeia o comando real de cada instalação.
+# Per-agent invocation: the hub names each installation's real command.
 HUB_INVOCATIONS = (
     "$scenequarry",
     "/scenequarry",
@@ -173,8 +173,8 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertIn("gen_skill_mirror.py --check", workflow)
 
     def test_quality_stack_is_configured_and_runs_in_ci(self):
-        # Lint e type check são parte do contrato de contribuição: config versionada,
-        # ferramentas pinadas e a mesma bateria no job Windows do CI.
+        # Lint and type check are part of the contribution contract: versioned config,
+        # pinned tools and the same battery in the CI Windows job.
         config = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         for marker in ("[tool.ruff]", "[tool.pyright]", "line-length = 120", 'pythonVersion = "3.11"'):
             self.assertIn(marker, config, marker)
@@ -194,8 +194,8 @@ class RepositoryDocumentationTests(unittest.TestCase):
         powershell = ROOT / "scripts/check.ps1"
         self.assertTrue(shell.is_file())
         self.assertTrue(powershell.is_file())
-        # No Windows o `bash` que existe é o do WSL/Git Bash, que nem sempre entende
-        # um caminho `D:\...`: o CI usa Git Bash com caminhos relativos no Windows.
+        # On Windows the available `bash` is WSL's or Git Bash, which does not always understand
+        # a `D:\...` path: CI uses Git Bash with relative paths on Windows.
         if os.name != "nt" and shutil.which("bash"):
             parsed = subprocess.run(
                 ["bash", "-n", str(shell)],
@@ -229,8 +229,8 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertIn("scripts/check.sh", contributing)
 
     def test_delivery_has_no_parallel_artifact_or_reference_trees(self):
-        # `references/` é a pasta oficial de copy do plugin desde a 2.4; o que segue
-        # proibido é uma segunda árvore de entrega ou um `reference/` no singular.
+        # `references/` is the plugin's official copy folder since 2.4; what stays
+        # forbidden is a second delivery tree or a singular `reference/`.
         for name in ("artifacts", "dist", "reference", "broll", "instagram"):
             self.assertFalse((ROOT / name).exists(), name)
         names = {p.name for p in (ROOT / "references").iterdir() if p.is_file()}
@@ -329,9 +329,9 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertIn(command, template, command)
 
     def test_no_internal_working_material_is_tracked(self):
-        """Planos, discovery e estado de agente são material de trabalho, não
-        parte da skill pública: ficam fora do repositório e do .gitignore para
-        dentro. O que é rastreado também não pode citar caminho de máquina."""
+        """Plans, discovery and agent state are working material, not part of
+        the public skill: they stay out of the repository and inside .gitignore.
+        What is tracked must not cite a machine path either."""
         tracked = (
             subprocess.run(
                 ["git", "ls-files", "-z"],
@@ -357,19 +357,19 @@ class RepositoryDocumentationTests(unittest.TestCase):
         ignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
         for prefix in forbidden_prefixes:
             self.assertIn(prefix, ignore, f".gitignore sem {prefix}")
-        # Caminho real de máquina, não o exemplo `/Users/...` da regra em AGENTS.md.
+        # A real machine path, not the `/Users/...` example from the rule in AGENTS.md.
         for path in tracked:
             if path == "tests/test_repository.py":
-                continue  # o próprio padrão
+                continue  # the pattern itself
             if not path or not path.endswith(LOCAL_PATH_SCAN_SUFFIXES):
                 continue
             text = (ROOT / path).read_text(encoding="utf-8", errors="replace")
             self.assertIsNone(LOCAL_PATH_PATTERN.search(text), f"caminho local em {path}")
 
     def test_local_path_pattern_catches_windows_and_uppercase_user_dirs(self):
-        """Regressão do regex endurecido: cobre caminho do Windows e usuário
-        com maiúscula, sem depender de `git ls-files` — a asserção é sobre o
-        padrão em si. Exemplos sintéticos, não caminhos reais de máquina."""
+        """Regression of the hardened regex: covers a Windows path and a user with
+        an uppercase letter, without depending on `git ls-files`; the assertion is
+        about the pattern itself. Synthetic examples, not real machine paths."""
         matching_samples = (
             r"C:\Users\Foo\projeto\notas.md",
             "/Users/Fulano/workspace/nota.md",
@@ -399,18 +399,18 @@ class RepositoryDocumentationTests(unittest.TestCase):
             "--verify-tag",
             "--notes-file",
             "CHANGELOG notes",
-            # O portão antes de publicar é o preflight, chamado contra a
-            # árvore já checada (na tag push, é o próprio commit da tag):
-            # versão coerente, docs e suíte offline ficam dentro dele
-            # (tests/test_repository.py::PreflightTests confere o script em si).
+            # The gate before publishing is the preflight, called against the
+            # already checked tree (on a tag push, the tag's own commit):
+            # coherent version, docs and the offline suite live inside it
+            # (tests/test_repository.py::PreflightTests checks the script itself).
             "./scripts/preflight.ps1",
             '-Version "$env:VERSION"',
             "-CiRepository",
             "--prerelease",
         ):
             self.assertIn(marker, release, marker)
-        # Disparo manual validaria um commit diferente da tag publicada;
-        # só o push de tag pode acionar o release.
+        # A manual dispatch would validate a commit other than the published tag;
+        # only the tag push may trigger the release.
         self.assertNotIn("workflow_dispatch", release)
         self.assertNotIn("ubuntu-latest", release)
         self.assertNotIn("bash scripts/preflight.sh", release)

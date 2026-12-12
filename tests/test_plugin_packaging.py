@@ -3,8 +3,8 @@ import re
 import subprocess
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import ROOT
 
 from getbrolls import __version__
@@ -95,7 +95,7 @@ class SetupCommandTests(unittest.TestCase):
             self.assertIn(marker, body, f"passo ausente no comando de setup: {marker}")
 
     def test_every_command_is_discoverable(self):
-        """Todo comando do plugin traz name/description e roda pela raiz do plugin."""
+        """Every plugin command carries name/description and runs from the plugin root."""
         expected = {
             "scenequarry-setup",
             "scenequarry-brief",
@@ -125,7 +125,7 @@ class SetupCommandTests(unittest.TestCase):
             '"${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" import-review --by',
             "127.0.0.1:8767/review.html",
         ):
-            self.assertIn(marker, body, f"passo ausente no comando de revisão: {marker}")
+            self.assertIn(marker, body, f"step missing from the review command: {marker}")
         self.assertNotIn("--file", body.split("import-review --by")[1].split("\n")[0])
 
     def test_plugin_manifest_needs_no_commands_key(self):
@@ -134,7 +134,7 @@ class SetupCommandTests(unittest.TestCase):
 
 
 class ReferencesTests(unittest.TestCase):
-    """`references/` viaja com o plugin: é de onde o agente tira a copy pronta."""
+    """`references/` travels with the plugin: it is where the agent takes ready-made copy from."""
 
     EXPECTED = (
         "response-templates.md",
@@ -172,7 +172,7 @@ class ReferencesTests(unittest.TestCase):
             self.assertIn(marker, body, f"procedimento do Instagram perdeu: {marker}")
 
     def test_every_reference_states_the_path_convention(self):
-        """Cada reference é lida sozinha: a regra de caminho vai em cada uma."""
+        """Each reference is read on its own: the path rule goes in every one."""
         for name in ("providers.md", "instagram.md", "rights.md", "visual-routes.md"):
             body = (REFERENCES / name).read_text(encoding="utf-8")
             self.assertIn("absolute path of the skill installation", body, name)

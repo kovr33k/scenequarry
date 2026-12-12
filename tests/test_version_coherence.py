@@ -14,8 +14,8 @@ import subprocess
 import sys
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import ROOT
 
 from getbrolls import __version__
@@ -52,14 +52,14 @@ class VersionCoherenceTest(unittest.TestCase):
 
     def test_skill_md_metadata_version(self):
         match = re.search(r'metadata:\s*\n\s*version:\s*"(\d+\.\d+\.\d+)"', _text("SKILL.md"))
-        self.assertIsNotNone(match, "metadata.version não encontrado em SKILL.md")
+        self.assertIsNotNone(match, "metadata.version not found in SKILL.md")
         assert match is not None
         self.assertEqual(match.group(1), __version__)
 
     def test_skill_mirror_md_metadata_version(self):
         text = _text("skills/scenequarry/SKILL.md")
         match = re.search(r'metadata:\s*\n\s*version:\s*"(\d+\.\d+\.\d+)"', text)
-        self.assertIsNotNone(match, "metadata.version não encontrado no espelho")
+        self.assertIsNotNone(match, "metadata.version not found in the mirror")
         assert match is not None
         self.assertEqual(match.group(1), __version__)
 
@@ -67,7 +67,7 @@ class VersionCoherenceTest(unittest.TestCase):
         text = _text("README.md")
         url_match = re.search(r"badge/version-(\d+\.\d+\.\d+)-blue", text)
         alt_match = re.search(r'alt="Version (\d+\.\d+\.\d+)"', text)
-        self.assertIsNotNone(url_match, "badge de versão não encontrado em README.md")
+        self.assertIsNotNone(url_match, "version badge not found in README.md")
         assert url_match is not None
         self.assertIsNotNone(alt_match, "alt de versão não encontrado em README.md")
         assert alt_match is not None

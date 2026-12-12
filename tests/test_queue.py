@@ -1,4 +1,4 @@
-"""Fila com ritmo: `queue` nunca dorme, respeita tetos por hora/dia e registra cooldown."""
+"""Paced queue: `queue` never sleeps, respects hour/day limits and records the cooldown."""
 
 import json
 import os
@@ -12,9 +12,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-from _paths import CLI, ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+from _paths import CLI, ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import queue
 from getbrolls.cli import SUMMARIES, build_parser
@@ -119,7 +119,7 @@ class QueueStateTests(unittest.TestCase):
         self.assertEqual("instagram:ABC123xyz", first["item"]["id"])
         self.assertEqual(0, first["wait_seconds"])
         self.assertEqual("active", first["item"]["status"])
-        # Repetir sem marcar devolve o mesmo item ativo, sem reiniciar o relógio.
+        # Repeating without marking returns the same active item, without restarting the clock.
         same = queue.next_item(data, at=T0 + timedelta(seconds=1), rng=rng(0.0))
         self.assertEqual("instagram:ABC123xyz", same["item"]["id"])
         queue.mark(data, "instagram:ABC123xyz", "done", at=T0 + timedelta(seconds=10))
@@ -129,7 +129,7 @@ class QueueStateTests(unittest.TestCase):
         self.assertEqual((T0 + timedelta(seconds=45)).isoformat(), early["resume_at"])
         later = queue.next_item(data, at=T0 + timedelta(seconds=45), rng=rng(1.0))
         self.assertEqual("instagram:DEF456uvw", later["item"]["id"])
-        # O sorteio vale para o próximo intervalo: 120 s a partir deste retorno.
+        # The draw applies to the next interval: 120 s from this return.
         state = data["providers"]["instagram"]
         self.assertEqual((T0 + timedelta(seconds=45)).isoformat(), state["last_action_at"])
         self.assertEqual((T0 + timedelta(seconds=165)).isoformat(), state["next_allowed_at"])
@@ -212,8 +212,8 @@ class QueueStateTests(unittest.TestCase):
             self.assertEqual(until, report["providers"]["instagram"]["next_allowed_at"])
 
     def test_record_cooldown_stamps_active_items_at_now_not_at_cooldown_until(self):
-        # Achado 56: gravar finished_at=cooldown["until"] (futuro) inflava as contagens
-        # de hora/dia; o item falhou agora, não daqui a 30 min.
+        # Finding 56: writing finished_at=cooldown["until"] (in the future) inflated the hour/day
+        # counts; the item failed now, not 30 min from now.
         with tempfile.TemporaryDirectory() as tmp:
             path = queue.queue_path(tmp)
             data = queue.empty_state()

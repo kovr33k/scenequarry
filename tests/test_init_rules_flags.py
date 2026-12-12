@@ -1,14 +1,14 @@
-"""`init-rules` preenche o bloco JSON pelo chat, sem exigir edição manual do arquivo."""
+"""`init-rules` fills the JSON block through chat, without requiring a manual file edit."""
 
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls.rules import load_rules
 
@@ -16,7 +16,7 @@ TEXT = "Sou responsável pelos materiais que escolhi para este vídeo."
 
 
 class VideoFormatFlagTests(unittest.TestCase):
-    """#17: o conflito brief×rules mandava rodar `init-rules --force`, que não mudava o formato."""
+    """#17: the brief×rules conflict told people to run `init-rules --force`, which kept the format."""
 
     def test_format_sets_video_format_on_a_new_file(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,12 +1,12 @@
-"""Declaração de responsabilidade dita no chat, sem edição manual de RULES.md."""
+"""Responsibility declaration given in chat, without a manual edit of RULES.md."""
 
 import tempfile
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, set_segment

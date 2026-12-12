@@ -1,6 +1,6 @@
-# Configuração das ferramentas de qualidade (dev-only).
-# O runtime da CLI continua sem dependência nenhuma: ruff e pyright são
-# instalados só por quem desenvolve, via requirements-dev.txt.
+# Configuration of the quality tools (dev-only).
+# The CLI runtime still has no dependency at all: ruff and pyright are
+# installed only by developers, through requirements-dev.txt.
 
 [tool.ruff]
 line-length = 120
@@ -43,37 +43,36 @@ select = [
     "PLC",
     "PLR",
 ]
-# `ruff format` já mantém o código em 120 colunas. O que sobra de E501 são
-# literais que não podem ser quebrados sem mudar o que a pessoa lê: mensagens
-# em português e os templates HTML do Storyboard.
-# RUF001/RUF002/RUF003: este projeto usa travessão, "×" e espaço fino de propósito
-# em mensagens e docs para quem lê em português; não são erros de digitação.
-# PLC0415: comandos de produção importam sob demanda de propósito, para o
-# start-up continuar rápido e para evitar ciclo de import (runtime↔logs,
-# runtime↔http, rules↔queue…); nos testes o import fica dentro do teste que
-# precisa do módulo para que `_isolation`/`_paths` rodem antes.
+# `ruff format` already keeps the code within 120 columns. The remaining E501 are
+# literals that cannot be broken without changing what the person reads: messages
+# and the Storyboard's HTML templates.
+# RUF001/RUF002/RUF003: this project uses dashes, "×" and thin spaces on purpose
+# in messages and docs; they are not typos.
+# PLC0415: production commands import on demand on purpose, to keep start-up fast
+# and avoid import cycles (runtime↔logs, runtime↔http, rules↔queue…); in the tests
+# the import stays inside the test that needs the module, so that
+# `_isolation`/`_paths` run first.
 ignore = ["E501", "RUF001", "RUF002", "RUF003", "PLC0415"]
 
 [tool.ruff.lint.per-file-ignores]
-# Os testes inserem `scripts/` em sys.path antes de importar `getbrolls`;
-# o import depois do código é intencional, não desleixo. S101: assert é o
-# próprio mecanismo de checagem dos testes. S105/S311: nomes/valores como
-# "secret"/"SECRET_TITLE" e `random` nos testes são fixtures deliberadas
-# (dado de teste ou pacing), nunca segredo real ou uso criptográfico. S108:
-# caminhos literais "/tmp/..." são placeholders de fixture, nunca escrita
-# real em disco. S310: os testes chamam `urlopen` direto contra o servidor
-# local (127.0.0.1) que eles mesmos sobem, não contra entrada externa. S603/
-# S607: os testes chamam ffmpeg/ffprobe/yt-dlp/gb.py com argv em lista, sem
-# shell=True, para exercitar o mesmo wrapper que a produção usa. ARG: fakes e
-# mocks de teste espelham a assinatura real do que substituem (ex.: `def
-# fake_run(args, **kwargs)`), então parâmetros não usados ali são propositais.
+# The tests add `scripts/` to sys.path before importing `getbrolls`; the import
+# after code is intentional, not carelessness. S101: assert is the tests' own
+# checking mechanism. S105/S311: names/values such as "secret"/"SECRET_TITLE" and
+# `random` in the tests are deliberate fixtures (test data or pacing), never a real
+# secret or cryptographic use. S108: literal "/tmp/..." paths are fixture
+# placeholders, never a real disk write. S310: the tests call `urlopen` directly
+# against the local server (127.0.0.1) they start themselves, not against external
+# input. S603/S607: the tests call ffmpeg/ffprobe/yt-dlp/gb.py with argv as a list,
+# without shell=True, to exercise the same wrapper production uses. ARG: test fakes
+# and mocks mirror the real signature of what they replace (e.g. `def
+# fake_run(args, **kwargs)`), so unused parameters there are on purpose.
 "tests/*" = ["E402", "S101", "S105", "S108", "S310", "S311", "S603", "S607", "ARG"]
 
-# Estes módulos existem para invocar ffmpeg/ffprobe/yt-dlp/curl/taskkill e o
-# próprio `gb.py`: todo argv é uma lista fixa (nunca shell=True nem string
-# montada), e o executável vem de caminho fixado/descoberto (`tool_path`,
-# `sys.executable`, `shutil.which`). S603/S607 aqui são o ruído esperado de
-# "isso roda um binário externo", não um alerta de comando não confiável.
+# These modules exist to invoke ffmpeg/ffprobe/yt-dlp/curl/taskkill and `gb.py`
+# itself: every argv is a fixed list (never shell=True or an assembled string), and
+# the executable comes from a pinned/discovered path (`tool_path`, `sys.executable`,
+# `shutil.which`). S603/S607 here are the expected noise of "this runs an external
+# binary", not a warning about an untrusted command.
 "scripts/getbrolls/media.py" = ["S603"]
 "scripts/getbrolls/graphics.py" = ["S603"]
 "scripts/getbrolls/social.py" = ["S603"]
@@ -82,10 +81,10 @@ ignore = ["E501", "RUF001", "RUF002", "RUF003", "PLC0415"]
 "scripts/bump_version.py" = ["S603", "T201"]
 "scripts/preflight.py" = ["S603", "S607", "T201"]
 
-# `print` é o mecanismo de saída legítimo destes programas: stdout/stderr são
-# a interface deles (CLI entrypoint, script de lote independente, aviso de
-# último recurso). "instagram_pairs.py" e "serve.py" acima já ganharam T201
-# pelo mesmo motivo, junto com os ignores de S603/S607.
+# `print` is the legitimate output mechanism of these programs: stdout/stderr are
+# their interface (CLI entrypoint, standalone batch script, last-resort warning).
+# "instagram_pairs.py" and "serve.py" above already got T201 for the same reason,
+# together with the S603/S607 ignores.
 "scripts/getbrolls/cli.py" = ["T201"]
 "scripts/getbrolls/runtime.py" = ["T201"]
 "scripts/gen_skill_mirror.py" = ["T201"]

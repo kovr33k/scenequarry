@@ -34,7 +34,7 @@ TARGET_FILES = [
 RELATIVE_LINK_RE = re.compile(r"\]\((\.{1,2}/[^)\s]+|[\w./\-]+\.md(?:#[^)\s]+)?)\)")
 
 # Matches `GUIDE.md#anchor` inside any link/text (e.g.: `docs/GUIDE.md#installation)`,
-# `${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#storyboard)`), parando no primeiro delimitador.
+# `${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#storyboard)`), stopping at the first delimiter.
 ANCHOR_REF_RE = re.compile(r"GUIDE\.md#([^\s)\"'\]`]+)")
 
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
