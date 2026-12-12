@@ -84,7 +84,8 @@ class AntigravityAdapterTests(unittest.TestCase):
         self.assertEqual("c-image", outcome["remote"]["conversationId"])
         self.assertEqual([{"transport": ai_antigravity.TRANSPORT, "phase": "running"}], submitted)
         call = json.loads(self.log.read_text(encoding="utf-8"))
-        self.assertEqual([], call["keys"])
+        # Only paid keys are stripped; catalog keys a loaded .env may hold are not billing keys.
+        self.assertEqual([], sorted(set(call["keys"]) & set(ai_antigravity.BILLING_KEYS)))
         self.assertIn("--output-format", call["argv"])
         self.assertTrue(call["argv"][call["argv"].index("-p") + 1].endswith("A dry reservoir at dawn"))
 

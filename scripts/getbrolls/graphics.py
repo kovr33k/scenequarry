@@ -7041,8 +7041,8 @@ def _storyboard_passage(narration):
     return (
         '<details class="graphics-passage"><summary>'
         f'<span class="graphics-passage-preview graphics-original">{_esc(preview)}</span>'
-        '<span class="graphics-passage-expand">Читать целиком</span>'
-        '<span class="graphics-passage-collapse">Свернуть</span>'
+        '<span class="graphics-passage-expand">Read in full</span>'
+        '<span class="graphics-passage-collapse">Collapse</span>'
         "</summary>" + full + "</details>"
     )
 
