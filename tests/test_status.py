@@ -1,4 +1,4 @@
-"""Observabilidade: `status` responde onde o projeto está e os comandos resumem o resultado."""
+"""Observability: `status` answers where the project stands and commands summarize the result."""
 
 import copy
 import hashlib
@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from typing import ClassVar
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import CLI, ROOT
 
 from getbrolls.commands import (
@@ -24,12 +24,12 @@ from getbrolls.commands import (
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, now, set_segment
 
-# Infraestrutura de auditoria: `audited()` grava estes arquivos em qualquer comando.
+# Audit infrastructure: `audited()` writes these files for any command.
 AUDIT_FILES = {"diagnostics.jsonl", ".command.lock"}
 
 
 def run_cli(test, *args):
-    """Chamada barata de CLI: o ciclo real com FFmpeg vive em tests/test_cli.py."""
+    """Cheap CLI call: the real FFmpeg cycle lives in tests/test_cli.py."""
     done = subprocess.run(
         [sys.executable, str(CLI), *map(str, args)],
         capture_output=True,
@@ -42,7 +42,7 @@ def run_cli(test, *args):
 
 
 def fixture(root):
-    """Projeto sintético com um item em cada etapa do fluxo."""
+    """Synthetic project with one item at each stage of the flow."""
     ledger = Ledger(root)
     pending = candidate("local", "a", "Sem prévia")
     set_segment(pending, 0, 1)
@@ -67,7 +67,7 @@ def fixture(root):
     rejected["approval"]["status"] = "rejected"
     rejected["state"] = "rejected"
 
-    # Tem quadro e ninguém decidiu: este é o único item de decisão pendente de verdade.
+    # It has a frame and nobody decided: this is the only item truly awaiting a decision.
     undecided = candidate("local", "d", "Aguardando decisão")
     set_segment(undecided, 0, 1)
     undecided["preview"]["contact_sheet_path"] = "previews/d.jpg"
@@ -79,7 +79,7 @@ def fixture(root):
 
 
 def snapshot(root):
-    """Conteúdo e mtime de cada arquivo do projeto, fora da auditoria da CLI."""
+    """Content and mtime of each project file, outside the CLI audit."""
     state = {}
     for path in sorted(root.rglob("*")):
         relative = str(path.relative_to(root))
@@ -116,8 +116,8 @@ class StatusCommandTests(unittest.TestCase):
                 },
                 payload["counts"],
             )
-            # `local:a` não tem quadro: ninguém pode decidir sobre ele, então ele não
-            # é uma decisão pendente — é um item que ainda precisa de prévia.
+            # `local:a` has no frame: nobody can decide on it, so it is not a pending
+            # decision but an item that still needs a preview.
             self.assertEqual(["local:d"], payload["stages"]["pending"])
             self.assertEqual(["local:b"], payload["stages"]["delivered"])
             self.assertEqual(["local:c"], payload["stages"]["rejected"])
@@ -135,19 +135,19 @@ class StatusCommandTests(unittest.TestCase):
             payload = self.call("status", "--project", tmp)
             self.assertEqual("summary", next(iter(payload)))
             summary = payload["summary"]
-            # `line/stages/next` continuam na frente; `do` e `brief` são aditivos.
+            # `line/stages/next` stay in front; `do` and `brief` are additive.
             self.assertEqual(["line", "stages", "next"], list(summary)[:3])
             self.assertLessEqual({"line", "stages", "next", "do", "brief"}, set(summary))
-            self.assertIn("candidatos encontrados", summary["line"])
+            self.assertIn("candidates found", summary["line"])
             self.assertEqual(
                 [plural for _, _, plural in STATUS_STAGES],
                 [stage["stage"] for stage in summary["stages"]],
             )
-            # O item `d` tem prévia e ninguém decidiu: a decisão humana ganha do
-            # degrau de gerar mais prévia para quem sobrou sem quadro.
-            self.assertIn("decisão humana", summary["next"])
-            # `do` é aditivo e tem degraus a mais que `next`: sem BRIEF.md o passo
-            # real é fazer o brief, e `summary["brief"]` fica None.
+            # Item `d` has a preview and nobody decided: the human decision beats the
+            # step of generating more previews for whatever still has no frame.
+            self.assertIn("human decision", summary["next"])
+            # `do` is additive and has more steps than `next`: without BRIEF.md the real
+            # step is writing the brief, and `summary["brief"]` stays None.
             self.assertEqual("init-brief", summary["do"]["step"])
             self.assertIn("init-brief --project", summary["do"]["command"])
             self.assertIn("/scenequarry-brief", summary["do"]["for_human"])
@@ -156,7 +156,7 @@ class StatusCommandTests(unittest.TestCase):
             self.assertIsNone(summary["brief"])
 
     def test_status_counts_brief_coverage_without_writing(self):
-        from tests.test_brief import VALID, write_brief
+        from test_brief import VALID, write_brief
 
         with tempfile.TemporaryDirectory() as tmp:
             fixture(tmp)
@@ -165,19 +165,19 @@ class StatusCommandTests(unittest.TestCase):
             payload = self.call("status", "--project", tmp)
             summary = payload["summary"]
             self.assertEqual({"beats": 2, "covered": 0, "missing": 2, "blocked": 0}, summary["brief"])
-            # Nenhum beat tem candidato, mas o item `d` tem prévia e ninguém decidiu:
-            # a decisão humana ganha do degrau de buscar material para o primeiro beat.
+            # No beat has a candidate, but item `d` has a preview and nobody decided:
+            # the human decision beats the step of searching material for the first beat.
             self.assertEqual("approve", summary["do"]["step"])
             self.assertTrue(summary["do"]["blocking_human"])
             self.assertNotIn("abertura", summary["do"]["for_human"])
             self.assertEqual(before, sorted(p.name for p in Path(tmp).iterdir()))
 
     def test_brief_search_comes_back_once_nobody_owes_a_decision(self):
-        from tests.test_brief import VALID, write_brief
+        from test_brief import VALID, write_brief
 
         with tempfile.TemporaryDirectory() as tmp:
             ledger = fixture(tmp)
-            # Decide o único item com prévia pendente: a escada volta ao beat sem material.
+            # Decides the only item with a pending preview: the ladder returns to the beat without material.
             undecided = next(c for c in ledger.data["items"] if c["title"] == "Aguardando decisão")
             undecided["approval"]["status"] = "rejected"
             undecided["state"] = "rejected"
@@ -189,7 +189,7 @@ class StatusCommandTests(unittest.TestCase):
             self.assertIn("search --project", summary["do"]["command"])
 
     def test_status_tells_a_broken_brief_apart_from_a_missing_one(self):
-        from tests.test_brief import VALID, write_brief
+        from test_brief import VALID, write_brief
 
         with tempfile.TemporaryDirectory() as tmp:
             fixture(tmp)
@@ -206,8 +206,8 @@ class StatusCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fixture(tmp)
             payload = self.call("status", "--project", tmp)
-            # `project` do relatório é a pasta brolls/; o comando aponta para a raiz
-            # dela, sem resolver links simbólicos por conta própria.
+            # The report's `project` is the brolls/ folder; the command points to its
+            # root, without resolving symbolic links on its own.
             self.assertIn(
                 shlex.quote(str(Path(payload["project"]).parent)),
                 payload["summary"]["do"]["command"],
@@ -252,7 +252,7 @@ class StatusCommandTests(unittest.TestCase):
             ),
         )
         self.assertIn(
-            "completo",
+            "complete",
             status_next(
                 {
                     **base,
@@ -267,13 +267,13 @@ class StatusCommandTests(unittest.TestCase):
         )
 
     def test_a_candidate_without_a_preview_is_not_a_pending_decision(self):
-        """Contar como "decisão pendente" quem ninguém pode decidir inflava o número."""
+        """Counting as "pending decision" what nobody can decide inflated the number."""
         with tempfile.TemporaryDirectory() as tmp:
             fixture(tmp)
             payload = self.call("status", "--project", tmp)
             self.assertNotIn("local:a", payload["stages"]["pending"])
             self.assertEqual(["local:d"], payload["stages"]["pending"])
-            self.assertIn("decisão humana", payload["summary"]["next"])
+            self.assertIn("human decision", payload["summary"]["next"])
 
     def test_a_storyboard_without_previews_is_reported_as_empty(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -287,7 +287,7 @@ class StatusCommandTests(unittest.TestCase):
                 [w["code"] for w in reviewed.get("warnings", [])],
             )
             payload = self.call("status", "--project", tmp)
-            self.assertTrue(any("Storyboard vazio" in w for w in payload["summary"]["warnings"]))
+            self.assertTrue(any("Empty Storyboard" in w for w in payload["summary"]["warnings"]))
 
     def test_a_fully_delivered_project_reports_the_flow_as_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -301,17 +301,17 @@ class StatusCommandTests(unittest.TestCase):
             done["output"] = {"path": "clips/b.mp4", "sha256": "0" * 64, "verified": True}
             done["delivery"] = {"path": "entrega/00-b/b.mp4", "method": "hardlink"}
             done["state"] = "verified"
-            # Um item rejeitado e sem prévia não pode prender a escada em "gerar prévias".
+            # A rejected item without a preview must not trap the ladder in "generate previews".
             out = candidate("local", "c", "Rejeitado")
             set_segment(out, 0, 1)
             out["approval"]["status"] = "rejected"
             out["state"] = "rejected"
             ledger.save_many("fixture", [ledger.add(done), ledger.add(out)])
             payload = self.call("status", "--project", tmp)
-            self.assertIn("completo", payload["summary"]["next"])
+            self.assertIn("complete", payload["summary"]["next"])
 
     def test_a_finished_delivery_is_not_undone_by_an_undecided_candidate(self):
-        """Fricção 1 da rodada 2: `do` mandava inspecionar um descarte depois da entrega."""
+        """Friction 1 of round 2: `do` told people to inspect a discard after the delivery."""
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Ledger(tmp)
             done = candidate("local", "b", "Entregue")
@@ -323,19 +323,19 @@ class StatusCommandTests(unittest.TestCase):
             done["output"] = {"path": "clips/b.mp4", "sha256": "0" * 64, "verified": True}
             done["delivery"] = {"path": "entrega/00-b/b.mp4", "method": "hardlink"}
             done["state"] = "verified"
-            # Candidato que o agente largou pelo caminho: sem prévia, sem duração, sem decisão.
+            # A candidate the agent left behind: no preview, no duration, no decision.
             leftover = candidate("youtube", "descartado", "Livestream 24/7")
             leftover["source_url"] = "https://www.youtube.com/watch?v=descartadoXY"
             ledger.save_many("fixture", [ledger.add(done), ledger.add(leftover)])
             payload = self.call("status", "--project", tmp)
-            self.assertIn("completo", payload["summary"]["next"])
-            # O descarte vira aparte com a saída dita, nunca o próximo passo.
-            self.assertIn("1 candidato sem decisão", payload["summary"]["next"])
+            self.assertIn("complete", payload["summary"]["next"])
+            # The discard becomes an aside with its way out stated, never the next step.
+            self.assertIn("1 candidate is left without a decision", payload["summary"]["next"])
             self.assertIn("reject", payload["summary"]["next"])
-            self.assertNotIn("prévia", payload["summary"]["next"])
+            self.assertNotIn("preview", payload["summary"]["next"])
 
     def test_a_partial_approval_does_not_close_the_flow(self):
-        """Aprovar 2 de 5 e entregar não é "acabou": 3 prévias seguem sem decisão."""
+        """Approving 2 of 5 and delivering is not "finished": 3 previews are still undecided."""
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Ledger(tmp)
             items = []
@@ -358,14 +358,14 @@ class StatusCommandTests(unittest.TestCase):
                 items.append(waiting)
             ledger.save_many("fixture", [ledger.add(item) for item in items])
             payload = self.call("status", "--project", tmp)
-            self.assertNotIn("completo", payload["summary"]["next"])
-            self.assertIn("decisão humana", payload["summary"]["next"])
+            self.assertNotIn("complete", payload["summary"]["next"])
+            self.assertIn("human decision", payload["summary"]["next"])
             self.assertEqual(
-                3, next(s["count"] for s in payload["summary"]["stages"] if s["stage"] == "decisões pendentes")
+                3, next(s["count"] for s in payload["summary"]["stages"] if s["stage"] == "pending decisions")
             )
 
     def test_a_decision_waiting_on_the_human_outranks_more_previews(self):
-        """Com prévia na mesa, o degrau é decidir — não gerar prévia de quem sobrou."""
+        """With a preview on the table, the step is to decide, not to generate previews for the rest."""
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Ledger(tmp)
             waiting = candidate("local", "b", "Esperando decisão")
@@ -375,8 +375,8 @@ class StatusCommandTests(unittest.TestCase):
             leftover["source_url"] = "https://www.youtube.com/watch?v=semquadroXY"
             ledger.save_many("fixture", [ledger.add(waiting), ledger.add(leftover)])
             payload = self.call("status", "--project", tmp)
-            self.assertIn("decisão humana", payload["summary"]["next"])
-            self.assertNotIn("Gere prévias", payload["summary"]["next"])
+            self.assertIn("human decision", payload["summary"]["next"])
+            self.assertNotIn("Generate previews", payload["summary"]["next"])
 
     def test_status_never_writes_to_the_project(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -399,8 +399,8 @@ class StatusCommandTests(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(2, done.returncode, done.stdout)
-            self.assertIn("Projeto não encontrado", done.stderr)
-            self.assertIn("nenhum arquivo foi criado", done.stderr)
+            self.assertIn("Project not found", done.stderr)
+            self.assertIn("no file was created", done.stderr)
             self.assertEqual([], list(Path(tmp).iterdir()), "status criou arquivos")
 
     def test_status_reports_pending_write_without_completing_it(self):
@@ -415,7 +415,7 @@ class StatusCommandTests(unittest.TestCase):
             before = snapshot(root)
             payload = self.call("status", "--project", tmp)
             self.assertEqual("pending", payload["journal"]["recovered_write"])
-            self.assertIn("gravação interrompida", payload["summary"]["line"])
+            self.assertIn("interrupted write", payload["summary"]["line"])
             self.assertTrue(pending.is_file(), "status concluiu a transação pendente")
             self.assertEqual(before, snapshot(root))
             self.assertEqual(4, payload["counts"]["candidates"])
@@ -457,7 +457,7 @@ class StatusCommandTests(unittest.TestCase):
             self.assertEqual(4, payload["format_pending"])
             self.assertIsNone(payload["rules_error"])
             self.assertTrue(all(item["format_pending"] for item in payload["items"]))
-            self.assertIn("regras editoriais mudaram", payload["summary"]["next"])
+            self.assertIn("editorial rules changed", payload["summary"]["next"])
 
     def test_status_reports_broken_rules_instead_of_failing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -471,7 +471,7 @@ class StatusCommandTests(unittest.TestCase):
 
 
 class BoardUrlTests(unittest.TestCase):
-    """A URL do board sai do servidor real; `serve --background` usa porta livre."""
+    """The board URL comes from the real server; `serve --background` uses a free port."""
 
     def project(self, tmp, *, pid_record=None):
         ledger = Ledger(tmp)
@@ -485,7 +485,7 @@ class BoardUrlTests(unittest.TestCase):
         return ledger
 
     def do(self, ledger):
-        """Mesmo `summary.do` do `status`, com o brief já dado como válido."""
+        """Same `summary.do` as `status`, with the brief already taken as valid."""
         from getbrolls.commands import _flow_state
         from getbrolls.guidance import next_action
 
@@ -501,7 +501,7 @@ class BoardUrlTests(unittest.TestCase):
             self.assertNotIn("127.0.0.1", do["for_human"])
 
     def test_a_stale_pid_file_does_not_become_a_url(self):
-        """PID morto: `serve.state` responde `running: False` e nada é prometido."""
+        """Dead PID: `serve.state` answers `running: False` and nothing is promised."""
         with tempfile.TemporaryDirectory() as tmp:
             record = {"pid": 999999999, "port": 57114, "session": "x", "urls": []}
             do = self.do(self.project(tmp, pid_record=record))
@@ -564,8 +564,8 @@ class ProgressSummaryTests(unittest.TestCase):
         enriched = with_summary("search", result)
         self.assertEqual(result, {k: v for k, v in enriched.items() if k != "summary"})
         self.assertNotIn("summary", result, "o resultado original não pode ser mutado")
-        self.assertIn("1 registrado", enriched["summary"]["line"])
-        self.assertIn("2 excluídos pelas regras", enriched["summary"]["line"])
+        self.assertIn("1 registered", enriched["summary"]["line"])
+        self.assertIn("2 excluded by the rules", enriched["summary"]["line"])
 
     def test_summary_lines_describe_verb_object_and_result(self):
         lines = {
@@ -580,7 +580,7 @@ class ProgressSummaryTests(unittest.TestCase):
         }
         self.assertIn("Generated the preview for local:a", lines["preview"])
         self.assertIn("clips/a.mp4", lines["fetch"])
-        self.assertIn("2 arquivos coletados", lines["verify"])
+        self.assertIn("2 collected files", lines["verify"])
         self.assertIn("permitted", lines["permit"])
         self.assertIn("3 decisions", lines["import-review"])
 
@@ -591,34 +591,44 @@ class ProgressSummaryTests(unittest.TestCase):
     def test_search_summary_keeps_the_provider_note(self):
         enriched = with_summary(
             "search",
-            {"items": [], "errors": [], "note": "APIs atuais pesquisam vídeos."},
+            {"items": [], "errors": [], "note": "Current APIs search videos."},
         )
-        self.assertIn("0 registrados", enriched["summary"]["line"])
-        self.assertIn("APIs atuais pesquisam vídeos.", enriched["summary"]["line"])
+        self.assertIn("0 registered", enriched["summary"]["line"])
+        self.assertIn("Current APIs search videos.", enriched["summary"]["line"])
 
-    def test_reference_only_preview_says_it_generated_static_reference(self):
-        line = with_summary(
+    def test_reference_only_preview_says_whether_an_image_was_made(self):
+        with_poster = with_summary(
+            "preview",
+            {
+                "id": "local:a",
+                "state": "reference_only",
+                "approval": {"status": "pending"},
+                "preview": {"poster_path": "previews/a.jpg"},
+            },
+        )["summary"]["line"]
+        self.assertIn("Generated a static reference only", with_poster)
+        without = with_summary(
             "preview",
             {"id": "local:a", "state": "reference_only", "approval": {"status": "pending"}},
         )["summary"]["line"]
-        self.assertIn("Generated a static reference only", line)
+        self.assertIn("without an image file", without)
 
     def test_singular_and_plural_agree_with_the_counts(self):
         self.assertIn(
-            "1 arquivo coletado: íntegro e decodificável",
+            "1 collected file: intact and decodable",
             with_summary("verify", {"verified": [], "count": 1})["summary"]["line"],
         )
         self.assertIn(
-            "2 arquivos coletados: íntegros e decodificáveis",
+            "2 collected files: intact and decodable",
             with_summary("verify", {"verified": [], "count": 2})["summary"]["line"],
         )
         line = FLOW_SUMMARIES["status"]({"counts": {"candidates": 1, "previews": 2}})
-        self.assertIn("1 candidato encontrado", line)
-        self.assertIn("2 prévias geradas", line)
+        self.assertIn("1 candidate found", line)
+        self.assertIn("2 previews generated", line)
 
     def test_approve_and_reject_have_their_own_summary(self):
         self.assertIn(
-            "Registrei a aprovação humana de local:a",
+            "Recorded the human approval of local:a",
             with_summary(
                 "approve",
                 {"id": "local:a", "state": "approved", "approval": {"by": "Humano"}},
@@ -626,11 +636,11 @@ class ProgressSummaryTests(unittest.TestCase):
         )
         rejected = with_summary("reject", {"id": "local:a", "state": "rejected"})["summary"]
         assert isinstance(rejected, dict)
-        self.assertIn("Rejeitei local:a", rejected["line"])
+        self.assertIn("Rejected local:a", rejected["line"])
 
 
 class EverySummaryIsAnObjectWithALine(unittest.TestCase):
-    """Uma leitura só serve para todo comando: `summary.line`."""
+    """A single reading serves every command: `summary.line`."""
 
     SAMPLES: ClassVar = {
         "search": {"items": [], "errors": [], "excluded_by_rules": 0},
@@ -659,12 +669,12 @@ class EverySummaryIsAnObjectWithALine(unittest.TestCase):
 
 
 class StepCandidateTests(unittest.TestCase):
-    """Cada degrau nomeia um item da própria etapa, nunca um rejeitado da frente."""
+    """Each step names an item of its own stage, never a rejected one from the front."""
 
     def project(self, tmp):
         ledger = Ledger(tmp)
-        # Chamariz: rejeitado, primeiro na ordem do manifesto. Era ele que saía como
-        # `--candidate` do `permit`, e a CLI recusava o comando que a escada entregou.
+        # Decoy: rejected, first in manifest order. It used to come out as the `--candidate`
+        # of `permit`, and the CLI refused the command the ladder had handed over.
         decoy = candidate("local", "rejeitado", "Descartado")
         set_segment(decoy, 0, 1)
         decoy["preview"]["contact_sheet_path"] = "previews/r.jpg"
@@ -728,15 +738,15 @@ class StepCandidateTests(unittest.TestCase):
                 self.assertNotEqual("local:rejeitado", ident)
 
     def test_the_permit_rung_command_carries_the_approved_item(self):
-        """O bug real: `permit --candidate <rejeitado>` saía pronto no `status.do`."""
+        """The real bug: `permit --candidate <rejected>` came out ready-made in `status.do`."""
         from getbrolls.commands import _flow_state
         from getbrolls.guidance import next_action
 
         brief = {"beats": 1, "covered": 1, "missing": [], "conflicts": []}
         with tempfile.TemporaryDirectory() as tmp:
             ledger = self.project(tmp)
-            # Descarta o que estava em aberto para a escada chegar ao degrau de permit;
-            # os dois viram rejeitados e passam a disputar a frente da ordem com o chamariz.
+            # Discards what was open so the ladder reaches the permit step; both become
+            # rejected and compete with the decoy for the front of the order.
             for item in ledger.data["items"]:
                 if item["id"] in ("local:pendente", "local:sem-previa"):
                     item["approval"]["status"] = "rejected"
@@ -748,7 +758,7 @@ class StepCandidateTests(unittest.TestCase):
         self.assertNotIn("local:rejeitado", action["command"])
 
     def test_the_approve_rung_command_approves_instead_of_starting_a_server(self):
-        """Degrau e comando têm que nomear a mesma ação."""
+        """Step and command must name the same action."""
         from getbrolls.commands import _flow_state
         from getbrolls.guidance import next_action
 
@@ -761,7 +771,7 @@ class StepCandidateTests(unittest.TestCase):
         self.assertIn(" approve --project", action["command"])
         self.assertIn("--candidate local:pendente", action["command"])
         self.assertNotIn(" serve ", action["command"])
-        # A rota do board continua oferecida, mas na frase e na url, não no comando.
+        # The board route is still offered, but in the sentence and the url, not in the command.
         self.assertIn("Storyboard", action["for_human"])
 
 

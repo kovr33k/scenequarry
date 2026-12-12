@@ -2,13 +2,13 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-11-12
+updated: 2026-12-12
 tags: [scenequarry, guide, installation, providers, storyboard, graphics, ai]
 ---
 
-# Guia completo — SceneQuarry
+# Complete guide — SceneQuarry
 
-Este é o manual operacional único do **SceneQuarry**: instalação, compatibilidade, fluxo editorial, provedores, navegador, Instagram, tipos de asset e Storyboard.
+This is **SceneQuarry**'s single operational manual: installation, compatibility, editorial flow, providers, browser, Instagram, asset types and Storyboard.
 
 ## SceneQuarry identity and existing installations
 
@@ -18,61 +18,62 @@ Install into its final directory and rerun the installer there; virtual environm
 
 Version 0.1.0 begins SceneQuarry's own release sequence. Dated 2.x evidence describes inherited code checkpoints. [Origin and license](../ATTRIBUTION.md) are recorded separately from current maintenance.
 
-## Navegação rápida
+## Quick navigation
 
-- [Instalação](#instalação)
-- [Compatibilidade](#compatibilidade)
-- [Fluxo editorial](#fluxo-editorial)
-- [Estado do projeto e progresso](#estado-do-projeto-e-progresso)
-- [Fontes e transportes](#fontes-e-transportes)
+- [Installation](#installation)
+- [Compatibility](#compatibility)
+- [Editorial flow](#editorial-flow)
+- [Project state and progress](#project-state-and-progress)
+- [Scenario beats and dossier videos](#scenario-beats-and-dossier-videos)
+- [Sources and transports](#sources-and-transports)
 - [Catalog selection, access, and researched special routes](SOURCE-CATALOGS.md)
 - [Archive.org and resumable fragment search](#provider--archiveorg-and-fragment-search)
 - [Browser attempts, UN and Destockd imports](#browser-attempts-and-archive-locators)
-- [Tipos de assets](#tipos-de-assets-e-formatos)
-- [Captura pelo navegador](#captura-de-notícias-e-páginas-pelo-navegador)
-- [Instagram](#instagram--navegadorplaywright-dois-streams-e-mp4)
+- [Asset types](#asset-types-and-formats)
+- [Browser capture](#capturing-news-and-pages-through-the-browser)
+- [Instagram](#instagram--browserplaywright-two-streams-and-mp4)
 - [Graphics](#graphics)
 - [Narration analysis](#narration-analysis)
 - [AI stills](#ai-stills)
 - [Storyboard](#storyboard)
-- [Apêndice — utilitários legados](#apêndice--utilitários-legados)
+- [Appendix — legacy utilities](#appendix--legacy-utilities)
 
-## Instalação
+## Installation
 
-Instale a stack inteira antes de rodar o instalador: Python 3.11+, FFmpeg/ffprobe com libfreetype (`drawtext`), Node 22+ com npm/npx, curl e Git. O README traz o comando por sistema; `doctor` confirma com `summary.missing` vazio e `contact_sheet.labels: true`.
+Install the whole stack before running the installer: Python 3.11+, FFmpeg/ffprobe with libfreetype (`drawtext`), Node 22+ with npm/npx, curl and Git. The README carries the command per system; `doctor` confirms it with an empty `summary.missing` and `contact_sheet.labels: true`.
 
-### Dependências por capacidade
+### Dependencies by capability
 
-| Componente | Necessário para |
+| Component | Needed for |
 |---|---|
-| Python 3.11+ | CLI e coletor de pares Instagram |
-| FFmpeg e ffprobe, executáveis | Prévia, cortes, vídeo+áudio e validação |
-| yt-dlp com extras `default` (inclui EJS) | Busca YouTube e aquisição de URLs sociais |
-| Node 22+ | Playwright CLI e EJS do yt-dlp; Deno 2.3+ é alternativa apenas ao runtime EJS |
-| Node/npm/npx + Playwright CLI + navegador | Captura de streams Instagram e inspeção pelo navegador |
-| curl | Baixar os dois streams Instagram capturados |
-| Bash e awk | Somente os helpers opcionais em `scripts/getbrolls/tools/youtube/`; a CLI principal não depende deles |
-| FFmpeg com `drawtext` (libfreetype) + fonte DejaVu, Liberation ou Arial | Índice por célula e banner (título, ID, janela) no contact sheet da CLI e dos helpers Bash; use `GB_FONT_FILE` para indicar outra fonte TrueType. Sem `drawtext`, o sheet sai sem rótulos e o Storyboard imprime a legenda de tempos; `doctor` mostra o estado em `contact_sheet` |
+| Python 3.11+ | CLI and Instagram pair collector |
+| FFmpeg and ffprobe, executables | Preview, cuts, video+audio and validation |
+| yt-dlp with `default` extras (includes EJS) | YouTube search and acquisition of social URLs |
+| Node 22+ | Playwright CLI and yt-dlp's EJS; Deno 2.3+ is an alternative for the EJS runtime only |
+| Node/npm/npx + Playwright CLI + browser | Capturing Instagram streams and inspecting through the browser |
+| curl | Downloading the two captured Instagram streams |
+| Bash and awk | Only the optional helpers in `scripts/getbrolls/tools/youtube/`; the main CLI does not depend on them |
+| FFmpeg with `drawtext` (libfreetype) + a DejaVu, Liberation or Arial font | Per-cell index and banner (title, ID, window) on the contact sheet of the CLI and of the Bash helpers; use `GB_FONT_FILE` to point to another TrueType font. Without `drawtext`, the sheet comes out without labels and the Storyboard prints the time caption; `doctor` shows the state in `contact_sheet` |
 | Optional Remotion 4.0.534, `@remotion/renderer`, `@remotion/bundler`, React 19.3.0 and `@fontsource/ibm-plex-sans` 5.3.0 in `scripts/graphics` | Local numeric graphics render only. Collection, `search`, `help` and `status` work without this package. Diagnose with `graphics-doctor`. |
 
-Git é opcional. API key YouTube não é necessária. Pexels/Pixabay usam apenas suas próprias chaves opcionais. `curl-cffi` é extra opcional do yt-dlp, não requisito universal.
+Git is optional. A YouTube API key is not needed. Pexels/Pixabay use only their own optional keys. `curl-cffi` is an optional yt-dlp extra, not a universal requirement.
 
 ### macOS
 
-Instale Python, FFmpeg, curl e Node pelo gerenciador de pacotes do sistema. Em macOS com Homebrew:
+Install Python, FFmpeg, curl and Node through the system's package manager. On macOS with Homebrew:
 
 ```sh
 brew install python ffmpeg node
 ```
 
-Dentro da pasta da skill `scenequarry/`:
+Inside the `scenequarry/` skill folder:
 
 ```sh
 bash scripts/install.sh --check
 bash scripts/install.sh
 ```
 
-O instalador cria `.venv` e instala `yt-dlp[default]`/EJS do PyPI via `requirements.txt`; instala também `@playwright/cli@0.1.23` do npm em `.tools`. Valida Python 3.11+, Node 22+, npm/npx e os executáveis base. Essas pastas de dependências ficam somente na máquina de quem instala e não fazem parte do repositório. Não instala executáveis do sistema nem altera a instalação do agente. A CLI procura primeiro o yt-dlp da `.venv`, depois o `PATH`. Ativar a venv é opcional:
+The installer creates `.venv` and installs `yt-dlp[default]`/EJS from PyPI through `requirements.txt`; it also installs `@playwright/cli@0.1.23` from npm into `.tools`. It validates Python 3.11+, Node 22+, npm/npx and the base executables. Those dependency folders stay only on the installer's machine and are not part of the repository. It does not install system executables nor change the agent's installation. The CLI looks for the `.venv` yt-dlp first, then the `PATH`. Activating the venv is optional:
 
 ```sh
 source .venv/bin/activate
@@ -81,7 +82,7 @@ python scripts/gb.py doctor
 
 ### Windows
 
-Instale Python 3.11+, FFmpeg e Node 22+ pelos instaladores oficiais ou pelo gerenciador de pacotes da sua preferência. Durante a instalação, habilite o `PATH`. Abra PowerShell na pasta `scenequarry/` e execute:
+Install Python 3.11+, FFmpeg and Node 22+ through the official installers or the package manager you prefer. During installation, enable `PATH`. Open PowerShell in the `scenequarry/` folder and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -Check
@@ -89,140 +90,140 @@ powershell -ExecutionPolicy Bypass -File scripts/install.ps1
 python scripts/gb.py doctor
 ```
 
-O instalador usa `.venv\Scripts\python.exe` e o launcher `.cmd` do Playwright; não exige Git Bash nem WSL. Se a política local já permite scripts, também é possível executar `& .\scripts\install.ps1`. Os helpers `.sh` de YouTube são opcionais; no Windows, use `search`, `preview`, `fetch` e `verify` pela CLI principal.
+The installer uses `.venv\Scripts\python.exe` and Playwright's `.cmd` launcher; it requires neither Git Bash nor WSL. If the local policy already allows scripts, you can also run `& .\scripts\install.ps1`. The YouTube `.sh` helpers are optional; on Windows, use `search`, `preview`, `fetch` and `verify` through the main CLI.
 
-Linux continua compatível como plataforma secundária. Em Ubuntu/Debian, instale `python3`, `python3-venv`, `ffmpeg` e `curl`, além de Node 22+, e use `scripts/install.sh` como no macOS.
+Linux stays compatible as a secondary platform. On Ubuntu/Debian, install `python3`, `python3-venv`, `ffmpeg` and `curl`, plus Node 22+, and use `scripts/install.sh` as on macOS.
 
-`doctor` lista executáveis e transporte; não certifica login, acesso a cada site ou extração ao vivo. `doctor --live` faz buscas remotas explicitamente e pode consumir quota dos bancos configurados.
+`doctor` lists executables and transport; it does not certify login, access to each site or live extraction. `doctor --live` runs remote searches explicitly and may consume quota of the configured libraries.
 
-### Navegador / Instagram
+### Browser / Instagram
 
-Use primeiro o navegador autorizado já conectado ao agente. Se o usuário indicou Chrome logado, selecione esse Chrome no plugin e abra o Reel ali; não troque silenciosamente para navegador integrado sem login.
+Use first the authorized browser already connected to the agent. If the user pointed to a logged-in Chrome, select that Chrome in the plugin and open the Reel there; do not silently switch to a built-in browser without login.
 
-Alternativa com a extensão oficial Playwright já instalada no Chrome:
+An alternative with the official Playwright extension already installed in Chrome:
 
 ```sh
 bash scripts/playwright.sh -s=getbrolls-instagram attach --extension=chrome
 bash scripts/playwright.sh -s=getbrolls-instagram tab-list
-bash scripts/playwright.sh -s=getbrolls-instagram tab-select INDICE_OBSERVADO
+bash scripts/playwright.sh -s=getbrolls-instagram tab-select OBSERVED_INDEX
 ```
 
-No Windows PowerShell, use os mesmos argumentos pelo launcher nativo:
+On Windows PowerShell, use the same arguments through the native launcher:
 
 ```powershell
 & .\scripts\playwright.ps1 -s=getbrolls-instagram attach --extension=chrome
 & .\scripts\playwright.ps1 -s=getbrolls-instagram tab-list
-& .\scripts\playwright.ps1 -s=getbrolls-instagram tab-select INDICE_OBSERVADO
+& .\scripts\playwright.ps1 -s=getbrolls-instagram tab-select OBSERVED_INDEX
 ```
 
-A extensão Playwright e o plugin de navegador do agente são integrações diferentes. Use a que estiver disponível; não tente conectar a extensão de uma ferramenta com a CLI da outra. A instalação da CLI não instala extensões nem importa cookies. Consulte a [documentação oficial da extensão](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md) quando precisar configurar essa alternativa.
+The Playwright extension and the agent's browser plugin are different integrations. Use whichever is available; do not try to connect one tool's extension with the other's CLI. Installing the CLI does not install extensions nor import cookies. See the [official extension documentation](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md) when you need to set up this alternative.
 
-Sem navegador existente, crie sessão própria:
+Without an existing browser, create a session of your own:
 
 ```sh
 bash scripts/playwright.sh -s=getbrolls-instagram open https://www.instagram.com/ --headed
 ```
 
-Se faltar o navegador, execute `bash scripts/playwright.sh install-browser chrome` no macOS ou `& .\scripts\playwright.ps1 install-browser chrome` no Windows, conforme `--help` da CLI. Login ocorre nessa sessão e depende da conta do usuário. Nunca distribua perfis, cookies ou sessões de outra pessoa.
+If the browser is missing, run `bash scripts/playwright.sh install-browser chrome` on macOS or `& .\scripts\playwright.ps1 install-browser chrome` on Windows, as in the CLI's `--help`. Login happens in that session and depends on the user's account. Never distribute someone else's profiles, cookies or sessions.
 
-O método completo está na seção [Instagram pelo navegador](#instagram--navegadorplaywright-dois-streams-e-mp4): navegador → streams vídeo/áudio → configs privados → curl → FFmpeg → ffprobe. O script de pares não substitui a etapa de captura operada pelo agente.
+The complete method is in the [Instagram through the browser](#instagram--browserplaywright-two-streams-and-mp4) section: browser → video/audio streams → private configs → curl → FFmpeg → ffprobe. The pair script does not replace the capture step operated by the agent.
 
-Referências de instalação: [yt-dlp/EJS](https://github.com/yt-dlp/yt-dlp/wiki/EJS), [Playwright CLI](https://github.com/microsoft/playwright-cli). Não há bibliotecas dessas ferramentas distribuídas junto da skill; o instalador obtém as distribuições oficiais.
+Installation references: [yt-dlp/EJS](https://github.com/yt-dlp/yt-dlp/wiki/EJS), [Playwright CLI](https://github.com/microsoft/playwright-cli). No libraries of these tools are distributed with the skill; the installer fetches the official distributions.
 
-### Configuração
+### Configuration
 
-Copiar `.env.example` para `.env` é opcional (`cp .env.example .env` no macOS; `Copy-Item .env.example .env` no PowerShell). O mesmo arquivo existe comentado em português, `.env.example.pt-BR`: as variáveis e os valores são idênticos, só os comentários mudam de língua. O `.env` pertence à raiz da skill, independentemente da pasta atual. Ambiente do processo prevalece. `--env-file` é opção da raiz do parser e vem antes do subcomando: `python3 scripts/gb.py --env-file CAMINHO <subcomando> …`. Nunca distribua `.env`, cookies, configs CDN ou perfis do navegador.
+Copying `.env.example` to `.env` is optional (`cp .env.example .env` on macOS; `Copy-Item .env.example .env` in PowerShell). The `.env` belongs to the skill root, regardless of the current folder. The process environment prevails. `--env-file` is an option of the parser's root and comes before the subcommand: `python3 scripts/gb.py --env-file PATH <subcommand> …`. Never distribute `.env`, cookies, CDN configs or browser profiles.
 
-#### Caminhos explícitos de ferramentas
+#### Explicit tool paths
 
-Quatro variáveis opcionais fixam onde cada ferramenta está, úteis quando há mais de uma instalação na máquina, quando o `PATH` do agente difere do seu ou quando a venv fica fora da pasta da skill. Valem pelo ambiente do processo, pelo `.env` da skill ou por `python3 scripts/gb.py --env-file CAMINHO <subcomando> …`, como as demais `GB_*`.
+Four optional variables pin where each tool is, useful when there is more than one installation on the machine, when the agent's `PATH` differs from yours or when the venv lives outside the skill folder. They apply through the process environment, the skill's `.env` or `python3 scripts/gb.py --env-file PATH <subcommand> …`, like the other `GB_*`.
 
-| Variável | Fixa | Descoberta padrão quando ausente |
+| Variable | Pins | Default discovery when absent |
 |---|---|---|
-| `GB_YTDLP_PATH` | Executável do yt-dlp | `.venv/Scripts/yt-dlp.exe`, `.venv/Scripts/yt-dlp`, `.venv/bin/yt-dlp` e depois o `PATH` |
-| `GB_VENV_PATH` | Pasta `.venv` usada para localizar o yt-dlp | `.venv/` na raiz da skill |
-| `GB_FFMPEG_PATH` | Executável do FFmpeg | `ffmpeg` no `PATH` |
-| `GB_FFPROBE_PATH` | Executável do ffprobe | `ffprobe` no `PATH` |
+| `GB_YTDLP_PATH` | The yt-dlp executable | `.venv/Scripts/yt-dlp.exe`, `.venv/Scripts/yt-dlp`, `.venv/bin/yt-dlp` and then the `PATH` |
+| `GB_VENV_PATH` | The `.venv` folder used to locate yt-dlp | `.venv/` at the skill root |
+| `GB_FFMPEG_PATH` | The FFmpeg executable | `ffmpeg` on the `PATH` |
+| `GB_FFPROBE_PATH` | The ffprobe executable | `ffprobe` on the `PATH` |
 
-Precedência: a variável explícita vence a descoberta. Ausente ou vazia, o comportamento é exatamente o anterior. O valor é resolvido para caminho absoluto antes de qualquer validação, então um pin relativo não muda de significado conforme a pasta atual. Definida e apontando para um caminho inexistente, para algo que não é arquivo executável, sem permissão de execução ou — no caso de `GB_VENV_PATH` — que não seja diretório, o comando falha nomeando a variável e o caminho, em vez de voltar em silêncio à descoberta. `GB_VENV_PATH` apontando para uma venv **sem** yt-dlp também falha nomeando a variável, a pasta e os layouts procurados: o pin é uma promessa, não uma sugestão, e não há queda silenciosa para o `PATH`. `doctor` lista os pins ativos em `tool_paths`, uma linha por variável, mostra `{}` quando nenhum está definido e publica em `resolved` o executável absoluto realmente usado por ferramenta. Um pin inválido não derruba o `doctor`: ele aparece em `summary.missing` com a mensagem do erro, para que o diagnóstico continue legível. Não existe variável para o interpretador Python: a skill não reinvoca o Python em nenhum ponto.
+Precedence: the explicit variable beats discovery. Absent or empty, the behaviour is exactly the previous one. The value is resolved to an absolute path before any validation, so a relative pin does not change meaning with the current folder. Set and pointing to a nonexistent path, to something that is not an executable file, without execute permission or — in the case of `GB_VENV_PATH` — that is not a directory, the command fails naming the variable and the path, instead of silently falling back to discovery. `GB_VENV_PATH` pointing to a venv **without** yt-dlp also fails naming the variable, the folder and the layouts it looked in: the pin is a promise, not a suggestion, and there is no silent fallback to the `PATH`. `doctor` lists the active pins in `tool_paths`, one line per variable, shows `{}` when none is set and publishes in `resolved` the absolute executable actually used per tool. An invalid pin does not bring `doctor` down: it appears in `summary.missing` with the error message, so the diagnosis stays readable. There is no variable for the Python interpreter: the skill does not re-invoke Python anywhere.
 
 ```sh
 GB_FFMPEG_PATH=/opt/homebrew/bin/ffmpeg python3 scripts/gb.py doctor
 ```
 
-#### Brief e regras fora da pasta do projeto
+#### Brief and rules outside the project folder
 
-`GB_BRIEF_FILE` e `GB_RULES_FILE` podem apontar para **qualquer lugar** da máquina — fora do projeto e fora da pasta da skill: um cofre de notas, um repositório de cliente, uma pasta sincronizada. Caminho relativo é resolvido a partir da pasta atual, e `~` é expandido. Como qualquer `GB_*`, valem pelo ambiente do processo, pelo `.env` da skill ou por `--env-file`.
+`GB_BRIEF_FILE` and `GB_RULES_FILE` can point **anywhere** on the machine — outside the project and outside the skill folder: a notes vault, a client repository, a synced folder. A relative path is resolved from the current folder, and `~` is expanded. Like any `GB_*`, they apply through the process environment, the skill's `.env` or `--env-file`.
 
-`init-brief` escreve exatamente no arquivo que o `brief` vai ler, `GB_BRIEF_FILE` incluído, e **cria as pastas-mãe** que faltarem: `GB_BRIEF_FILE=~/clientes/acme/briefs/reel-01.md python3 scripts/gb.py init-brief --project .` funciona mesmo que `~/clientes/acme/briefs/` ainda não exista.
+`init-brief` writes exactly to the file `brief` will read, `GB_BRIEF_FILE` included, and **creates the missing parent folders**: `GB_BRIEF_FILE=~/clients/acme/briefs/reel-01.md python3 scripts/gb.py init-brief --project .` works even if `~/clients/acme/briefs/` does not exist yet.
 
-`GB_RULES_FILE` é outra coisa: não é o RULES.md do projeto, é uma **camada intermediária** entre o RULES.md global (`~/.getbrolls/RULES.md`) e o do projeto, e vem de fora do projeto — por isso os campos de responsabilidade (quem assina, a declaração) são descartados dela, com aviso. Ela precisa existir: apontando para um arquivo inexistente, o comando falha nomeando a variável. `init-rules` sempre grava o `RULES.md` da pasta do projeto (criando as pastas-mãe que faltarem), nunca o arquivo de `GB_RULES_FILE` — para preparar essa camada, copie `docs/RULES.md` para lá à mão e edite o bloco ```json.
+`GB_RULES_FILE` is something else: it is not the project's RULES.md, it is an **intermediate layer** between the global RULES.md (`~/.getbrolls/RULES.md`) and the project's, and it comes from outside the project — that is why the responsibility fields (who signs, the declaration) are dropped from it, with a warning. It must exist: pointing to a nonexistent file, the command fails naming the variable. `init-rules` always writes the project folder's `RULES.md` (creating the missing parent folders), never the `GB_RULES_FILE` file — to prepare that layer, copy `docs/RULES.md` there by hand and edit the ```json block.
 
-### Codex e Claude Code
+### Codex and Claude Code
 
-Use o repositório oficial [kovr33k/scenequarry](https://github.com/kovr33k/scenequarry): `git clone https://github.com/kovr33k/scenequarry.git`. Clone ou copie a pasta completa da skill para **um** dos destinos abaixo. Escolha instalação pessoal ou por projeto para evitar duplicatas com o mesmo nome. Exclua `.venv/`, `.tools/`, `__pycache__/`, projetos e arquivos privados ao copiar uma árvore de desenvolvimento. Execute o instalador no destino final; não mova uma venv entre pastas:
+Use the official repository [kovr33k/scenequarry](https://github.com/kovr33k/scenequarry): `git clone https://github.com/kovr33k/scenequarry.git`. Clone or copy the complete skill folder to **one** of the destinations below. Choose a personal or a per-project installation to avoid duplicates with the same name. Exclude `.venv/`, `.tools/`, `__pycache__/`, projects and private files when copying a development tree. Run the installer at the final destination; do not move a venv between folders:
 
-| Agente | Pessoal | Projeto | Invocação |
+| Agent | Personal | Project | Invocation |
 |---|---|---|---|
 | Codex | `~/.agents/skills/scenequarry/` | `.agents/skills/scenequarry/` | `$scenequarry` |
 | Claude Code | `~/.claude/skills/scenequarry/` | `.claude/skills/scenequarry/` | `/scenequarry` |
 
-Preserve cópias anteriores antes de substituir. Abra nova sessão para verificar descoberta. Use caminhos absolutos quando executar de outra pasta:
+Preserve previous copies before replacing them. Open a new session to verify discovery. Use absolute paths when running from another folder:
 
 ```sh
 python3 "$GB_SKILL_DIR/scripts/gb.py" doctor
 python3 "$GB_SKILL_DIR/scripts/gb.py" search --provider youtube --query "NASA Artemis" --limit 3 --project "$GB_PROJECT"
 ```
 
-Defina `GB_SKILL_DIR` e `GB_PROJECT` com os caminhos reais. A trava de projeto usa o mecanismo nativo de cada sistema (`flock` em macOS/Linux e `msvcrt` no Windows). A CLI principal funciona sem Bash; Bash fica restrito aos helpers opcionais de YouTube.
+Set `GB_SKILL_DIR` and `GB_PROJECT` to the real paths. The project lock uses each system's native mechanism (`flock` on macOS/Linux and `msvcrt` on Windows). The main CLI works without Bash; Bash is limited to the optional YouTube helpers.
 
-### Verificação e atualização
+### Verification and update
 
-Após instalar, confirme `yt-dlp` e `playwright-cli` em `doctor`. Para a CLI Playwright local, execute `bash scripts/playwright.sh --version` no macOS ou `& .\scripts\playwright.ps1 --version` no Windows. Um status positivo indica disponibilidade, não que todas as URLs serão acessíveis.
+After installing, confirm `yt-dlp` and `playwright-cli` in `doctor`. For the local Playwright CLI, run `bash scripts/playwright.sh --version` on macOS or `& .\scripts\playwright.ps1 --version` on Windows. A positive status indicates availability, not that every URL will be accessible.
 
-O conjunto de referência é yt-dlp 2026.10.26, EJS 0.8.0, curl-cffi 0.17.0 e Playwright CLI 0.1.23. `requirements.txt` fixa também as dependências Python transitivas do conjunto revisado; a instalação e a CI Windows validam esses pins. `package.json` e `package-lock.json` registram o conjunto npm; o instalador copia esses manifestos para `.tools/` e executa `npm ci --ignore-scripts`. Nenhuma biblioteca é incluída no repositório. Os executáveis Python, Node, FFmpeg e curl continuam sendo instalados pelo usuário.
+The reference set is yt-dlp 2026.10.26, EJS 0.8.0, curl-cffi 0.17.0 and Playwright CLI 0.1.23. `requirements.txt` also pins the transitive Python dependencies of the reviewed set; installation and the Windows CI validate those pins. `package.json` and `package-lock.json` record the npm set; the installer copies those manifests into `.tools/` and runs `npm ci --ignore-scripts`. No library is included in the repository. The Python, Node, FFmpeg and curl executables are still installed by the user.
 
-Atualizações de dependências devem entrar por PR, com instalação completa e testes; o Dependabot está configurado para propor essas mudanças semanalmente. Preserve configurações privadas antes de atualizar a skill e repita um ensaio da rota utilizada se as dependências mudarem. Se você personalizou `.tools/node_modules`, `npm ci` substituirá essa árvore pela versão registrada no lockfile; mantenha ferramentas próprias fora da pasta gerenciada da skill.
+Dependency updates must come in through a PR, with a complete installation and tests; Dependabot is configured to propose those changes weekly. Preserve private configuration before updating the skill and repeat a trial of the route you use if the dependencies change. If you customized `.tools/node_modules`, `npm ci` will replace that tree with the version recorded in the lockfile; keep your own tools outside the skill's managed folder.
 
-Se `--check` falhar, instale o executável/versão apontado. Se a extração falhar, confirme primeiro que a URL abre no navegador autorizado; confira instalação, sessão e disponibilidade do post. Não peça chave YouTube. Para URL CDN Instagram expirada, recapture os dois canais e siga o guia de recuperação. Os testes reais documentados estão em [Qualidade e evidências](QUALITY.md).
+If `--check` fails, install the executable/version it points to. If extraction fails, first confirm that the URL opens in the authorized browser; check installation, session and the post's availability. Do not ask for a YouTube key. For an expired Instagram CDN URL, recapture both channels and follow the recovery guide. The documented real tests are in [Quality and evidence](QUALITY.md).
 
-## Compatibilidade
+## Compatibility
 
-- Python 3.11+, FFmpeg/ffprobe; yt-dlp[default]/EJS e runtime JS para fontes sociais. Navegador/Playwright e curl no processo Instagram.
-- O Storyboard usa navegador moderno com JavaScript, Blob e localStorage. Se armazenamento local falhar, exporte o JSON antes de fechar.
-- Caminhos de prévias são relativos: compartilhe `brolls/` completo.
-- CLI preserva schema do manifest v1 e adiciona `project_id`, metadados de prévia e revisão. Exportação de revisão usa `templateVersion: 2`.
-- Artefatos do protótipo anterior não têm assinatura de fonte/intervalo; não podem ser importados. Regenere o storyboard com `review`.
-- `--shot` permite múltiplos inserts da mesma fonte; sem ele, a resolução deduplica por fonte.
-- Utilitários YouTube e coletor Instagram fazem parte do mesmo núcleo `scripts/getbrolls/`. Review usa GIF/imagens, sem player remoto incorporado.
-- Projeto local confiável, uso serial. Comandos simultâneos no mesmo projeto são recusados. Não há colaboração multiusuário; evidências remotas por fonte estão em QUALITY.
+- Python 3.11+, FFmpeg/ffprobe; yt-dlp[default]/EJS and a JS runtime for social sources. Browser/Playwright and curl in the Instagram process.
+- The Storyboard uses a modern browser with JavaScript, Blob and localStorage. If local storage fails, export the JSON before closing.
+- Preview paths are relative: share the whole `brolls/`.
+- The CLI preserves the v1 manifest schema and adds `project_id`, preview and review metadata. The review export uses `templateVersion: 2`.
+- Artifacts from the earlier prototype have no source/range signature; they cannot be imported. Regenerate the storyboard with `review`.
+- `--shot` allows multiple inserts from the same source; without it, resolution deduplicates by source.
+- The YouTube utilities and the Instagram collector are part of the same `scripts/getbrolls/` core. Review uses GIF/images, without an embedded remote player.
+- A trusted local project, serial use. Simultaneous commands on the same project are refused. There is no multi-user collaboration; remote evidence per source is in QUALITY.
 
-Versão 2.3: asset_type/image, RULES e biblioteca de referências por projeto. APIs pesquisam vídeos; imagens e screenshots entram por arquivo local. Regras usam JSON embutido em Markdown; nenhum parser YAML externo é necessário.
+Version 2.3: asset_type/image, RULES and the per-project reference library. APIs search videos; images and screenshots come in through a local file. Rules use JSON embedded in Markdown; no external YAML parser is needed.
 
-2.3.1 centraliza a assinatura incluindo o escopo da prévia e arquivos de contexto. Regenere o storyboard de versões anteriores e solicite nova revisão; JSON antigo pode ser recusado como desatualizado. A trava local tem backend nativo para macOS, Windows e Linux.
+2.3.1 centralizes the signature including the preview's scope and context files. Regenerate the storyboard from earlier versions and ask for a new review; old JSON may be refused as outdated. The local lock has a native backend for macOS, Windows and Linux.
 
-### Agentes — revisão 2.3.2
+### Agents — revision 2.3.2
 
-Entrada no padrão Agent Skills (`name`, `description`, `license`, `metadata`). Metadados operacionais do vault ficam em `metadata`, sem campos próprios no nível superior do SKILL.md. Os demais documentos mantêm seu frontmatter operacional.
+Entry in the Agent Skills standard (`name`, `description`, `license`, `metadata`). The vault's operational metadata live in `metadata`, without fields of their own at the top level of SKILL.md. The other documents keep their operational frontmatter.
 
-Codex e Claude Code usam a mesma pasta, com destinos e invocações descritos em GUIDE.md. `agents/openai.yaml` é opcional e específico do Codex. `CLAUDE.md` e `GEMINI.md` na raiz apenas roteiam para SKILL.md (operação) e AGENTS.md (manutenção), cobrindo a descoberta de contexto do Claude Code e do Gemini CLI sem duplicar instruções. Não há dependência de hooks, MCP, permissões preaprovadas ou sintaxe de interpolação exclusiva do Claude. Validação estrutural não equivale a teste de descoberta em uma sessão nativa de cada produto.
+Codex and Claude Code use the same folder, with destinations and invocations described in GUIDE.md. `agents/openai.yaml` is optional and Codex-specific. `CLAUDE.md` and `GEMINI.md` at the root only route to SKILL.md (operation) and AGENTS.md (maintenance), covering context discovery for Claude Code and Gemini CLI without duplicating instructions. There is no dependency on hooks, MCP, pre-approved permissions or Claude-only interpolation syntax. Structural validation is not the same as a discovery test in a native session of each product.
 
-### Plugin do Claude Code — 2.3.6
+### Claude Code plugin — 2.3.6
 
-A partir da 2.3.6, o repositório também é um marketplace de plugin do Claude Code (`.claude-plugin/plugin.json` e `.claude-plugin/marketplace.json`). A instalação usa dois comandos na sessão do Claude Code:
+Since 2.3.6, the repository is also a Claude Code plugin marketplace (`.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`). Installation uses two commands in the Claude Code session:
 
 ```text
 /plugin marketplace add kovr33k/scenequarry
 /plugin install scenequarry@kovr33k
 ```
 
-Na primeira sessão, execute `/scenequarry-setup`: o comando em `commands/scenequarry-setup.md` roda `scripts/install.sh --check`, o instalador completo do sistema e o `doctor` pela raiz do plugin, e devolve o veredito em uma linha. A skill é acionada pelo contexto do pedido; a forma explícita é `/scenequarry:scenequarry`.
+In the first session, run `/scenequarry-setup`: the command in `commands/scenequarry-setup.md` runs `scripts/install.sh --check`, the system's complete installer and `doctor` from the plugin root, and returns the verdict in one line. The skill is triggered by the request's context; the explicit form is `/scenequarry:scenequarry`.
 
-A skill do plugin fica em `skills/scenequarry/SKILL.md` e referencia os arquivos por `${CLAUDE_PLUGIN_ROOT}`, a raiz do plugin instalado — um diretório de cache versionado (`~/.claude/plugins/cache/kovr33k/scenequarry/<versão>/`). Execute o instalador e o `doctor` pelo caminho absoluto dessa pasta, de qualquer cwd. As dependências ficam em `.venv/` e `.tools/` dentro da pasta do plugin: repita o instalador após cada `/plugin update` ou reinstalação, e prefira variáveis de ambiente ou um `.env` fora da pasta gerenciada para as chaves opcionais, apontado na raiz do parser: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" --env-file CAMINHO <subcomando> …`. O fluxo clone-como-skill continua suportado sem mudanças para Codex e instalações manuais, com o SKILL.md da raiz como fonte canônica.
+The plugin's skill lives in `skills/scenequarry/SKILL.md` and references files through `${CLAUDE_PLUGIN_ROOT}`, the installed plugin's root — a versioned cache directory (`~/.claude/plugins/cache/kovr33k/scenequarry/<version>/`). Run the installer and `doctor` through that folder's absolute path, from any cwd. The dependencies live in `.venv/` and `.tools/` inside the plugin folder: repeat the installer after each `/plugin update` or reinstall, and prefer environment variables or a `.env` outside the managed folder for the optional keys, pointed to at the parser's root: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" --env-file PATH <subcommand> …`. The clone-as-skill flow stays supported without changes for Codex and manual installations, with the root SKILL.md as the canonical source.
 
-#### Permissões (opcional)
+#### Permissions (optional)
 
-Se você não quiser confirmar cada execução do CLI, registre uma permissão própria com `/permissions` na sessão do Claude Code:
+If you do not want to confirm each CLI run, record a permission of your own with `/permissions` in the Claude Code session:
 
 ```text
 /permissions
@@ -230,93 +231,130 @@ Allow → Bash
 python3 */gb.py *
 ```
 
-É uma escolha do usuário, não um requisito da skill: sem ela, cada comando é apenas confirmado na hora. A regra vale para o CLI do plugin em qualquer pasta; não conceda permissão ampla de shell.
+It is the user's choice, not a requirement of the skill: without it, each command is only confirmed at the time. The rule applies to the plugin's CLI in any folder; do not grant a broad shell permission.
 
-### Migração para 2.3.5
+### Migration to 2.3.5
 
-Preserve `.env`, projetos, originais e `.getbrolls-sources/`. Atualize a pasta da skill e repita o instalador do seu sistema para aplicar o conjunto de dependências registrado. Gere novamente o Storyboard com `review`, confira as decisões e exporte um novo JSON. O importador agora confere `reviewEpoch`: um JSON sem esse campo ou baseado numa decisão substituída é recusado, mesmo que vídeo e intervalo sejam os mesmos. Isso também impede reimportar o mesmo JSON depois de sua primeira importação; exporte novamente do Storyboard atualizado. Nenhum item é salvo quando o lote contém uma decisão obsoleta. A atribuição `--by` continua sendo humana e não autentica o revisor.
+Preserve `.env`, projects, originals and `.getbrolls-sources/`. Update the skill folder and repeat your system's installer to apply the recorded dependency set. Generate the Storyboard again with `review`, check the decisions and export a new JSON. The importer now checks `reviewEpoch`: a JSON without that field or based on a replaced decision is refused, even if the video and range are the same. That also prevents reimporting the same JSON after its first import; export again from the updated Storyboard. No item is saved when the batch contains an obsolete decision. The `--by` attribution stays human and does not authenticate the reviewer.
 
-O transporte HTTP de APIs e bancos conecta diretamente aos IPs públicos validados, mantendo a validação normal do certificado e hostname HTTPS. Redirecionamentos continuam bloqueados. Proxies configurados automaticamente no ambiente ou sistema não são usados por esse transporte; redes corporativas que exigem proxy precisam de uma conexão direta autorizada. Isso não configura nem altera os transportes externos de yt-dlp, curl ou navegador.
+The HTTP transport of APIs and libraries connects directly to the validated public IPs, keeping the normal validation of the HTTPS certificate and hostname. Redirects stay blocked. Proxies configured automatically in the environment or system are not used by this transport; corporate networks that require a proxy need an authorized direct connection. This does not configure or change the external transports of yt-dlp, curl or the browser.
 
-### Migração para 2.3.4
+### Migration to 2.3.4
 
-A prévia remota agora pode adquirir um trecho e guardar `local_start_s` junto ao hash da fonte. A assinatura inclui esse offset. Preserve o projeto e as decisões antigas como histórico, gere nova prévia/review e solicite nova decisão quando a revisão anterior for recusada por assinatura desatualizada. Não edite hashes/assinaturas para forçar uma aprovação antiga.
+The remote preview can now acquire a clip and keep `local_start_s` next to the source's hash. The signature includes that offset. Preserve the project and the old decisions as history, generate a new preview/review and ask for a new decision when the earlier review is refused for an outdated signature. Do not edit hashes/signatures to force an old approval.
 
-Projetos que já possuíam arquivo local continuam usando esse arquivo. Preserve os caminhos dos originais e `.getbrolls-sources/` para regenerar prévias; compartilhar só `brolls/` permite visualizar o storyboard, não continuar toda a edição em outro computador.
+Projects that already had a local file keep using that file. Preserve the paths of the originals and `.getbrolls-sources/` to regenerate previews; sharing only `brolls/` lets someone view the storyboard, not continue the whole edit on another computer.
 
-As plataformas ensaiadas na 2.3.4 permanecem registradas em QUALITY. A validação mantida atualmente usa um único job Windows com Python 3.14.4, incluindo testes, lint e tipos; a configuração está em `.github/workflows/test.yml`. O Windows usa instalador PowerShell, layout `.venv\Scripts` e trava nativa; os helpers Bash opcionais não fazem parte do caminho principal nesse sistema. Cada atualização deve passar pelo check do próprio PR antes do merge. As versões de dependências ensaiadas estão na seção [Instalação](#instalação).
+The platforms tried in 2.3.4 stay recorded in QUALITY. The validation maintained today uses a single Windows job with Python 3.14.4, including tests, lint and types; the configuration is in `.github/workflows/test.yml`. Windows uses the PowerShell installer, the `.venv\Scripts` layout and the native lock; the optional Bash helpers are not part of the main path on that system. Each update must pass its own PR's check before the merge. The dependency versions tried are in the [Installation](#installation) section.
 
-## Fluxo editorial
+## Editorial flow
 
-Coleta B-roll dirigida pelo contrato de edição. Confirma no navegador antes de baixar; nunca autora vídeo.
+B-roll collection driven by the edit contract. It confirms in the browser before downloading; it never authors video.
 
-### Fluxo
-> **Literal primeiro.** O material padrão é footage, print ou imagem real do fato, da pessoa, do produto, da notícia ou da tela que a narração cita. Bancos de stock (Pexels/Pixabay) entram **somente quando o usuário pedir stock explicitamente** — nunca como preenchimento automático de um beat sem fonte literal. A responsabilidade pelas condições de uso do material é de quem produz o vídeo; a skill responde pela fidelidade/literalidade e pelo registro de origem de cada asset, feito por `permit` e pela proveniência gravada no ledger.
+### Flow
+> **Literal first.** The default material is real footage, a screenshot or an image of the fact, the person, the product, the news or the screen the narration cites. Stock libraries (Pexels/Pixabay) come in **only when the user explicitly asks for stock** — never as automatic filler for a beat without a literal source. Responsibility for the material's usage conditions lies with whoever produces the video; the skill answers for fidelity/literalness and for the origin record of each asset, made by `permit` and by the provenance written to the ledger.
 >
-> **Meta editorial: 8+ clipes literais por roteiro quando o conteúdo comportar.** Se os beats óbvios não fecham 8, amplie: mais empresas/pessoas citadas, cobertura de telejornal do mesmo fato, produto nomeado, pregão/mercado real ou segmentos extras da mesma fonte forte. Prefira 1080p quando disponível e confirme com ffprobe; não faça upscale para simular qualidade.
-1. **plan** — dos beats de `BRIEF.md` (substituiu `clips[].bloco_roteiro` na 2.4) ou da fala do roteiro, derive N beats visuais (query em inglês). Prefira **entidade literal nomeada** (pessoa/produto/logo do que a fala cita: Sam Altman, OpenAI, SoftBank, Codex…) — é onde o YouTube dá material real e limpo. Beats abstratos (back-office, "dev", "automação") caem em tutorial/vlog/stock/desenho; use no máximo um demo de produto real (ex.: dashboard ERP) ou deixe no rosto do talento.
-2. **search** — candidato registrado no projeto, sem baixar: `python3 scripts/gb.py search --project <PROJETO> --query "<query>" --intent literal`. Acrescente `--shot <beat.id>` para já ligar cada candidato ao beat do `BRIEF.md` (mesma semântica do `resolve --shot`: o beat vira sufixo do id). Para sondar uma query sem sujar as contagens do projeto, use `--dry-run`: a fonte responde, a lista sai, e nada é gravado.
-3. **confirm** — preview por **contact sheet** (não um frame solto): `python3 scripts/gb.py preview --project <PROJETO> --candidate <ID> --start <INICIO> --end <FIM> --narration "<fala>" --reason "<motivo>"` amostra quadros igualmente espaçados numa grade numerada para ler movimento, sequência e overlays antes de baixar. **Gate: o usuário ou revisor aprova antes do corte final** (`review`/`import-review` ou `approve --channel chat`).
-4. **download** — segmento trimado 1080p, após aprovação e `permit`: `python3 scripts/gb.py fetch --project <PROJETO> --candidate <ID>`.
-5. **verify** — `python3 scripts/gb.py verify --project <PROJETO>` (tabela ffprobe + tamanho).
-6. **deliver** — `python3 scripts/gb.py deliver --project <PROJETO>` organiza o que já foi coletado em `entrega/`, uma pasta por beat (`NN-<beat.id>-<slug do alvo>`) com o `.mp4`, o contact sheet e um `ORIGEM.md` (fonte, autor, intervalo, direitos, sha256), mais um `entrega/README.md` com a tabela de tudo. Gráficos humanos aprovados com timing explícito e material resolvido saem em `entrega/graphics/<scene>/<occurrence>/<version>/`: clipe Full HD H.264 independente, `timing.json` (projeto/cena/ocorrência/versão/pai e hashes de conteúdo/vídeo), fontes editáveis, `public/fonts/` com a licença real quando o runtime Remotion congelou as fontes, refs brutas só quando `raw_redistribution` é `permitted`, e `separately-held.json` para o que permanece fora do pacote. O recorte local é `python rerender.py --browser-executable <navegador preparado>` (props como objeto, caminhos relativos ao pacote). Pacotes Remotion trazem `package.json`/`package-lock.json` na raiz do pacote: rode `npm ci --ignore-scripts` ali, ou crie um junction/symlink `node_modules` para uma árvore 4.0.534 já instalada, para `inputs/render.mjs` e `source/*.jsx` resolverem `@remotion/*` em `./node_modules`. `python rerender.py --check` valida caminhos, props-objeto, caminho do browser, `--held-ref` e as versões em cada `node_modules/<pacote>/package.json` contra os pins do `package.json` raiz (Remotion 4.0.534, React/dom 19.3.0, `@fontsource/ibm-plex-sans` 5.3.0); a existência de um diretório `node_modules/@remotion/bundler` não basta. `--check` não executa o worker, o browser nem prova aceitação visual. Refs brutas `restricted` exigem `--held-ref ref=<arquivo>` com o sha256 gravado; um reconhecimento sem esses bytes não basta. Isso vale também para cópias congeladas em `public/audio/`: bytes de efeito com `raw_redistribution` restricted/unknown não entram no pacote; um `--held-ref` do original reconstrói cada destino de cue congelado que referencia esses bytes em mídia temporária e não grava esses bytes no pacote. `--check` nomeia cada cue ausente e recusa sucesso só com acknowledgement. O pacote **não** é auto-contido; um `test-worker` sintético que rerenderiza não é sucesso do renderer Remotion. Repeat de um pacote íntegro reutiliza os arquivos gravados daquela versão quando identidade/conteúdo/vídeo e hashes continuam válidos, e não os reescreve só porque o gerador mudou. A pasta é derivada e regenerável: o `verify` a refaz sozinho ao terminar, `brolls/` continua sendo a verdade e nada lá é apagado ou renomeado. Os arquivos entram por **hardlink** (symlink e depois cópia, quando o sistema não deixar), então não ocupam disco duas vezes — mas hardlink é o *mesmo* arquivo com outro nome: **editar em `entrega/` é editar o original**. Gráficos entram por **cópia independente** (nunca hardlink). Por isso a mídia entregue nasce somente-leitura, e o `README.md` e cada `ORIGEM.md` dizem isso. Para receber cópias independentes e editáveis dos trechos, rode com `GB_DELIVERY_COPY=1`. Rodar de novo é seguro: nada muda, a data de `ORIGEM.md` dos gráficos permanece a da aprovação, links órfãos somem, e o que você criou dentro de `entrega/` é preservado e listado em `kept`. Um arquivo entregue que você editou não é sobrescrito — o comando termina o resto e falha no fim nomeando todos os conflitos. `--dry-run` mostra o plano sem escrever nada (nem na pasta, nem no manifesto) e reporta o método como `planned`.
+> **Editorial target: 8+ literal clips per script when the content allows.** If the obvious beats do not reach 8, widen: more companies/people cited, newscast coverage of the same fact, a named product, a real trading floor/market or extra segments from the same strong source. Prefer 1080p when available and confirm with ffprobe; do not upscale to simulate quality.
+1. **plan** — from the beats of `BRIEF.md` (it replaced `clips[].bloco_roteiro` in 2.4) or from the script's narration, derive N visual beats (query in English). Prefer the **named literal entity** (the person/product/logo of what the line cites: Sam Altman, OpenAI, SoftBank, Codex…) — that is where YouTube gives real, clean material. Abstract beats (back-office, "dev", "automation") fall into tutorial/vlog/stock/drawing; use at most one demo of a real product (e.g.: an ERP dashboard) or leave it on the talent's face.
+2. **search** — a candidate registered in the project, without downloading: `python3 scripts/gb.py search --project <PROJECT> --query "<query>" --intent literal`. Add `--shot <beat.id>` to link each candidate to the `BRIEF.md` beat right away (same semantics as `resolve --shot`: the beat becomes the id's suffix). To probe a query without dirtying the project's counts, use `--dry-run`: the source answers, the list comes out, and nothing is written.
+3. **confirm** — preview by **contact sheet** (not a loose frame): `python3 scripts/gb.py preview --project <PROJECT> --candidate <ID> --start <START> --end <END> --narration "<line>" --reason "<reason>"` samples evenly spaced frames in a numbered grid to read motion, sequence and overlays before downloading. **Gate: the user or reviewer approves before the final cut** (`review`/`import-review` or `approve --channel chat`).
+4. **download** — a 1080p trimmed segment, after approval and `permit`: `python3 scripts/gb.py fetch --project <PROJECT> --candidate <ID>`.
+5. **verify** — `python3 scripts/gb.py verify --project <PROJECT>` (ffprobe table + size).
+6. **deliver** — `python3 scripts/gb.py deliver --project <PROJECT>` organizes what was already collected into `entrega/`, one folder per beat (`NN-<beat.id>-<target slug>`) with the `.mp4`, the contact sheet and an `ORIGEM.md` (source, author, range, rights, sha256), plus an `entrega/README.md` with the table of everything. Approved human graphics with explicit timing and resolved material come out in `entrega/graphics/<scene>/<occurrence>/<version>/`: an independent Full HD H.264 clip, `timing.json` (project/scene/occurrence/version/parent and content/video hashes), editable sources, `public/fonts/` with the real license when the Remotion runtime froze the fonts, raw refs only when `raw_redistribution` is `permitted`, and `separately-held.json` for what stays outside the package. The local recut is `python rerender.py --browser-executable <prepared browser>` (props as an object, paths relative to the package). Remotion packages carry `package.json`/`package-lock.json` at the package root: run `npm ci --ignore-scripts` there, or create a `node_modules` junction/symlink to an already installed 4.0.534 tree, so `inputs/render.mjs` and `source/*.jsx` resolve `@remotion/*` in `./node_modules`. `python rerender.py --check` validates paths, object props, the browser path, `--held-ref` and the versions in each `node_modules/<package>/package.json` against the pins of the root `package.json` (Remotion 4.0.534, React/dom 19.3.0, `@fontsource/ibm-plex-sans` 5.3.0); the existence of a `node_modules/@remotion/bundler` directory is not enough. `--check` does not run the worker or the browser, nor does it prove visual acceptance. `restricted` raw refs require `--held-ref ref=<file>` with the recorded sha256; an acknowledgement without those bytes is not enough. That also applies to frozen copies in `public/audio/`: effect bytes with restricted/unknown `raw_redistribution` do not enter the package; a `--held-ref` of the original rebuilds each frozen cue destination that references those bytes in temporary media and does not write those bytes to the package. `--check` names each missing cue and refuses success with an acknowledgement alone. The package is **not** self-contained; a synthetic `test-worker` that rerenders is not a Remotion renderer success. Repeating an intact package reuses the files written for that version when identity/content/video and hashes stay valid, and does not rewrite them just because the generator changed. The folder is derived and regenerable: `verify` redoes it on its own when it finishes, `brolls/` stays the truth and nothing there is deleted or renamed. Files come in by **hardlink** (symlink and then copy, when the system does not allow it), so they do not take disk space twice — but a hardlink is the *same* file under another name: **editing in `entrega/` is editing the original**. Graphics come in as an **independent copy** (never a hardlink). That is why delivered media is born read-only, and the `README.md` and each `ORIGEM.md` say so. To receive independent, editable copies of the clips, run with `GB_DELIVERY_COPY=1`. Running again is safe: nothing changes, the date of the graphics' `ORIGEM.md` stays that of the approval, orphan links disappear, and what you created inside `entrega/` is preserved and listed in `kept`. A delivered file you edited is not overwritten — the command finishes the rest and fails at the end naming every conflict. `--dry-run` shows the plan without writing anything (neither in the folder nor in the manifest) and reports the method as `planned`.
 
-### Imagens de notícia (manchete/dado)
-- **Rota completa do print de tela** (capturar, registrar, revisar) em [`references/providers.md`](../references/providers.md).
-- **Print de site precisa virar arquivo local verificável.** Use a captura do navegador autorizado, confira o arquivo visualmente e importe com URL, manchete, autor e data reais. Se a integração só devolver um identificador interno sem caminho acessível, registre a limitação em vez de prometer o asset.
-- **Prefira notícia em VÍDEO**: cobertura real (Reuters/CNBC/Bloomberg) no YouTube pelo mesmo fluxo (vira mp4 no projeto).
-- **Estático** = entregar **lista de links + o que grifar** num `BROLL-MAP.md`, pro humano printar. Alguns sites (PYMNTS) caem em Cloudflare; Benzinga abre normal.
+### News images (headline/data)
+- **Complete screenshot route** (capture, register, review) in [`references/providers.md`](../references/providers.md).
+- **A site screenshot must become a verifiable local file.** Use the authorized browser's capture, check the file visually and import it with the real URL, headline, author and date. If the integration only returns an internal identifier without an accessible path, record the limitation instead of promising the asset.
+- **Prefer news on VIDEO**: real coverage (Reuters/CNBC/Bloomberg) on YouTube through the same flow (it becomes an mp4 in the project).
+- **Static** = deliver a **list of links + what to highlight** in a `BROLL-MAP.md`, for the human to screenshot. Some sites (PYMNTS) fall into Cloudflare; Benzinga opens normally.
 
 ### Engine
-Motor: `yt-dlp` + FFmpeg pela CLI (`scripts/gb.py`). Capturas de página usam a integração de navegador autorizada ou o launcher Playwright do sistema. Os helpers `.sh` que existiam antes da CLI unificada continuam disponíveis só como utilitários avulsos — ver [Apêndice — utilitários legados](#apêndice--utilitários-legados).
+Engine: `yt-dlp` + FFmpeg through the CLI (`scripts/gb.py`). Page captures use the authorized browser integration or the system's Playwright launcher. The `.sh` helpers that existed before the unified CLI stay available only as standalone utilities — see [Appendix — legacy utilities](#appendix--legacy-utilities).
 
-### Saída
-`<PROJETO>/brolls/NN_entity_context.mp4`. Registrar no ledger (`step: scenequarry`, outputs = arquivos baixados).
+### Output
+`<PROJECT>/brolls/NN_entity_context.mp4`. Record it in the ledger (`step: scenequarry`, outputs = downloaded files).
 
-### Medição editorial deste fluxo
+### Editorial measurement of this flow
 
-Se a pergunta é "esse fluxo está achando fonte literal de verdade?", a resposta não vem da suíte de testes: vem dos **testes cegos** em [eval/README.md](../eval/README.md). Um agente executor recebe só o roteiro, roda `search` → `preview` → `review` e para na revisão humana; outro agente (ou o humano) pontua cada beat pela rubrica — alcance literal, literalidade do asset, qualidade da prévia e disciplina (nada de stock sem pedido, nada aprovado sozinho). Os relatórios ficam em `eval/runs/`, e o comando `/scenequarry-eval` roda um caso do corpus de ponta a ponta.
+If the question is "is this flow really finding a literal source?", the answer does not come from the test suite: it comes from the **blind tests** in [eval/README.md](../eval/README.md). An executor agent receives only the script, runs `search` → `preview` → `review` and stops at the human review; another agent (or the human) scores each beat by the rubric — literal reach, the asset's literalness, preview quality and discipline (no unrequested stock, nothing approved on its own). The reports live in `eval/runs/`, and the `/scenequarry-eval` command runs one corpus case end to end.
 
-## Estado do projeto e progresso
+## Project state and progress
 
-`status` responde "onde estamos?" para um projeto, sem alterar nada. Ele lê o que já está gravado — manifesto, candidatos, decisões e journal — e devolve contagem e lista de IDs por etapa: candidatos encontrados, prévias geradas, decisões pendentes/aprovadas/rejeitadas, itens com `permit` registrado, itens entregues e itens verificados.
+`status` answers "where are we?" for a project, without changing anything. It reads what is already written — manifest, candidates, decisions and journal — and returns a count and a list of IDs per stage: candidates found, previews generated, pending/approved/rejected decisions, items with `permit` recorded, items delivered and items verified.
 
 ```sh
-python3 scripts/gb.py status --project /caminho/meu-video
+python3 scripts/gb.py status --project /path/my-video
 ```
 
-O JSON segue a convenção dos demais comandos e traz, como no `doctor`, um objeto `summary` na frente: `line` (uma frase com as contagens), `stages` (rótulo, contagem e IDs de cada etapa) e `next` (o próximo passo real do fluxo). Abaixo dele vêm `counts`, `stages`, `items` (um resumo por candidato: estado, aprovação, direitos, prévia e arquivo final), `references`, `review_page` e `journal` (eventos registrados, último evento e se houve recuperação de gravação).
+The JSON follows the other commands' convention and carries, as in `doctor`, a `summary` object in front: `line` (one sentence with the counts), `stages` (label, count and IDs of each stage) and `next` (the flow's real next step). Below it come `counts`, `stages`, `items` (a summary per candidate: state, approval, rights, preview and final file), `references`, `review_page` and `journal` (recorded events, the last event and whether a write was recovered).
 
-`status` é somente leitura: não grava manifesto, candidatos, prévias, clipes nem eventos, e não cria a árvore `brolls/` — num projeto inexistente ele responde "Projeto não encontrado em …; nenhum arquivo foi criado." sem escrever nada. O único arquivo tocado num projeto existente é o `brolls/diagnostics.jsonl` da auditoria. Também **não pega a trava exclusiva do projeto**: pode ser executado enquanto um `fetch` longo está em andamento, sem esperar nem falhar. Uma regressão offline compara o conteúdo e o mtime de todos os arquivos do projeto antes e depois da execução.
+`status` is read-only: it does not write the manifest, candidates, previews, clips or events, and it does not create the `brolls/` tree — on a nonexistent project it answers "Project not found at …; no file was created." without writing anything. The only file touched in an existing project is the audit's `brolls/diagnostics.jsonl`. It also **does not take the project's exclusive lock**: it can run while a long `fetch` is in progress, without waiting or failing. An offline regression compares the content and mtime of every project file before and after the run.
 
-Mensagens de erro de `yt-dlp`, `curl`, `ffmpeg`/`ffprobe` e HTTP agora trazem o código de saída/HTTP e as últimas linhas do stderr/corpo da resposta (sempre redigidas: sem URL assinada, chave ou token) em vez de uma frase genérica — use esse trecho para diagnosticar antes de repetir o comando. Um bug interno (não um problema de dados/rede) sai com `error_code: "INTERNAL_ERROR"` e a mensagem pede para reportar `brolls/diagnostics.jsonl`, onde ficam `type`, `repr` e o traceback (também redigido) daquela execução; qualquer exceção não tratada na CLI também vira esse mesmo envelope JSON, nunca um traceback cru no terminal.
+Error messages from `yt-dlp`, `curl`, `ffmpeg`/`ffprobe` and HTTP now carry the exit/HTTP code and the last lines of stderr/the response body (always redacted: no signed URL, key or token) instead of a generic sentence — use that excerpt to diagnose before repeating the command. An internal bug (not a data/network problem) comes out with `error_code: "INTERNAL_ERROR"` and the message asks to report `brolls/diagnostics.jsonl`, where the `type`, `repr` and traceback (also redacted) of that run are kept; any unhandled exception in the CLI also becomes that same JSON envelope, never a raw traceback in the terminal. A project lock that stays busy past the wait and a yt-dlp time limit come out with `error_code: "IO_ERROR"`: they are environment conditions, not invalid data.
 
-Como só lê, `status` nunca completa uma gravação interrompida: quando existe `.pending-transaction.json`, ele reporta `journal.recovered_write: "pending"`, avisa na linha do resumo e deixa a pendência para o próximo comando de escrita. Pelo mesmo motivo ele não aplica `sync_formats`: se as regras editoriais passaram a mirar outro formato, o relatório traz `format_pending` (total e por item) e `next` avisa quantas aprovações o próximo comando invalidará. `RULES.md` ilegível vira `rules_error` no lugar de uma falha, e `events.jsonl` ou `references.json` corrompidos degradam para contagem com `error`, preservando os arquivos.
+Because it only reads, `status` never completes an interrupted write: when `.pending-transaction.json` exists, it reports `journal.recovered_write: "pending"`, warns in the summary line and leaves the pending write to the next write command. For the same reason it does not apply `sync_formats`: if the editorial rules started targeting another format, the report carries `format_pending` (total and per item) and `next` warns how many approvals the next command will invalidate. An unreadable `RULES.md` becomes `rules_error` instead of a failure, and a corrupted `events.jsonl` or `references.json` degrade to a count with `error`, preserving the files.
 
-### Convenção do campo `summary`
+### The `summary` field convention
 
-Workflow commands (`search`, `resolve`, `preview`, `review`, `import-review`, `permit`, `fetch`, and `verify`) add a `summary` field to their JSON output. `preview`, `review`, and `import-review` use English summaries; other routes may still use Portuguese during migration. The summary states the action, object, and result. This is an additive field: existing JSON keys and types remain unchanged. Use this line to explain the completed action and `status` for the complete collection state.
+Workflow commands (`search`, `resolve`, `preview`, `review`, `import-review`, `permit`, `fetch`, and `verify`) add a `summary` field to their JSON output, in English. The summary states the action, object, and result. This is an additive field: existing JSON keys and types remain unchanged. Use this line to explain the completed action and `status` for the complete collection state.
 
-## Fontes e transportes
+## Scenario beats and dossier videos
 
-| Fonte | Descoberta | Aquisição |
+A scenario that already passed the GeoSpoiler pipeline arrives as an approved `beats.json` (`"format": 1`). Import it instead of asking for the narration in the brief interview:
+
+```sh
+python scripts/gb.py import-beats --beats <path/to/beats.json> --project <project> --dry-run
+python scripts/gb.py import-beats --beats <path/to/beats.json> --project <project>
+python scripts/gb.py import-beats --beats <path/to/beats.json> --minutes 3 --project <project>
+python scripts/gb.py import-beats --beats <path/to/beats.json> --from b010 --to b024 --project <project>
+```
+
+`import-beats` reads the beat file and never changes it. Each imported beat keeps its id, its exact text as `narration`, its chapter, the conclusion ids its claims cite and the text hash. New beats start with `route: pending`, a pending target and the sources YouTube, Commons, Archive.org, DVIDS, LoC and UN Web TV. A re-import keeps every field the agent authored in BRIEF.md (target, route, route reason, queries, notes, sources). A beat whose text changed is flagged for a visual re-check; a beat missing from the beat file is blocked instead of deleted, so its candidates and decisions stay on record. `--minutes` keeps the beats whose estimated narration end fits in that many minutes at `--wpm` words per minute (default 148); `--dry-run` reports the selection without writing. Then set `route`, `route_reason` and `target` per beat with the [visual routes rubric](../references/visual-routes.md) and run `brief --validate`.
+
+For footage beats, list the videos the scenario's dossier already cites before any catalog search:
+
+```sh
+python scripts/gb.py dossier-videos --project <project>
+python scripts/gb.py dossier-videos --beat b014 --beat b015 --project <project>
+python scripts/gb.py dossier-videos --search "dam gates" --limit 10 --project <project>
+```
+
+`dossier-videos` only reads. By default it uses the beat file BRIEF.md was imported from and the dossier snapshot found next to it; `--beats` and `--dossier` override both. It follows each beat to the dossier conclusions its claims cite and returns the videos named there as evidence (YouTube, Instagram, TikTok, Telegram, X, Vimeo, Rutube or direct media links), the timecodes written beside them, and ready `resolve`/`preview` commands.
+
+The research case named in the dossier header supplies the **topic pool**: every video the case collected, with transcripts, under `GB_RESEARCHER_ROOT/cases/<case>/materials` (`--materials` overrides; set `GB_RESEARCHER_ROOT` in `.env` or the process environment). Without it, cited videos still list and `summary.topic_pool_unavailable` says what to set. `--search` matches titles and transcripts and returns time-coded passages; `--limit` bounds the listed topic videos or hits (default 20).
+
+A dossier or transcript timecode is a researcher's note, not an inspected interval. Resolve the video, confirm the moment with `inspect` and `preview`, and present it like any other candidate.
+
+### Voice timing from Voiceover
+
+```powershell
+python scripts/gb.py voice-timing --project <project>
+python scripts/gb.py voice-timing --beat b014 --project <project>
+python scripts/gb.py graphics-assign ... --timing explicit --voice-beat b014 --project <project>
+```
+
+Voiceover owns the episode's word timings and writes them to `<episode>/voice/voice.json`. `voice-timing` only reads that file (default: the `voice/` folder next to the beat file BRIEF.md was imported from; `--voice` overrides) and returns, per BRIEF beat, its window on the narration clock (`start_s`/`end_s`, the episode's voice layout) and word times on the same clock. A take made from older beat text (a different `text_sha256`) is `stale` and gives no timing; an unvoiced beat is `not_voiced`; a take Voiceover's check flagged is listed so you listen before relying on its word times. `graphics-assign --timing explicit --voice-beat <id>` takes `--start/--end` from that beat; use the word times for timeline milestones (`at_s`) or a tighter explicit interval. Inworld narration analysis (`narration-match`) remains for projects without Voiceover.
+
+## Sources and transports
+
+| Source | Discovery | Acquisition |
 |---|---|---|
-| YouTube | ytsearch sem chave | yt-dlp, intervalo via FFmpeg |
-| Instagram | navegador/URL | navegador captura vídeo+áudio; coletor de pares incluído; yt-dlp como outra rota |
-| TikTok | navegador/URL completa | yt-dlp |
-| Pexels | API, PEXELS_API_KEY | HTTPS e cache de original para prévia |
-| Pixabay | API, PIXABAY_API_KEY; cache 24 h | HTTPS e cache de original para prévia |
-| Commons / NASA | APIs sem chave; imagem e vídeo | HTTPS |
+| YouTube | ytsearch without a key | yt-dlp, range through FFmpeg |
+| Instagram | browser/URL | the browser captures video+audio; pair collector included; yt-dlp as another route |
+| TikTok | browser/full URL | yt-dlp |
+| Pexels | API, PEXELS_API_KEY | HTTPS and original cache for preview |
+| Pixabay | API, PIXABAY_API_KEY; 24 h cache | HTTPS and original cache for preview |
+| Commons / NASA | APIs without a key; image and video | HTTPS |
 | Archive.org | Public search and item/file metadata | Selected public file via HTTPS; restrictions remain explicit |
-| Local | resolve --file | arquivo local |
+| Local | resolve --file | local file |
 
-Fluxo único: descobrir → obter mídia de trabalho/mostrar sequência → revisão humana → corte final → verify. Prévia não equivale a aprovação. `--reference-only` é opção explícita para não adquirir mídia. Consulte o guia da fonte; Instagram começa na seção [Instagram pelo navegador](#instagram--navegadorplaywright-dois-streams-e-mp4).
+Single flow: discover → obtain working media/show the sequence → human review → final cut → verify. A preview is not an approval. `--reference-only` is an explicit option not to acquire media. See the source's guide; Instagram starts in the [Instagram through the browser](#instagram--browserplaywright-two-streams-and-mp4) section.
 
-`providers` declara transporte/capacidades implementadas e configuração, não garantia de acesso universal. `auto` segue a ordem de fontes das regras e o intent. Prefira entidades literais quando o roteiro citar pessoa/produto/fato.
+`providers` declares the implemented transport/capabilities and configuration, not a guarantee of universal access. `auto` follows the rules' source order and the intent. Prefer literal entities when the script cites a person/product/fact.
 
-## Inspeção de idioma e momento dentro do vídeo
+## Language and moment inspection inside the video
 
-Escolha o idioma para cada vídeo conforme a fala original e as faixas disponíveis. O idioma do roteiro ou da busca no catálogo pode ser diferente; `search --language` não define automaticamente o idioma de `inspect`. Escreva a consulta no idioma da faixa desejada e passe-o explicitamente:
+Choose the language for each video according to the original speech and the available tracks. The language of the script or of the catalog search can be different; `search --language` does not set the language of `inspect` automatically. Write the query in the language of the desired track and pass it explicitly:
 
 ```sh
 python scripts/gb.py inspect --candidate ID --query "eclipse parcial" --language es --project PROJECT
@@ -324,39 +362,39 @@ python scripts/gb.py inspect --candidate ID --query "оранжевое небо
 python scripts/gb.py inspect --candidate ID --query "північний Київ" --language uk --project PROJECT
 ```
 
-`--url URL` pode substituir `--candidate ID`. Códigos regionais como `es-419`, `ru-RU`, `uk-UA`, `pt-BR` e `en-US` são aceitos. Um código seleciona uma faixa adequada daquela língua; códigos de região e o sufixo `-orig` são considerados. Nomes próprios curtos não determinam o idioma com segurança. A tokenização preserva letras cirílicas, inclusive `й`, `ї` e `ё`, mantendo a normalização de acentos latinos.
+`--url URL` can replace `--candidate ID`. Regional codes such as `es-419`, `ru-RU`, `uk-UA`, `pt-BR` and `en-US` are accepted. A code selects a suitable track of that language; region codes and the `-orig` suffix are considered. Short proper names do not determine the language safely. Tokenization preserves Cyrillic letters, including `й`, `ї` and `ё`, while keeping the normalization of Latin accents.
 
-Na rota yt-dlp, primeiro vêm os metadados; um JSON privado é reutilizado para obter somente as faixas selecionadas, sem outra extração da página nem download de vídeo. Prefira uma legenda autoral adequada, depois uma automática original. Sem `--language`, a língua original declarada tem prioridade; só quando ela é desconhecida entram as alternativas PT/EN existentes ou uma única faixa de amostra. Um pedido explícito pode obter a faixa desse idioma e a original, com no máximo três tentativas de faixa no total. Uma legenda autoral original sem texto permite uma única tentativa de reserva na automática original. As centenas de traduções anunciadas não são baixadas. Se houver várias faixas `*-orig`, use a língua de áudio declarada; sem essa informação, mantenha a original desconhecida.
+On the yt-dlp route, the metadata come first; a private JSON is reused to obtain only the selected tracks, without another page extraction or a video download. Prefer a suitable authored caption, then an original automatic one. Without `--language`, the declared original language has priority; only when it is unknown do the existing PT/EN alternatives or a single sample track come in. An explicit request can obtain that language's track and the original, with at most three track attempts in total. An original authored caption without text allows a single fallback attempt at the original automatic one. The hundreds of announced translations are not downloaded. If there are several `*-orig` tracks, use the declared audio language; without that information, keep the original unknown.
 
-`subtitle_langs` lista faixas anunciadas; `obtained_subtitle_langs` lista as que realmente deram texto. `subtitle_tracks` registra `language`, `kind` (`manual`/`automatic`), `is_original` (ou `null`), `status` (`obtained`/`empty`/`unavailable`) e `cue_count`. Falhas e ausência do idioma pedido aparecem em `warnings`; o texto de outra língua não comprova ausência do assunto. `original_lang` e `query_language` preservam a distinção entre fonte e consulta. As rotas de captions de Archive.org/LoC e de transcritos UN continuam próprias; idioma desconhecido permanece `und`, sem tradução, modelo pago ou reconhecimento de áudio adicional.
+`subtitle_langs` lists the announced tracks; `obtained_subtitle_langs` lists the ones that really gave text. `subtitle_tracks` records `language`, `kind` (`manual`/`automatic`), `is_original` (or `null`), `status` (`obtained`/`empty`/`unavailable`) and `cue_count`. Failures and the absence of the requested language appear in `warnings`; text in another language does not prove the subject is absent. `original_lang` and `query_language` preserve the distinction between source and query. The caption routes of Archive.org/LoC and the UN transcripts stay their own; an unknown language stays `und`, without translation, a paid model or additional audio recognition.
 
-Cada janela de legenda traz `language`, `subtitle_kind` e `is_original`. A CLI pontua todas as faixas antes de escolher uma representação de intervalos iguais; em empate, prefere a língua da consulta e a proveniência original/autoral. Capítulos, timestamps e pontos igualmente espaçados continuam disponíveis quando não há texto útil. `preview --scan` pede apenas os metadados de duração nessa rota, sem obter legendas. Uma correspondência textual orienta o próximo `preview`: abra o contact sheet ou a mídia real para confirmar o que aparece antes da revisão humana e dos direitos.
+Each caption window carries `language`, `subtitle_kind` and `is_original`. The CLI scores every track before choosing one representation of equal ranges; on a tie, it prefers the query's language and the original/authored provenance. Chapters, timestamps and evenly spaced points stay available when there is no useful text. `preview --scan` asks only for the duration metadata on this route, without obtaining captions. A textual match guides the next `preview`: open the contact sheet or the real media to confirm what appears before the human review and the rights.
 
-Os flags de legendas seguem a [documentação oficial do yt-dlp](https://github.com/yt-dlp/yt-dlp#subtitle-options): legendas autorais e automáticas são opções distintas; a seleção de idiomas é restrita aos códigos escolhidos.
+The caption flags follow the [official yt-dlp documentation](https://github.com/yt-dlp/yt-dlp#subtitle-options): authored and automatic captions are distinct options; the language selection is restricted to the chosen codes.
 
-## Provedor — YouTube
+## Provider — YouTube
 
-Motor: yt-dlp + FFmpeg, **sem API key**. `search --provider youtube` usa ytsearch. `resolve --url` aceita URL de vídeo/shorts; `preview` obtém o intervalo e gera GIF/contact sheet, mantendo aprovação pendente. `fetch` publica os bytes revisados após decisão humana e registro de condições do projeto. Canal, id do vídeo e o intervalo escolhido ficam no candidato. `inspect` lê capítulos e legendas quando o yt-dlp as entrega. Se a página reportar disponibilidade diferente de pública, limite de idade ou transmissão ao vivo, isso entra em `limitations`; campo ausente continua desconhecido. `--media image` neste provedor é recusado: YouTube não faz busca de foto.
+Engine: yt-dlp + FFmpeg, **without an API key**. `search --provider youtube` uses ytsearch. `resolve --url` accepts a video/shorts URL; `preview` obtains the range and generates a GIF/contact sheet, keeping the approval pending. `fetch` publishes the reviewed bytes after the human decision and the record of the project's conditions. Channel, video id and the chosen range stay on the candidate. `inspect` reads chapters and captions when yt-dlp delivers them. If the page reports an availability other than public, an age limit or a live broadcast, that goes into `limitations`; a missing field stays unknown. `--media image` on this provider is refused: YouTube does no photo search.
 
-Fluxo: `search --provider youtube --query "..."` → `preview --candidate ID --start ... --end ...` → `fetch --candidate ID` → `verify --project ...`. Configure EJS/runtime conforme este guia. Se o site exigir sessão ou negar mídia, reporte o erro real; não troque silenciosamente para API com chave. Os scripts `.sh` de `scripts/getbrolls/tools/youtube/` que usam `VIDEO_ID` direto continuam existindo como utilitários avulsos, fora do ledger/revisão — ver [Apêndice — utilitários legados](#apêndice--utilitários-legados).
+Flow: `search --provider youtube --query "..."` → `preview --candidate ID --start ... --end ...` → `fetch --candidate ID` → `verify --project ...`. Configure EJS/the runtime as in this guide. If the site requires a session or denies media, report the real error; do not silently switch to a keyed API. The `.sh` scripts in `scripts/getbrolls/tools/youtube/` that use `VIDEO_ID` directly still exist as standalone utilities, outside the ledger/review — see [Appendix — legacy utilities](#appendix--legacy-utilities).
 
-## Provedor — Instagram
+## Provider — Instagram
 
-Rota principal: **navegador/Playwright → URL CDN de vídeo + URL CDN de áudio → curl → FFmpeg → ffprobe**. Leia a seção [Instagram pelo navegador](#instagram--navegadorplaywright-dois-streams-e-mp4) e use o coletor incluído em `scripts/getbrolls/instagram_pairs.py`.
+Main route: **browser/Playwright → video CDN URL + audio CDN URL → curl → FFmpeg → ffprobe**. Read the [Instagram through the browser](#instagram--browserplaywright-two-streams-and-mp4) section and use the collector included in `scripts/getbrolls/instagram_pairs.py`.
 
-O MP4 unido entra com `resolve --file --source-url --creator --shot`; depois preview/review/fetch. O browser captura os streams; o script baixa/junta. Não exige chave da API oficial Instagram. A página pode exigir sessão. yt-dlp também está disponível via URL completa, se funcionar para aquele post; falha dessa rota não remove o fluxo de navegador.
+The joined MP4 comes in with `resolve --file --source-url --creator --shot`; then preview/review/fetch. The browser captures the streams; the script downloads/joins. It does not require an official Instagram API key. The page may require a session. yt-dlp is also available through the full URL, if it works for that post; a failure of that route does not remove the browser flow.
 
-## Provedor — TikTok
+## Provider — TikTok
 
-Recebe URL completa `https://www.tiktok.com/@usuario/video/ID` e usa o extrator TikTok do yt-dlp para obter o intervalo. `resolve --url`, `preview`, revisão e `fetch` seguem o mesmo fluxo. Sem API key da plataforma.
+It receives the full URL `https://www.tiktok.com/@user/video/ID` and uses yt-dlp's TikTok extractor to obtain the range. `resolve --url`, `preview`, review and `fetch` follow the same flow. No platform API key.
 
 The installer includes pinned `curl-cffi` and its dependencies for yt-dlp's TikTok web transport. A working authenticated browser does not establish that a separate yt-dlp process has the required transport or access. On extraction failure, confirm the installed dependencies before attributing the failure to the post; keep unavailable/session/rate-limit outcomes explicit. No browser cookies are exported by this route.
 
-Descubra a URL pelo navegador; não há busca global TikTok por palavra-chave implementada. Links encurtados precisam ser abertos no navegador para obter URL canônica. A existência do extrator não garante acesso a todo vídeo; teste a URL real e registre eventual exigência de sessão/indisponibilidade. Consulte [Qualidade e evidências](QUALITY.md) para a evidência desta versão.
+Find the URL through the browser; no global TikTok keyword search is implemented. Shortened links must be opened in the browser to obtain the canonical URL. The extractor's existence does not guarantee access to every video; test the real URL and record any session requirement/unavailability. See [Quality and evidence](QUALITY.md) for this version's evidence.
 
-Desde a 2.4.0, `resolve --url` de um post do TikTok faz **um** pedido de metadados ao yt-dlp (`--dump-single-json --skip-download`) e já grava `title`, `creator.name`, `creator.handle` (o `@usuario`) e `media.duration_s`. Antes disso o candidato entrava como `TikTok · <id>` com autoria e duração nulas, e o checkpoint C2 — "título, canal, duração" — não tinha o que listar. O pedido é opcional por construção: se a página recusar (post privado, região bloqueada, 429), o candidato é registrado do mesmo jeito, com os campos vazios e um aviso no diagnóstico.
+Since 2.4.0, `resolve --url` of a TikTok post makes **one** metadata request to yt-dlp (`--dump-single-json --skip-download`) and already writes `title`, `creator.name`, `creator.handle` (the `@user`) and `media.duration_s`. Before that the candidate came in as `TikTok · <id>` with null authorship and duration, and checkpoint C2 — "title, channel, duration" — had nothing to list. The request is optional by construction: if the page refuses (private post, blocked region, 429), the candidate is registered all the same, with the fields empty and a warning in the diagnosis.
 
-**Como achar os posts recentes de um perfil.** A grade pública de `tiktok.com/@usuario` não serve para visitante: ela carrega por JavaScript atrás de checagem de sessão, e um visitante deslogado recebe uma página vazia ou um desafio. A rota que funciona sem sessão é a página de incorporação — `https://www.tiktok.com/embed/@usuario` —, que lista os posts recentes do perfil com os ids de cada um no HTML. Abra essa página no navegador, colete os ids que interessam e monte a URL canônica de cada um (`https://www.tiktok.com/@usuario/video/<id>`) para passar ao `resolve --url`. Continua valendo o de sempre: a página de incorporação é ponto de partida para achar o endereço, não autorização de uso — as condições do post seguem pelo `permit`, como em qualquer outra fonte.
+**How to find a profile's recent posts.** The public grid of `tiktok.com/@user` does not work for a visitor: it loads through JavaScript behind a session check, and a logged-out visitor gets an empty page or a challenge. The route that works without a session is the embed page — `https://www.tiktok.com/embed/@user` —, which lists the profile's recent posts with each one's id in the HTML. Open that page in the browser, collect the ids of interest and build each one's canonical URL (`https://www.tiktok.com/@user/video/<id>`) to pass to `resolve --url`. The usual still holds: the embed page is a starting point to find the address, not a usage authorization — the post's conditions go through `permit`, as with any other source.
 
 ## Browser attempts and archive locators
 
@@ -419,29 +457,29 @@ The observed source-film link/file must match. A supplied local original is anot
 
 Public locator previews can pass `inspect`, `preview` and Storyboard when a supported media file was actually observed. They remain deferred in the suitable-option count and cannot be fetched as cleared originals. Linked originals use the common viewing/confirmation, human review, rights, fetch and delivery gates. A general public-domain label on a search website does not clear the actual original or third-party inserts.
 
-## Provedor — Pexels
+## Provider — Pexels
 
-PEXELS_API_KEY no ambiente. API de vídeos, poster e variante MP4 até 1080p. A busca não usa o cache de um dia. Reconsulta o id na prévia e no fetch, troca a URL e as dimensões anunciadas, e preserva aprovação e intervalo. `video_pictures[].nr` é índice de quadro de poster, não um segundo do vídeo. O candidato fica `stock: true` e `match.kind: illustrative`: a correspondência visual não está confirmada e a licença não é permissão de uso. `--media image` é recusado. https://www.pexels.com/api/documentation/
+PEXELS_API_KEY in the environment. Video API, poster and MP4 variant up to 1080p. The search does not use the one-day cache. It looks up the id again at preview and at fetch, swaps the announced URL and dimensions, and preserves approval and range. `video_pictures[].nr` is a poster frame index, not a second of the video. The candidate is `stock: true` and `match.kind: illustrative`: the visual match is not confirmed and the license is not a usage permission. `--media image` is refused. https://www.pexels.com/api/documentation/
 
-Diagnóstico: `python3 scripts/gb.py providers`. Falha de credencial não ativa scraping ou outra conta.
+Diagnosis: `python3 scripts/gb.py providers`. A credential failure does not turn on scraping or another account.
 
-## Provedor — Pixabay
+## Provider — Pixabay
 
-PIXABAY_API_KEY no ambiente. Busca de vídeos com cache de 24 horas, também na reconsulta por id. A miniatura da variante escolhida é cartaz; não é um segundo do vídeo. O candidato fica `stock: true` e `match.kind: illustrative`. `--media image` é recusado. Verifique licença e autoria. https://pixabay.com/api/docs/
+PIXABAY_API_KEY in the environment. Video search with a 24-hour cache, also on the lookup by id. The chosen variant's thumbnail is a poster; it is not a second of the video. The candidate is `stock: true` and `match.kind: illustrative`. `--media image` is refused. Check license and authorship. https://pixabay.com/api/docs/
 
-Diagnóstico: `python3 scripts/gb.py providers`. Falha de credencial não ativa scraping ou outra conta.
+Diagnosis: `python3 scripts/gb.py providers`. A credential failure does not turn on scraping or another account.
 
-## Provedor — Wikimedia Commons
+## Provider — Wikimedia Commons
 
-Action API pública aceita imagem e vídeo. A busca, o resolve e o refresh pedem `mediatype` no `imageinfo`, junto com URL, tamanho e MIME; busca e resolve também pedem `extmetadata`. `VIDEO` entra como vídeo. `BITMAP` e `DRAWING` entram como imagem. `AUDIO`, office, texto, executável e os demais tipos declarados ficam de fora, mesmo quando o MIME parece imagem ou vídeo. Sem `mediatype`, só MIME que começa com `video/` ou `image/` entra, então `application/ogg` sozinho não vira vídeo. O MIME gravado continua o valor da API. O nome do arquivo não escolhe o tipo. A busca usa um `imageinfo` e escolhe a URL do arquivo; `thumburl`, mesmo com `time=`, é só cartaz e não prova corte no servidor. A busca não pede `videoinfo`. O `resolve` de um vídeo grava derivatives com `transcodekey` e faixas com `srclang` nesse candidato. A prévia baixa de novo o arquivo original e não copia esse detalhe para o candidato salvo na busca. Ao resolver ou atualizar um vídeo, derivatives e timed text entram só se `videoinfo` responder. A lista `derivatives` pode repetir o arquivo original sem `transcodekey`, às vezes só com parâmetros de rastreio na URL: esse arquivo continua um único `original`. Linha com `transcodekey` é um transcode e guarda essa chave. Um vídeo que não é o original e não tem `transcodekey` fica como representação utilizável, sem um papel inventado. Imagem nessa lista continua cartaz. O TimedMediaHandler publica cada faixa com `srclang`, `src`, `kind`, `type`, `label` e `dir`. O candidato guarda `srclang` em `commons.timed_text[].lang` e o `src` em `url`, mais esses campos quando vêm preenchidos; `lang` e `language` continuam aceitos como apelidos. Isso é o endereço da faixa descoberta: a CLI não baixa nem lê o VTT e não inventa tempos de legenda. Se o módulo faltar, a resposta vier vazia ou o metadado opcional vier malformado, o arquivo original continua utilizável e `videoinfo` fica `absent` quando a consulta não responde. Autor, licença e atribuição são os da página do arquivo. Licença desconhecida nunca vira domínio público. https://commons.wikimedia.org/wiki/Commons:API/MediaWiki e https://www.mediawiki.org/wiki/Extension:TimedMediaHandler/API
+The public Action API accepts image and video. Search, resolve and refresh ask for `mediatype` in `imageinfo`, together with URL, size and MIME; search and resolve also ask for `extmetadata`. `VIDEO` comes in as video. `BITMAP` and `DRAWING` come in as image. `AUDIO`, office, text, executable and the other declared types stay out, even when the MIME looks like image or video. Without `mediatype`, only a MIME starting with `video/` or `image/` comes in, so `application/ogg` alone does not become video. The recorded MIME stays the API's value. The file name does not choose the type. The search uses one `imageinfo` and chooses the file URL; `thumburl`, even with `time=`, is only a poster and does not prove a server-side cut. The search does not ask for `videoinfo`. The `resolve` of a video records derivatives with `transcodekey` and tracks with `srclang` on that candidate. The preview downloads the original file again and does not copy that detail to the candidate saved by the search. When resolving or refreshing a video, derivatives and timed text come in only if `videoinfo` answers. The `derivatives` list can repeat the original file without `transcodekey`, sometimes only with tracking parameters in the URL: that file stays a single `original`. A row with `transcodekey` is a transcode and keeps that key. A video that is not the original and has no `transcodekey` stays a usable representation, without an invented role. An image in that list stays a poster. TimedMediaHandler publishes each track with `srclang`, `src`, `kind`, `type`, `label` and `dir`. The candidate keeps `srclang` in `commons.timed_text[].lang` and `src` in `url`, plus those fields when they come filled; `lang` and `language` stay accepted as aliases. That is the address of the discovered track: the CLI neither downloads nor reads the VTT and does not invent caption times. If the module is missing, the answer comes empty or the optional metadata come malformed, the original file stays usable and `videoinfo` is `absent` when the query does not answer. Author, license and attribution are those of the file page. An unknown license never becomes public domain. https://commons.wikimedia.org/wiki/Commons:API/MediaWiki and https://www.mediawiki.org/wiki/Extension:TimedMediaHandler/API
 
-Diagnóstico: `python3 scripts/gb.py providers`. Falha de credencial não ativa scraping ou outra conta.
+Diagnosis: `python3 scripts/gb.py providers`. A credential failure does not turn on scraping or another account.
 
-## Provedor — NASA
+## Provider — NASA
 
-Images API pública, sem chave geral de desenvolvedor, resolve imagem e vídeo pelo `nasa_id` e pela lista `/asset/`. Essa lista publica os arquivos de `images-assets.nasa.gov` em `http://`. O `get_json` já troca `http` por `https` só nesse host, sem usuário e sem porta, ao limpar o JSON, antes de devolver o corpo e antes da validação de URL pública. Outro host, credencial ou consulta assinada continua rejeitado. A miniatura de busca é cartaz, mesmo quando o link de preview já é `https://`. O candidato guarda centro, data e autoria de terceiros em `nasa`; `creator.name` usa o terceiro quando existe, senão o centro. Direitos ficam `unknown` até `permit`. A descrição do item não é evidência de uso. Essa troca de esquema no transporte não baixa nem decodifica o arquivo. https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf
+The public Images API, without a general developer key, resolves image and video by `nasa_id` and by the `/asset/` list. That list publishes the `images-assets.nasa.gov` files over `http://`. `get_json` already swaps `http` for `https` only on that host, without user and without port, when cleaning the JSON, before returning the body and before the public-URL validation. Another host, credential or signed query stays rejected. The search thumbnail is a poster, even when the preview link is already `https://`. The candidate keeps the center, date and third-party authorship in `nasa`; `creator.name` uses the third party when there is one, otherwise the center. Rights stay `unknown` until `permit`. The item's description is not usage evidence. That scheme swap in the transport neither downloads nor decodes the file. https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf
 
-Diagnóstico: `python3 scripts/gb.py providers`. Falha de credencial não ativa scraping ou outra conta.
+Diagnosis: `python3 scripts/gb.py providers`. A credential failure does not turn on scraping or another account.
 
 ## Providers — LoC, DVIDS, Europeana and NARA
 
@@ -600,80 +638,74 @@ Print/export records use the same publication-versus-capture distinction as the 
 
 One short FloodWait of at most three seconds can be waited out. Longer/repeated waits persist `next_eligible_at`; access is deferred for the Telegram session across other queries so another catalog can continue. Inaccessible channels and partial history remain incomplete coverage. Message ID/permalink, date, caption, selected attachment and album grouping remain distinct. A Telegram album contains individual messages: choose the exact message permalink and attachment; no first-album-item substitution occurs. Forwarded material preserves the fact of forwarding without exposing private peer details; its original source remains unverified until established separately. Text discovery, authorization, metadata, image/video viewing and actual attachment retrieval are separate facts. Selected SDK media is bounded to 512 MiB. Cached attachments still require current session/channel access and the same attachment identity before preview or fetch.
 
-X search uses the retained Grok OIDC account from the installed client's private `~/.grok/auth.json`. It reads the current selected model from `[models].default` or the legacy top-level `model`; only the actually exercised `grok-4.7` model/tool pair is enabled. Missing, ambiguous or invalid selection/expiry and other models stay unverified. Expired access refreshes the same OIDC account through its issuer when refresh metadata exists; otherwise use the retained client's local login. A concurrent account change is preserved. The route uses the actual installed client version and documented CLI proxy headers, without a coding-agent prompt, `XAI_API_KEY`, model substitution or billing fallback. The [dated CLI evidence](archive/quality-evidence-through-2026-10-07.md#catalog-acceptance-follow-up--2026-10-05-2132-candidate) is separate from configuration presence.
-
-Supply both `from_date` and `to_date` in `YYYY-MM-DD`. Optional `allowed_x_handles` or `excluded_x_handles` takes up to twenty comma-separated public handles; inclusion and exclusion cannot be combined. Each request permits one native `x_search` call. Planned queries share the saved catalog allowance, including automatic shorter wording; identical normalized queries replay saved outcomes. Durable completed results can resume after interruption without another inference or allowance. Both planned and explicit X dry-runs validate filters without contacting Grok or refreshing OAuth. Returned account permalinks must match tool citations and supplied filters. Search excerpts, reported dates and language remain unverified search metadata; citations alone never count as suitable material or verified quotations.
-
-`x-access` still reads local prerequisite metadata only. It never invokes Grok or refreshes credentials, and cannot establish current tool access by itself. Original-post viewing, screenshots and attachment download remain separate from search. The managing agent may use an independently verified normal browser/downloader route and explicitly import the resulting file; automatic remote X media acquisition is not implemented.
+X has no search route. The former Grok-based X search and the `x-access` diagnostic were removed, and `search --provider x` (planned or not) is refused with an explanation. Find the post in an authorized browser, then register it by URL. Original-post viewing, screenshots and attachment download remain separate from registration. The managing agent may use an independently verified normal browser/downloader route and explicitly import the resulting file; automatic remote X media acquisition is not implemented.
 
 ```sh
-python scripts/gb.py x-access
-python scripts/gb.py search --planned --shot quotation --provider x --query Maduro --media any --limit 2 --catalog-filter allowed_x_handles=WhiteHouse --catalog-filter from_date=2026-01-03 --catalog-filter to_date=2026-01-07 --project <project>
 python scripts/gb.py resolve --url https://x.com/public_author/status/<post-id> --shot quotation --project <project>
 python scripts/gb.py resolve --file <actually-viewed-original-capture> --asset-type web_screenshot --source-url https://x.com/public_author/status/<post-id> --original-for <x-locator-id> --original-conditions "Observed original-post capture and its actual conditions" --project <project>
 ```
 
-X URLs record original post/account identity; they do not invent post text, date, attached media or quotation verification. Original-post viewing, screenshots and media retrieval have separate capability/access results. A separately supplied local original can enter the common preview, suitability, Storyboard and rights gates through `--original-for`. Verify exact quotations against the original; translations and styled quotation cards remain separate representations. A raw URL or OAuth record does not count as a suitable option. Direct CLI inspection/download of the post still refuses the unsupported remote media route. See [dated evidence](QUALITY.md).
+X URLs record original post/account identity; they do not invent post text, date, attached media or quotation verification. Original-post viewing, screenshots and media retrieval have separate capability/access results. A separately supplied local original can enter the common preview, suitability, Storyboard and rights gates through `--original-for`. Verify exact quotations against the original; translations and styled quotation cards remain separate representations. A raw URL does not count as a suitable option. Direct CLI inspection/download of the post still refuses the unsupported remote media route. See [dated evidence](QUALITY.md).
 
-## Provedor — arquivo local
+## Provider — local file
 
-Importe com resolve --file. Sem upload. Verifique direitos e aprove intervalo antes do corte. Hash detecta alteração da fonte.
+Import with resolve --file. No upload. Check the rights and approve the range before the cut. A hash detects a change to the source.
 
-Diagnóstico: `python3 scripts/gb.py providers`. Falha de credencial não ativa scraping ou outra conta.
+Diagnosis: `python3 scripts/gb.py providers`. A credential failure does not turn on scraping or another account.
 
-## Bancos — busca, prévia e coleta
+## Stock libraries — search, preview and collection
 
-Bancos são rota opcional, acionada **somente quando o usuário pedir stock explicitamente**; o padrão editorial continua sendo a fonte literal do que a narração cita. Pexels/Pixabay usam suas próprias chaves no ambiente ou `.env` privado da skill. YouTube não depende delas. Execute `search --provider pexels|pixabay --query coffee --limit 2 --intent illustrative --project /projeto`.
+Libraries are an optional route, triggered **only when the user explicitly asks for stock**; the editorial default stays the literal source of what the narration cites. Pexels/Pixabay use their own keys in the environment or the skill's private `.env`. YouTube does not depend on them. Run `search --provider pexels|pixabay --query coffee --limit 2 --intent illustrative --project /project`.
 
-`preview --candidate ID --start 0 --end 5 --project /projeto` atualiza a URL de mídia, obtém o original em `.getbrolls-sources/` e gera GIF/contact sheet. Preserva o ID remoto, fonte e autoria; não precisa aprovar um poster antes de ver o movimento. Aprovação fica pendente. Depois de review/decisão/condições, fetch usa a fonte revisada.
+`preview --candidate ID --start 0 --end 5 --project /project` refreshes the media URL, obtains the original in `.getbrolls-sources/` and generates a GIF/contact sheet. It preserves the remote ID, source and authorship; there is no need to approve a poster before seeing the motion. Approval stays pending. After review/decision/conditions, fetch uses the reviewed source.
 
-Também pode obter o original pela página oficial e usar resolve --file --source-url --creator. Nesse caso o ID local é novo. API indisponível não autoriza inventar candidato ou afirmar teste bem-sucedido.
+You can also obtain the original through the official page and use resolve --file --source-url --creator. In that case the local ID is new. An unavailable API does not authorize inventing a candidate or claiming a successful test.
 
-## Tipos de assets e formatos
+## Asset types and formats
 
-| Tipo | Origem implementada | Prévia | Entrega final |
+| Type | Implemented origin | Preview | Final delivery |
 |---|---|---|---|
-| `video` | Arquivo local; busca de vídeos nos provedores configurados | GIF ou poster/sheet; remoto pode ser só referência | MP4 do intervalo aprovado |
-| `image` | PNG/JPG/JPEG/WebP/BMP/TIFF local | Imagem estática | Original estático copiado após aprovação |
-| `news_screenshot` | Captura Playwright importada localmente com URL | Imagem estática | PNG/JPG original com procedência no ledger |
-| `web_screenshot` | Captura de página importada localmente com URL | Imagem estática | Original estático com procedência |
+| `video` | Local file; video search on the configured providers | GIF or poster/sheet; remote may be reference only | MP4 of the approved range |
+| `image` | Local PNG/JPG/JPEG/WebP/BMP/TIFF | Static image | Static original copied after approval |
+| `news_screenshot` | Playwright capture imported locally with a URL | Static image | Original PNG/JPG with provenance in the ledger |
+| `web_screenshot` | Page capture imported locally with a URL | Static image | Static original with provenance |
 
 Local still imports preserve measured dimensions; duration and FPS remain unknown. A one-frame ffprobe clock is not capture metadata. This also applies to institution files supplied with `--original-for`.
 
-Busca de imagens via API, áudio isolado como asset final e SVG não estão implementados. Download social usa os transportes do ROUTER. Não anuncie a capacidade só porque existe um nome de tipo. GIF animado é a prévia de um vídeo; não substitui o arquivo final de edição.
+Image search through an API, isolated audio as a final asset and SVG are not implemented. Social download uses the ROUTER's transports. Do not announce the capability just because a type name exists. An animated GIF is a video's preview; it does not replace the final editing file.
 
-### Formato editorial
+### Editorial format
 
-`RULES.md` aceita `native`, `reels` (9:16) ou `horizontal` (16:9). O ledger registra dimensões nativas, destino e `fit`: matches, needs_layout_review ou unknown. Um vídeo horizontal pode ser referência para Reels, mas precisa de decisão de layout. A ferramenta não recorta rostos ou textos, não amplia baixa resolução nem converte todos os assets para quadrados.
+`RULES.md` accepts `native`, `reels` (9:16) or `horizontal` (16:9). The ledger records native dimensions, target and `fit`: matches, needs_layout_review or unknown. A horizontal video can be a reference for Reels, but it needs a layout decision. The tool does not crop faces or text, does not upscale low resolution nor convert every asset to squares.
 
-Mudar formato nas regras atualiza o relatório e invalida aprovação anterior. Arquivos de cortes anteriores são preservados; nova revisão usa outra revisão do insert.
+Changing the format in the rules updates the report and invalidates the earlier approval. Files of earlier cuts are preserved; the new review uses another revision of the insert.
 
-No storyboard, imagem/GIF mantém proporção. Captura móvel padrão é 390×844, não 9:16 exato; a composição do vídeo é uma decisão posterior. Fonte, fala, motivo, autor e data de captura acompanham o asset.
+In the storyboard, image/GIF keep their proportion. The default mobile capture is 390×844, not exactly 9:16; the video's composition is a later decision. Source, narration, reason, author and capture date go with the asset.
 
-### Organização do projeto
+### Project organization
 
 ```text
 video-01/
 ├── RULES.md
-├── output/playwright/       # screenshots e snapshots de trabalho
+├── output/playwright/       # working screenshots and snapshots
 └── brolls/
-    ├── manifest.json        # tipo, formato, contexto e procedência
-    ├── references.json      # referências explícitas e seus motivos
+    ├── manifest.json        # type, format, context and provenance
+    ├── references.json      # explicit references and their reasons
     ├── events.jsonl
     ├── candidates/
     ├── previews/            # poster, contact sheet, GIF
-    ├── clips/               # vídeo ou imagem final
+    ├── clips/               # final video or image
     ├── credits.md
     └── review.html
 ```
 
-A memória é por projeto. Para consultar referências de outro projeto, use `references --project /caminho/anterior` com autorização do usuário. Os exemplos orientam a próxima busca; nunca transferem aprovação/licença automaticamente.
+Memory is per project. To consult another project's references, use `references --project /path/earlier` with the user's authorization. The examples guide the next search; they never transfer approval/license automatically.
 
-## Captura de notícias e páginas pelo navegador
+## Capturing news and pages through the browser
 
-Workflow opcional do agente com [Playwright CLI oficial](https://github.com/microsoft/playwright-cli). Requer Node.js/npm/npx e navegador disponível. A skill não inclui navegador nem cookies. O plano usa listas de argumentos, não eval de conteúdo do usuário.
+An optional agent workflow with the [official Playwright CLI](https://github.com/microsoft/playwright-cli). It requires Node.js/npm/npx and an available browser. The skill includes neither a browser nor cookies. The plan uses argument lists, not an eval of user content.
 
-### Preparar
+### Prepare
 
 ```sh
 python3 scripts/gb.py rules --project ./video-01
@@ -689,22 +721,22 @@ python scripts/gb.py references --project .\video-01
 python scripts/gb.py browser-plan --url https://www.nasa.gov/news/recently-published/ --project .\video-01
 ```
 
-Leia primeiro as regras editoriais e referências aprovadas/rejeitadas. Priorize `preferred_domains` nas pesquisas do navegador e não use `blocked_domains`. Exemplos de queries: assunto + entidade + site preferido. Confira a URL real encontrada; não invente resultados.
+Read the editorial rules and the approved/rejected references first. Prioritize `preferred_domains` in browser searches and do not use `blocked_domains`. Query examples: subject + entity + preferred site. Check the real URL found; do not invent results.
 
-Defina `GB_SKILL_DIR` com a pasta instalada. Os exemplos abaixo usam a CLI local preparada conforme a seção [Instalação](#instalação). `browser-plan` também pode emitir a forma equivalente via `npx`, que obtém a CLI do npm quando necessário.
+Set `GB_SKILL_DIR` to the installed folder. The examples below use the local CLI prepared as in the [Installation](#installation) section. `browser-plan` can also emit the equivalent form through `npx`, which fetches the CLI from npm when needed.
 
-Os blocos desta seção mostram a forma macOS. No Windows PowerShell, troque `bash "$GB_SKILL_DIR/scripts/playwright.sh"` por `& "$env:GB_SKILL_DIR\scripts\playwright.ps1"`; os argumentos seguintes são os mesmos. Use caminhos do seu sistema para o projeto.
+The blocks in this section show the macOS form. On Windows PowerShell, replace `bash "$GB_SKILL_DIR/scripts/playwright.sh"` with `& "$env:GB_SKILL_DIR\scripts\playwright.ps1"`; the following arguments are the same. Use your system's paths for the project.
 
-O plano devolve comandos `open`, `resize`, `snapshot` e `screenshot`, caminho único e tipo habilitado para a captura. Execute em ordem e inspecione o snapshot antes de interações. Exemplo operacional:
+The plan returns `open`, `resize`, `snapshot` and `screenshot` commands, a unique path and the type enabled for the capture. Run them in order and inspect the snapshot before interacting. An operational example:
 
 ```sh
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls open https://www.nasa.gov/news/recently-published/ --headed
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls resize 390 844
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls snapshot
-# Depois de selecionar a notícia por uma referência do snapshot atual:
-# ... click REF_REAL
+# After selecting the news item through a reference of the current snapshot:
+# ... click REAL_REF
 # ... snapshot
-# Use o caminho de captura fornecido por browser-plan:
+# Use the capture path provided by browser-plan:
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls screenshot --filename=./video-01/output/playwright/news.png
 ```
 
@@ -717,41 +749,41 @@ Windows PowerShell:
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls screenshot --filename="$env:GB_PROJECT\output\playwright\news.png"
 ```
 
-`resize` muda a área visível para layout móvel. Não é emulação completa de dispositivo/touch/user-agent. Para horizontal, configure viewport desktop no RULES. Full-page é configurável, mas prints longos não cabem automaticamente num insert 9:16: selecione trecho legível, mantendo a origem. Não distorça a página para preencher o frame.
+`resize` changes the visible area to a mobile layout. It is not a full device/touch/user-agent emulation. For horizontal, configure a desktop viewport in RULES. Full-page is configurable, but long screenshots do not fit a 9:16 insert automatically: select a readable part, keeping the origin. Do not distort the page to fill the frame.
 
-### Inspeção e importação
+### Inspection and import
 
-- Confira manchete, autor, data da notícia, URL final e carregamento de imagens. Registre data de captura separada da publicação.
-- Se conteúdo estiver atrás de login/paywall, registre indisponibilidade; não tente contornar. O agente só usa acessos autorizados pelo usuário.
-- Tire novo snapshot após navegar ou alterar significativamente a página. Nunca reutilize referências obsoletas.
-- Confira o screenshot visualmente antes de importar. Não transforme banner de erro/cookies em asset aprovado.
+- Check the headline, author, news date, final URL and image loading. Record the capture date separately from the publication.
+- If the content is behind a login/paywall, record the unavailability; do not try to get around it. The agent only uses accesses authorized by the user.
+- Take a new snapshot after navigating or significantly changing the page. Never reuse obsolete references.
+- Check the screenshot visually before importing. Do not turn an error/cookie banner into an approved asset.
 
 ```sh
-python3 scripts/gb.py resolve --file ./video-01/output/playwright/news.png --asset-type news_screenshot --source-url URL_REAL --title "Manchete real" --creator "Autor informado" --captured-at "2026-09-15T12:00:00-03:00" --shot news-01 --project ./video-01
-python3 scripts/gb.py preview --candidate ID --narration "Fala do roteiro" --reason "Notícia comprova o evento citado" --project ./video-01
+python3 scripts/gb.py resolve --file ./video-01/output/playwright/news.png --asset-type news_screenshot --source-url REAL_URL --title "Real headline" --creator "Stated author" --captured-at "2026-09-15T12:00:00-03:00" --shot news-01 --project ./video-01
+python3 scripts/gb.py preview --candidate ID --narration "Script line" --reason "The news proves the cited event" --project ./video-01
 python3 scripts/gb.py review --project ./video-01
 ```
 
-No Windows, use `python` e caminhos PowerShell, por exemplo `python scripts/gb.py resolve --file "$env:GB_PROJECT\output\playwright\news.png" ... --project "$env:GB_PROJECT"`.
+On Windows, use `python` and PowerShell paths, for example `python scripts/gb.py resolve --file "$env:GB_PROJECT\output\playwright\news.png" ... --project "$env:GB_PROJECT"`.
 
-Substitua os metadados de exemplo pelos dados reais. Imagem estática não exige `--start/--end`. Se apenas `web_screenshot` estiver habilitado, use esse tipo. Revisão, decisão de direitos, fetch e referência seguem o fluxo normal.
+Replace the example metadata with the real data. A static image does not require `--start/--end`. If only `web_screenshot` is enabled, use that type. Review, rights decision, fetch and reference follow the normal flow.
 
-Não execute `close-all` nem feche abas de outros projetos. Encerre somente a sessão criada para a captura quando terminar. Se o ambiente do agente exigir outro transporte de navegador, mantenha a mesma sequência e metadados usando suas ferramentas autorizadas.
+Do not run `close-all` or close other projects' tabs. End only the session created for the capture when you finish. If the agent's environment requires another browser transport, keep the same sequence and metadata using its authorized tools.
 
-## Instagram — navegador/Playwright, dois streams e MP4
+## Instagram — browser/Playwright, two streams and MP4
 
-O fluxo Instagram usa o módulo `scripts/getbrolls/instagram_pairs.py`. A captura acontece na sessão do navegador autorizada pelo usuário; o módulo consome os pares de vídeo e áudio capturados. Consulte também [recuperação e auditoria](#instagram--recuperação-e-auditoria).
+The Instagram flow uses the `scripts/getbrolls/instagram_pairs.py` module. The capture happens in the browser session authorized by the user; the module consumes the captured video and audio pairs. See also [recovery and audit](#instagram--recovery-and-audit).
 
-### 1. Abrir o Reel e capturar as fontes
+### 1. Open the Reel and capture the sources
 
-Use a URL real do Reel na sessão autorizada. **Se há Chrome logado indicado pelo usuário, reutilize esse Chrome pelo plugin do agente.** Não abra outra sessão sem necessidade. Com a extensão oficial Playwright disponível, a alternativa executável é:
+Use the Reel's real URL in the authorized session. **If there is a logged-in Chrome the user pointed to, reuse that Chrome through the agent's plugin.** Do not open another session without need. With the official Playwright extension available, the executable alternative is:
 
-Os exemplos abaixo usam macOS. No Windows PowerShell, substitua o início `bash "$GB_SKILL_DIR/scripts/playwright.sh"` por `& "$env:GB_SKILL_DIR\scripts\playwright.ps1"`, mantendo os argumentos.
+The examples below use macOS. On Windows PowerShell, replace the leading `bash "$GB_SKILL_DIR/scripts/playwright.sh"` with `& "$env:GB_SKILL_DIR\scripts\playwright.ps1"`, keeping the arguments.
 
 ```sh
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram attach --extension=chrome
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram tab-list
-bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram tab-select INDICE_OBSERVADO
+bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram tab-select OBSERVED_INDEX
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram goto "$REEL_URL"
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram snapshot
 ```
@@ -761,35 +793,35 @@ Windows PowerShell:
 ```powershell
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram attach --extension=chrome
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram tab-list
-& "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram tab-select INDICE_OBSERVADO
+& "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram tab-select OBSERVED_INDEX
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram goto "$env:REEL_URL"
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram snapshot
 ```
 
-`INDICE_OBSERVADO` vem de `tab-list`. A extensão Playwright não é a extensão do plugin Codex; quando só esta estiver conectada, controle o Chrome por ela. Sem sessão existente, `open "$REEL_URL" --headed` cria uma sessão própria. Login necessário é realizado pelo humano nessa sessão.
+`OBSERVED_INDEX` comes from `tab-list`. The Playwright extension is not the Codex plugin's extension; when only this one is connected, control Chrome through it. Without an existing session, `open "$REEL_URL" --headed` creates a session of its own. A required login is performed by the human in that session.
 
-#### Captura pela rede da página
+#### Capture through the page's network
 
-1. Confira no snapshot a URL/código do Reel, perfil e legenda. Inspecione apenas esse post.
-2. Registre as respostas antes de reproduzir/recarregar o Reel. No plugin com CDP: obtenha a capacidade `cdp`, leia sua documentação, envie `Network.enable`, guarde o cursor de `readEvents` e observe `Network.responseReceived` após a reprodução. No Playwright CLI instalado, os comandos são `requests` e `response-body` (não `network`).
-3. Examine as respostas da página e do manifesto DASH que contêm o **mesmo código/ID do Reel**. Use a resposta/documento observado; não invente endpoints. Se o manifesto estiver em JSON, decodifique o campo de manifesto e depois seu XML. Identifique `AdaptationSet` de vídeo/áudio por `mimeType`/`contentType`, selecione suas `Representation` e `BaseURL`, preservando os parâmetros assinados. Prefira vídeo até 1080p quando disponível.
-4. Se só houver requests de segmentos, relacione as representações ao mesmo Reel. No ensaio real, o parâmetro `efg` em base64 JSON identificou o mesmo `xpv_asset_id`, duração e `vencode_tag` de vídeo/áudio; isso distinguiu o Reel ativo de recomendações pré-carregadas. Compare também duração/dimensões do player e inspecione o conteúdo baixado.
-5. Os URLs observados nesse formato tinham `bytestart`/`byteend`, seletores explícitos de faixa. Para obter o arquivo completo, remova **somente esses dois parâmetros de faixa**, preservando todos os demais parâmetros e assinatura exatamente como capturados. Não remova `oh`, `oe` ou parâmetros desconhecidos. Valide duração e decodificação completa; um fragmento/HTTP 206 não comprova download integral. Se a CDN rejeitar a URL completa, recapture a representação pelo manifesto; não altere assinatura nem credenciais.
-6. Grave somente as duas URLs selecionadas em configs privados. Nunca exporte cookies, headers de autenticação ou todo o perfil para o pacote.
+1. Check in the snapshot the Reel's URL/code, profile and caption. Inspect only that post.
+2. Record the responses before playing/reloading the Reel. In the plugin with CDP: obtain the `cdp` capability, read its documentation, send `Network.enable`, keep the `readEvents` cursor and watch `Network.responseReceived` after playback. In the installed Playwright CLI, the commands are `requests` and `response-body` (not `network`).
+3. Examine the page responses and the DASH manifest that contain the **same Reel code/ID**. Use the observed response/document; do not invent endpoints. If the manifest is in JSON, decode the manifest field and then its XML. Identify the video/audio `AdaptationSet` by `mimeType`/`contentType`, select their `Representation` and `BaseURL`, preserving the signed parameters. Prefer video up to 1080p when available.
+4. If there are only segment requests, relate the representations to the same Reel. In the real trial, the `efg` parameter in base64 JSON identified the same `xpv_asset_id`, duration and video/audio `vencode_tag`; that told the active Reel apart from preloaded recommendations. Also compare the player's duration/dimensions and inspect the downloaded content.
+5. The URLs observed in this format had `bytestart`/`byteend`, explicit range selectors. To obtain the complete file, remove **only those two range parameters**, preserving every other parameter and the signature exactly as captured. Do not remove `oh`, `oe` or unknown parameters. Validate duration and complete decoding; a fragment/HTTP 206 does not prove a complete download. If the CDN rejects the complete URL, recapture the representation through the manifest; do not change the signature or credentials.
+6. Write only the two selected URLs to private configs. Never export cookies, authentication headers or the whole profile into the package.
 
-No navegador integrado, consulte as capacidades disponíveis na aba autorizada. Se houver `pageAssets`, leia sua documentação e use `list()` para obter os recursos já observados. Selecione apenas as duas representações do Reel confirmado, relacionando `efg`, duração/dimensões do player e conteúdo conforme os passos acima. Use `bundle()` com os dois IDs e o ID daquele inventário para salvar um manifesto local privado; ele pode preservar as URLs observadas mesmo quando a ferramenta não consegue baixar os bytes. Entregue somente esse par ao coletor. Inventários/manifestos e configs contêm URLs assinadas e ficam fora da fonte, logs públicos e exemplos. O ensaio de [2026-10-05](archive/quality-evidence-through-2026-10-07.md#instagram-two-stream-acquisition--2026-10-05-2131-candidate) validou essa captura e o download completo pelo coletor.
+In the built-in browser, check the capabilities available in the authorized tab. If there is `pageAssets`, read its documentation and use `list()` to obtain the resources already observed. Select only the two representations of the confirmed Reel, relating `efg`, the player's duration/dimensions and content as in the steps above. Use `bundle()` with the two IDs and that inventory's ID to save a private local manifest; it can preserve the observed URLs even when the tool cannot download the bytes. Hand only that pair to the collector. Inventories/manifests and configs contain signed URLs and stay out of the source, public logs and examples. The [2026-10-05](archive/quality-evidence-through-2026-10-07.md#instagram-two-stream-acquisition--2026-10-05-2131-candidate) trial validated that capture and the complete download by the collector.
 
-Exemplo de inspeção CLI, com saída sensível retida no projeto:
+A CLI inspection example, with the sensitive output kept in the project:
 
 ```sh
 umask 077
 mkdir -p "$GB_PROJECT/work/instagram-configs"
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram requests > "$GB_PROJECT/work/instagram-configs/requests.private.txt"
-# O agente inspeciona o arquivo local e escolhe o índice da resposta do Reel.
-bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram --raw response-body INDICE_OBSERVADO > "$GB_PROJECT/work/instagram-configs/reel-response.private.txt"
+# The agent inspects the local file and chooses the index of the Reel's response.
+bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram --raw response-body OBSERVED_INDEX > "$GB_PROJECT/work/instagram-configs/reel-response.private.txt"
 ```
 
-Windows PowerShell cria a pasta dentro do projeto e restringe sua ACL ao usuário atual antes de gravar as respostas:
+Windows PowerShell creates the folder inside the project and restricts its ACL to the current user before writing the responses:
 
 ```powershell
 $ConfigDir = Join-Path $env:GB_PROJECT 'work\instagram-configs'
@@ -797,26 +829,26 @@ New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
 icacls $ConfigDir /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" | Out-Null
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram requests |
   Set-Content -Encoding UTF8 (Join-Path $ConfigDir 'requests.private.txt')
-& "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram --raw response-body INDICE_OBSERVADO |
+& "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram --raw response-body OBSERVED_INDEX |
   Set-Content -Encoding UTF8 (Join-Path $ConfigDir 'reel-response.private.txt')
 ```
 
-`response-body` salva corpos binários em arquivo e informa o caminho. Em resposta textual, o agente analisa JSON/XML observado e escreve os configs a seguir; não há parser de captura automática embutido. Se a ferramenta não oferece respostas/manifesto, informe essa limitação e use a integração autorizada que ofereça, sem substituir a origem por stock.
+`response-body` saves binary bodies to a file and reports the path. For a textual response, the agent analyses the observed JSON/XML and writes the configs below; there is no built-in automatic capture parser. If the tool offers no responses/manifest, report that limitation and use the authorized integration that does, without replacing the source with stock.
 
-Escolha as duas representações **do mesmo Reel** pelo manifesto/identificador e conteúdo, não simplesmente os dois primeiros MP4 da página. Recomendações e pré-carregamento podem pertencer a outros vídeos. URL `blob:` é referência interna do player e não serve ao curl; use a URL HTTPS real de CDN que a página requisitou. Preserve query assinada necessária à requisição.
+Choose the two representations **of the same Reel** by the manifest/identifier and content, not simply the page's first two MP4s. Recommendations and preloading can belong to other videos. A `blob:` URL is the player's internal reference and does not work with curl; use the real HTTPS CDN URL the page requested. Preserve the signed query needed by the request.
 
-Salve os configs em `<projeto>/work/instagram-configs`, com permissão privada; capture URL de vídeo e URL de áudio separadamente. Este exemplo descreve o formato, não contém URLs utilizáveis:
+Save the configs in `<project>/work/instagram-configs`, with private permission; capture the video URL and the audio URL separately. This example describes the format; it contains no usable URLs:
 
 ```text
 # 01_REEL_video.conf
-url = "URL_HTTPS_REAL_DO_STREAM_DE_VIDEO"
+url = "REAL_HTTPS_URL_OF_THE_VIDEO_STREAM"
 # 01_REEL_audio.conf
-url = "URL_HTTPS_REAL_DO_STREAM_DE_AUDIO"
+url = "REAL_HTTPS_URL_OF_THE_AUDIO_STREAM"
 ```
 
-São **dois arquivos**, com o mesmo prefixo e sufixos `_video.conf` / `_audio.conf`. O coletor lê `url` e opcionalmente `output`; aceita somente HTTPS público, sem credenciais, host local ou IP privado, resolve todos os endereços do host e fixa o curl num IP público validado. Redirecionamentos são recusados. `output` fica confinado à raiz configurada e outputs batch ficam confinados ao diretório pedido; arquivos existentes não são sobrescritos. Ele não repassa headers arbitrários ao curl. Se a fonte exigir headers/cookies além da URL, não invente suporte: registre a necessidade e use a ferramenta de navegador autorizada para obter as partes dentro do projeto, registrando `output` no config para reaproveitá-las. Não exponha cookies ou URLs assinadas nos relatórios e no Storyboard.
+There are **two files**, with the same prefix and the suffixes `_video.conf` / `_audio.conf`. The collector reads `url` and optionally `output`; it accepts only public HTTPS, without credentials, a local host or a private IP, resolves every address of the host and pins curl to a validated public IP. Redirects are refused. `output` is confined to the configured root and batch outputs are confined to the requested directory; existing files are not overwritten. It does not pass arbitrary headers to curl. If the source requires headers/cookies beyond the URL, do not invent support: record the need and use the authorized browser tool to obtain the parts inside the project, recording `output` in the config to reuse them. Do not expose cookies or signed URLs in the reports or in the Storyboard.
 
-### 2. Baixar os dois canais, juntar e verificar
+### 2. Download both channels, join and verify
 
 ```sh
 python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py"   --video-config "$GB_PROJECT/work/instagram-configs/01_REEL_video.conf"   --audio-config "$GB_PROJECT/work/instagram-configs/01_REEL_audio.conf"   --output "$GB_PROJECT/sources/instagram/01_REEL.mp4"   --parts-dir "$GB_PROJECT/work/instagram-parts"   --project "$GB_PROJECT"   --config-output-root "$GB_PROJECT"   --summary-json "$GB_PROJECT/work/instagram-summary.json"
@@ -835,9 +867,9 @@ python "$env:GB_SKILL_DIR\scripts\getbrolls\instagram_pairs.py" `
   --summary-json "$env:GB_PROJECT\work\instagram-summary.json"
 ```
 
-O script baixa com curl, mapeia vídeo do primeiro input e áudio do segundo, normaliza H.264/yuv420p + AAC e verifica streams via ffprobe. Informe `--project` para persistir o cooldown se houver HTTP 403/429. Se a URL expirou, recapture no navegador. Um erro de acesso não significa que a plataforma é somente referência.
+The script downloads with curl, maps video from the first input and audio from the second, normalizes to H.264/yuv420p + AAC and checks the streams through ffprobe. Pass `--project` to persist the cooldown if there is an HTTP 403/429. If the URL expired, recapture it in the browser. An access error does not mean the platform is reference-only.
 
-### 3. Batch e áudio duplicado
+### 3. Batch and duplicate audio
 
 ```sh
 python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py"   --config-dir "$GB_PROJECT/work/instagram-configs"   --output-dir "$GB_PROJECT/sources/instagram"   --parts-dir "$GB_PROJECT/work/instagram-parts"   --project "$GB_PROJECT"   --config-output-root "$GB_PROJECT"   --layout flat --fail-on-duplicate-audio   --summary-json "$GB_PROJECT/work/instagram-summary.json"
@@ -856,52 +888,52 @@ python "$env:GB_SKILL_DIR\scripts\getbrolls\instagram_pairs.py" `
   --summary-json "$env:GB_PROJECT\work\instagram-summary.json"
 ```
 
-Em batch, mantenha o gate de hash de áudio. Dois Reels podem ter áudio igual legitimamente; uma colisão exige conferir o par correto, não ignorar a detecção automaticamente. `--force-download` obtém novamente; `--no-prefer-config-output` evita somente o arquivo apontado no config; ainda pode reutilizar `parts-dir`. Para descartar uma parte suspeita, use `--force-download` após recapturar os URLs ou um novo diretório de partes. Preserve arquivos anteriores antes de substituir.
+In batch, keep the audio hash gate. Two Reels can legitimately have the same audio; a collision requires checking the correct pair, not ignoring the detection automatically. `--force-download` obtains again; `--no-prefer-config-output` avoids only the file the config points to; it can still reuse `parts-dir`. To discard a suspicious part, use `--force-download` after recapturing the URLs, or a new parts directory. Preserve earlier files before replacing them.
 
-### Lotes e ritmo
+### Batches and pacing
 
-Cem Reels de uma vez, sem pausa, são o jeito mais rápido de perder a conta. A CLI não dorme: ela diz **quanto** esperar e o agente espera. O estado fica em `<projeto>/work/queue.json` (privado, gravação atômica, permissão 0600) e nunca contém URL assinada — só a URL pública normalizada de cada post.
+A hundred Reels at once, without a pause, is the fastest way to lose the account. The CLI does not sleep: it says **how long** to wait and the agent waits. The state lives in `<project>/work/queue.json` (private, atomic write, permission 0600) and never contains a signed URL — only each post's normalized public URL.
 
 ```sh
 python3 "$GB_SKILL_DIR/scripts/gb.py" queue --action add --provider instagram --project "$GB_PROJECT" "$REEL_URL_1" "$REEL_URL_2" --url "$REEL_URL_3"
 python3 "$GB_SKILL_DIR/scripts/gb.py" queue --action next --project "$GB_PROJECT"
-# {"item": {...}} → capture os pares desse Reel e rode instagram_pairs.py
-# {"item": null, "wait_seconds": 83, "resume_at": "..."} → aguarde 83 s e chame next de novo
-python3 "$GB_SKILL_DIR/scripts/gb.py" queue --action mark --id instagram:CODIGO --done --project "$GB_PROJECT"
-python3 "$GB_SKILL_DIR/scripts/gb.py" queue --action mark --id instagram:CODIGO --failed --reason "curl 22 HTTP 429" --project "$GB_PROJECT"
+# {"item": {...}} → capture this Reel's pairs and run instagram_pairs.py
+# {"item": null, "wait_seconds": 83, "resume_at": "..."} → wait 83 s and call next again
+python3 "$GB_SKILL_DIR/scripts/gb.py" queue --action mark --id instagram:CODE --done --project "$GB_PROJECT"
+python3 "$GB_SKILL_DIR/scripts/gb.py" queue --action mark --id instagram:CODE --failed --reason "curl 22 HTTP 429" --project "$GB_PROJECT"
 python3 "$GB_SKILL_DIR/scripts/gb.py" queue --action status --project "$GB_PROJECT"
 ```
 
-Windows PowerShell usa os mesmos argumentos com `python "$env:GB_SKILL_DIR\scripts\gb.py"` e `$env:GB_PROJECT`.
+Windows PowerShell uses the same arguments with `python "$env:GB_SKILL_DIR\scripts\gb.py"` and `$env:GB_PROJECT`.
 
-- `add` aceita `--provider instagram|tiktok|youtube`, URLs posicionais e `--url` repetido; a URL é normalizada pelo mesmo resolvedor de `resolve` e repetidas são ignoradas. Cada item nasce `pending`.
-- `next` devolve um item quando o ritmo permite ou quando já existe um item `active` aguardando `mark` — nesse segundo caso ele repete o mesmo item, sem reiniciar o relógio (`reason: "active"`). Ao devolver um item novo, marca-o `active`. Quando não há nada para devolver, responde `wait_seconds`, `resume_at` e `reason` com saída 0 e `item: null`; `reason` pode ser `pace`, `cooldown`, `max_per_hour`, `max_per_day` (aguarde) ou `empty` (fila sem pendentes, nada a esperar). `--provider` limita a fila a uma fonte.
-- `mark --id ID --done|--failed|--skipped [--reason "..."]` fecha o item. Um motivo contendo `403`, `429`, `challenge`, `login` ou `rate` abre **cooldown**: 30 min, dobrando a cada disparo consecutivo (1 h, 2 h, 4 h — teto 4 h); um `--done` zera a contagem.
-- `status` lista contagens (`pending`, `active`, `done`, `failed`, `skipped`), o cooldown e o próximo horário permitido por provedor. O `status` do projeto também mostra uma linha da fila e a chave `queue`, sem gravar nada.
+- `add` accepts `--provider instagram|tiktok|youtube`, positional URLs and a repeated `--url`; the URL is normalized by the same resolver as `resolve` and repeats are ignored. Each item is born `pending`.
+- `next` returns an item when the pace allows or when there is already an `active` item waiting for `mark` — in that second case it repeats the same item, without restarting the clock (`reason: "active"`). When returning a new item, it marks it `active`. When there is nothing to return, it answers `wait_seconds`, `resume_at` and `reason` with exit 0 and `item: null`; `reason` can be `pace`, `cooldown`, `max_per_hour`, `max_per_day` (wait) or `empty` (a queue without pending items, nothing to wait for). `--provider` limits the queue to one source.
+- `mark --id ID --done|--failed|--skipped [--reason "..."]` closes the item. A reason containing `403`, `429`, `challenge`, `login` or `rate` opens a **cooldown**: 30 min, doubling at each consecutive trigger (1 h, 2 h, 4 h — 4 h ceiling); a `--done` resets the count.
+- `status` lists counts (`pending`, `active`, `done`, `failed`, `skipped`), the cooldown and the next allowed time per provider. The project's `status` also shows a queue line and the `queue` key, without writing anything.
 
-Padrões por provedor — quando nenhuma variável nem regra é definida, o intervalo entre itens é sorteado no intervalo abaixo e contado a partir do item devolvido; os tetos contam itens `done`/`failed` na última hora e nas últimas 24 h:
+Per-provider defaults — when no variable or rule is set, the interval between items is drawn from the range below and counted from the returned item; the ceilings count `done`/`failed` items in the last hour and in the last 24 h:
 
-| Variável | Instagram (padrão) | TikTok / YouTube (padrão) |
+| Variable | Instagram (default) | TikTok / YouTube (default) |
 |---|---|---|
 | `GB_PACE_MIN_S` / `GB_PACE_MAX_S` | 45 / 120 s | 15 / 40 s |
 | `GB_MAX_PER_HOUR` | 20 | 20 |
 | `GB_MAX_PER_DAY` | 60 | 60 |
 
-`GB_PACE_MIN_S`, `GB_PACE_MAX_S`, `GB_MAX_PER_HOUR` e `GB_MAX_PER_DAY` são **globais**: uma vez definidas, o mesmo valor vale para todos os provedores, substituindo os padrões acima por igual. Para diferenciar o ritmo por provedor, use o bloco opcional `pacing` em RULES.md, `"pacing": {"instagram": {"min_s": 60, "max_s": 180, "max_per_hour": 15, "max_per_day": 40}, "tiktok": {...}}`; a variável de ambiente, quando definida, vence a regra do projeto.
+`GB_PACE_MIN_S`, `GB_PACE_MAX_S`, `GB_MAX_PER_HOUR` and `GB_MAX_PER_DAY` are **global**: once set, the same value applies to every provider, replacing the defaults above equally. To differentiate the pace per provider, use the optional `pacing` block in RULES.md, `"pacing": {"instagram": {"min_s": 60, "max_s": 180, "max_per_hour": 15, "max_per_day": 40}, "tiktok": {...}}`; the environment variable, when set, beats the project rule.
 
-No coletor, rode o lote com `--pace 20-60 --max-per-run 25 --continue-on-error --project "$GB_PROJECT"`: pausa aleatória entre pares (nunca antes do primeiro; `--pace 0` desliga), no máximo 25 pares por execução (o restante sai como `skipped`, motivo `max-per-run`) e falha por stem registrada sem interromper os demais. O summary JSON é reescrito após cada stem com `status` `done|failed|skipped` e o processo sai com 1 quando houver falha. O curl faz até 2 retentativas com 5 s de espera; um HTTP 403/429 encerra o lote na hora, marca o restante como `skipped` com motivo `cooldown` e, com `--project` informado e `work/queue.json` existente nele, registra o cooldown na fila — **use sempre `--project "$GB_PROJECT"` no coletor**, não `--config-output-root`, para que o cooldown vá para o projeto certo. Ao ver isso, pare: espere o `resume_at`, recapture as URLs no navegador e só então volte.
+In the collector, run the batch with `--pace 20-60 --max-per-run 25 --continue-on-error --project "$GB_PROJECT"`: a random pause between pairs (never before the first; `--pace 0` turns it off), at most 25 pairs per run (the rest comes out as `skipped`, reason `max-per-run`) and a per-stem failure recorded without interrupting the others. The summary JSON is rewritten after each stem with `status` `done|failed|skipped` and the process exits with 1 when there is a failure. curl makes up to 2 retries with a 5 s wait; an HTTP 403/429 ends the batch at once, marks the rest as `skipped` with reason `cooldown` and, with `--project` given and a `work/queue.json` existing in it, records the cooldown in the queue — **always use `--project "$GB_PROJECT"` in the collector**, not `--config-output-root`, so the cooldown goes to the right project. When you see that, stop: wait for `resume_at`, recapture the URLs in the browser and only then come back.
 
-Para as rotas yt-dlp, o comando base já inclui `--sleep-requests 1 --sleep-interval 3 --max-sleep-interval 8`; `GB_YTDLP_SLEEP=req,min,max` ajusta. Nas APIs de bancos, um HTTP 429 com `Retry-After` de até 60 s é respeitado uma vez; acima disso o erro informa a espera pedida.
+For the yt-dlp routes, the base command already includes `--sleep-requests 1 --sleep-interval 3 --max-sleep-interval 8`; `GB_YTDLP_SLEEP=req,min,max` adjusts it. On the stock library APIs, an HTTP 429 with a `Retry-After` of up to 60 s is honoured once; above that the error reports the requested wait.
 
-### 4. Entrar no fluxo comum de B-roll
+### 4. Enter the common B-roll flow
 
 ```sh
 python3 "$GB_SKILL_DIR/scripts/gb.py" resolve --file "$GB_PROJECT/sources/instagram/01_REEL.mp4" --source-url "$REEL_URL" --creator "$CREATOR" --shot instagram-01 --project "$GB_PROJECT"
-python3 "$GB_SKILL_DIR/scripts/gb.py" preview --candidate "$LOCAL_ID" --start 0 --end 5 --reason "Trecho do Reel selecionado para revisão" --project "$GB_PROJECT"
+python3 "$GB_SKILL_DIR/scripts/gb.py" preview --candidate "$LOCAL_ID" --start 0 --end 5 --reason "Reel excerpt selected for review" --project "$GB_PROJECT"
 python3 "$GB_SKILL_DIR/scripts/gb.py" review --project "$GB_PROJECT"
 ```
 
-Windows PowerShell usa os mesmos argumentos com `python "$env:GB_SKILL_DIR\scripts\gb.py"`, `$env:GB_PROJECT`, `$env:REEL_URL` e `$env:CREATOR`.
+Windows PowerShell uses the same arguments with `python "$env:GB_SKILL_DIR\scripts\gb.py"`, `$env:GB_PROJECT`, `$env:REEL_URL` and `$env:CREATOR`.
 
 For a Reel already imported through a reserved fragment browser attempt, associate the collector's merged MP4 with that record instead of dropping its discovery context:
 
@@ -911,59 +943,59 @@ python scripts/gb.py resolve --file MERGED_MP4 --source-url CANONICAL_REEL_URL -
 
 The source URL must identify the same canonical Reel and the pair conditions must describe the actual capture. The local representation keeps its own measured quality/hash, the original Reel identity, public account/caption/date/language, query and fragment narration. Inspect and preview the returned local candidate. Linking records does not verify pairing automatically, grant rights or supply human approval. Existing unlinked local imports remain supported.
 
-Use o ID local retornado e um intervalo que caiba no vídeo. Confira visualmente sincronização, identidade e conteúdo; áudio presente não comprova que é o áudio correto. O candidato fica pendente; não se autoaprove. Aprovação vem sempre de uma pessoa: pelo Storyboard (`import-review`) ou por fala explícita no chat (`approve --by NOME --channel chat --statement "frase"`, com `--statement` obrigatório no canal chat). Nunca inferir de silêncio. O download das partes para inspecionar a mídia é preparação, distinta do corte final aprovado.
+Use the returned local ID and a range that fits in the video. Check synchronization, identity and content visually; audio being present does not prove it is the correct audio. The candidate stays pending; do not self-approve. Approval always comes from a person: through the Storyboard (`import-review`) or through an explicit statement in the chat (`approve --by NAME --channel chat --statement "sentence"`, with `--statement` required on the chat channel). Never infer it from silence. Downloading the parts to inspect the media is preparation, distinct from the approved final cut.
 
-### Teste de instalação
+### Installation test
 
-`python3 scripts/getbrolls/instagram_pairs.py --help` no macOS ou `python scripts/getbrolls/instagram_pairs.py --help` no Windows precisa funcionar a partir da pasta da skill. A suíte testa pares locais distintos, junção real, confinamento de caminhos, pinagem DNS pública e detecção de áudio duplicado. Teste local não prova captura/login/CDN ao vivo; [Qualidade e evidências](QUALITY.md) identifica separadamente essa evidência.
+`python3 scripts/getbrolls/instagram_pairs.py --help` on macOS or `python scripts/getbrolls/instagram_pairs.py --help` on Windows must work from the skill folder. The suite tests distinct local pairs, a real join, path confinement, public DNS pinning and duplicate audio detection. A local test does not prove a live capture/login/CDN; [Quality and evidence](QUALITY.md) identifies that evidence separately.
 
-### Evidência ao vivo desta versão
+### Live evidence for this version
 
-Em 15/09/2026, a sessão Chrome indicada pelo usuário abriu o Reel `DcMXl1IPNtB`. Vídeo e áudio compartilhavam o asset `1474399414721222`; o coletor desta pasta baixou ambos por curl, mesclou e verificou MP4 de 50,226009 s, 1076×1912, H.264/yuv420p e AAC. Decodificação integral FFmpeg passou, quadro visual foi inspecionado e a CLI gerou prévia de 5 s com decisão pendente. URLs assinadas/configs ficaram somente em temporário privado, fora da skill. Essa evidência substitui a pendência anterior causada pela UI de extensão.
+On 2026-09-15, the Chrome session the user pointed to opened the Reel `DcMXl1IPNtB`. Video and audio shared the asset `1474399414721222`; this folder's collector downloaded both through curl, merged them and verified an MP4 of 50.226009 s, 1076×1912, H.264/yuv420p and AAC. A full FFmpeg decode passed, a visual frame was inspected and the CLI generated a 5 s preview with the decision pending. Signed URLs/configs stayed only in a private temporary folder, outside the skill. That evidence replaces the earlier pending item caused by the extension UI.
 
-## Instagram — recuperação e auditoria
+## Instagram — recovery and audit
 
-Baixar e organizar Reels no fluxo SceneQuarry: capturar URLs diretas de CDN como pares `*_video.conf` + `*_audio.conf`, baixar as partes separadas, mesclar com `ffmpeg` e validar que o MP4 final tem vídeo e áudio corretos.
+Download and organize Reels in the SceneQuarry flow: capture direct CDN URLs as `*_video.conf` + `*_audio.conf` pairs, download the separate parts, merge them with `ffmpeg` and validate that the final MP4 has the correct video and audio.
 
-### Quando usar
+### When to use
 
-Usar quando:
+Use it when:
 
-- `yt-dlp` falhar no Instagram com `empty media response` mesmo com cookies.
-- Existirem curl configs gerados por navegador/devtools para Reels.
-- Houver suspeita de áudio duplicado/trocado em MP4 local.
-- For necessário redownload organizado de Reels antes de transcrever, fazer curated/tagged ou aprender formato/motion.
+- `yt-dlp` fails on Instagram with `empty media response` even with cookies.
+- There are curl configs generated by a browser/devtools for Reels.
+- Duplicate/swapped audio is suspected in a local MP4.
+- An organized redownload of Reels is needed before transcribing, doing curated/tagged work or learning format/motion.
 
-### Referência operacional
+### Operational reference
 
-O processo completo está documentado em:
+The complete process is documented in:
 
-[Processo de captura e download](#instagram--navegadorplaywright-dois-streams-e-mp4)
+[Capture and download process](#instagram--browserplaywright-two-streams-and-mp4)
 
-Consulte a referência antes de mudar o módulo. Os arquivos privados ficam na pasta de trabalho do projeto:
+See the reference before changing the module. The private files stay in the project's work folder:
 
-`<projeto>/work`
+`<project>/work`
 
-Não copiar signed CDN URLs para a skill. Elas expiram, podem carregar sessão/assinatura e pertencem ao material de trabalho, não ao runtime da skill.
+Do not copy signed CDN URLs into the skill. They expire, can carry a session/signature and belong to the working material, not to the skill's runtime.
 
-### Script principal
+### Main script
 
-Usar:
+Use:
 
 `$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py`
 
-Dependências:
+Dependencies:
 
-- Python 3.11+ (`python3` no macOS; `python` no Windows)
+- Python 3.11+ (`python3` on macOS; `python` on Windows)
 - `curl`
 - `ffmpeg`
 - `ffprobe`
 
-O script nunca imprime a URL assinada; ele só mostra o arquivo `.conf` de origem e o destino.
+The script never prints the signed URL; it only shows the source `.conf` file and the destination.
 
-### Fluxo single reel
+### Single reel flow
 
-Para um par de configs:
+For one pair of configs:
 
 ```bash
 python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py" \
@@ -976,9 +1008,9 @@ python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py" \
   --summary-json /path/to/output/01_CODE.summary.json
 ```
 
-### Fluxo batch
+### Batch flow
 
-Para uma pasta de configs:
+For a folder of configs:
 
 ```bash
 python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py" \
@@ -994,23 +1026,23 @@ python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py" \
 
 Layouts:
 
-- `auto`: mantém subpasta de username para stems no formato `<username>_<rank>_<code>` e usa output plano para stems `<rank>_<code>`.
-- `student`: força output `<output-dir>/<username>/<rank>_<code>.mp4`.
-- `flat`: escreve sempre `<output-dir>/<stem>.mp4`.
+- `auto`: keeps a username subfolder for stems in the `<username>_<rank>_<code>` format and uses a flat output for `<rank>_<code>` stems.
+- `student`: forces the output `<output-dir>/<username>/<rank>_<code>.mp4`.
+- `flat`: always writes `<output-dir>/<stem>.mp4`.
 
-### Reuso dos outputs dos configs
+### Reusing the configs' outputs
 
-O config pode gravar `output = "work/..."`. Por padrão, o módulo tenta reaproveitar esse arquivo se ele já existir, resolvendo o caminho via `--config-output-root`. Se não existir, baixa pela URL assinada do `.conf`.
+The config can record `output = "work/..."`. By default, the module tries to reuse that file if it already exists, resolving the path through `--config-output-root`. If it does not exist, it downloads through the `.conf`'s signed URL.
 
-Usar `--force-download` quando for obrigatório redownloadar a partir da URL assinada.
+Use `--force-download` when a redownload from the signed URL is mandatory.
 
-Usar `--no-prefer-config-output` (para invalidar também partes já salvas, use `--force-download` ou nova parts-dir) quando o arquivo apontado por `output =` for suspeito e não deve ser reaproveitado.
+Use `--no-prefer-config-output` (to also invalidate parts already saved, use `--force-download` or a new parts-dir) when the file `output =` points to is suspicious and must not be reused.
 
-### Gate anti-áudio-duplicado
+### Duplicate-audio gate
 
-Sempre use `--fail-on-duplicate-audio` em batch. Esse gate extrai o AAC dos outputs e falha se dois MP4 finais tiverem o mesmo SHA-256 de áudio, evitando que vídeos diferentes recebam por engano o mesmo stream.
+Always use `--fail-on-duplicate-audio` in batch. That gate extracts the AAC from the outputs and fails if two final MP4s have the same audio SHA-256, preventing different videos from receiving the same stream by mistake.
 
-Para auditoria manual:
+For a manual audit:
 
 ```bash
 for f in /path/to/videos/*.mp4; do
@@ -1021,36 +1053,36 @@ for f in /path/to/videos/*.mp4; do
 done
 ```
 
-### Organização recomendada no projeto
+### Recommended organization in the project
 
-Guardar a mídia final em uma pasta de fonte, nunca sobrescrever sem backup:
-
-```text
-<projeto>/sources/instagram/<perfil>/<rank>_<code>.mp4
-<projeto>/sources/instagram/<perfil>/<rank>_<code>.summary.json
-<projeto>/work/instagram_parts/<stem>_video.mp4
-<projeto>/work/instagram_parts/<stem>_audio.mp4
-```
-
-Quando a mídia substituir uma versão bugada, primeiro criar backup com timestamp/slug dentro da track ou ao lado do arquivo:
+Keep the final media in a source folder; never overwrite without a backup:
 
 ```text
-<arquivo>.backup-audio-bug-YYYYMMDD-HHMMSS.mp4
+<project>/sources/instagram/<profile>/<rank>_<code>.mp4
+<project>/sources/instagram/<profile>/<rank>_<code>.summary.json
+<project>/work/instagram_parts/<stem>_video.mp4
+<project>/work/instagram_parts/<stem>_audio.mp4
 ```
 
-### Depois do download
+When the media replaces a buggy version, first create a backup with a timestamp/slug inside the track or next to the file:
 
-Executar nesta ordem:
+```text
+<file>.backup-audio-bug-YYYYMMDD-HHMMSS.mp4
+```
 
-1. `ffprobe`/summary JSON: confirmar stream de vídeo e áudio.
-2. Gate de hash: confirmar que áudios que deveriam ser distintos não duplicaram.
-3. Transcrição: `etapa de transcrição configurada no projeto` ou fluxo específico do corpus.
-4. Curadoria/tagging: recriar derivados a partir do transcript correto.
-5. Registro: salvar summary, comandos e evidências no journal da track.
+### After the download
 
-### Segurança
+Run in this order:
 
-Não ler nem imprimir cookies, `.env`, browser credential stores ou tokens. Usar signed CDN URLs já capturadas em `.conf` como fonte operacional temporária. A solicitação de coleta autoriza a captura das URLs do post na sessão indicada. Reutilize essa autorização; peça acesso somente se faltar sessão/autorização necessária. A captura é temporária e operada pelo agente, conforme a seção [Instagram pelo navegador](#instagram--navegadorplaywright-dois-streams-e-mp4).
+1. `ffprobe`/summary JSON: confirm the video and audio streams.
+2. Hash gate: confirm that audios that should be distinct did not duplicate.
+3. Transcription: `the transcription step configured in the project` or the corpus's specific flow.
+4. Curation/tagging: recreate derivatives from the correct transcript.
+5. Record: save the summary, commands and evidence in the track's journal.
+
+### Security
+
+Do not read or print cookies, `.env`, browser credential stores or tokens. Use signed CDN URLs already captured in `.conf` as a temporary operational source. The collection request authorizes capturing the post's URLs in the indicated session. Reuse that authorization; ask for access only if a needed session/authorization is missing. The capture is temporary and operated by the agent, as in the [Instagram through the browser](#instagram--browserplaywright-two-streams-and-mp4) section.
 
 ## Graphics
 
@@ -1106,7 +1138,7 @@ Resolution saves exact target versions or initial-assignment signatures, context
 
 Keep the browser draft after a transfer or save error and retry the same request. Successful attachment transfers are retained. A request is saved only when every selected attachment and its complete decision JSON are committed. If the connection breaks after publication, the page says the save was **not confirmed**: it may already exist. The identical retry returns the same durable submission file, ignoring only the export timestamp, even after later saves or target changes. It acknowledges that original target; it does not move the request to the current version. A conflicting or changed saved file is preserved and refused. Private staging files are neither saved requests nor served originals.
 
-If a writer holds the project lock or a journal transaction is pending, saving refuses without recovering or overwriting it. Finish the interrupted write with the original CLI operation, then retry. CLI failures distinguish `state_committed` from `recovery_pending`: a saved transaction can be recovered once by the next write command. `status` reports the visible committed state and `graphics.reference_recovery_pending` without acquiring the writer lock, replaying the journal or creating project files. If import committed but page regeneration failed, regenerate `review`; preserve the originals, events and journal rather than resetting the project.
+Write commands take the project lock one at a time; a command that finds it busy waits for it (default 600 s, `GB_LOCK_WAIT_S`, 0 restores the immediate refusal) instead of failing, so parallel agents on one project queue rather than retry. If a writer still holds the lock after that wait or a journal transaction is pending, saving refuses without recovering or overwriting it. Finish the interrupted write with the original CLI operation, then retry. CLI failures distinguish `state_committed` from `recovery_pending`: a saved transaction can be recovered once by the next write command. `status` reports the visible committed state and `graphics.reference_recovery_pending` without acquiring the writer lock, replaying the journal or creating project files. If import committed but page regeneration failed, regenerate `review`; preserve the originals, events and journal rather than resetting the project.
 
 After chat activation, use `graphics-continue --request ID --project PROJECT` to continue one exact saved reference request, or only the concrete targets already fixed for its shared scope. Read `status.graphics.reference_work` first: `analysis_required` needs actual saved file analysis, `scope_unresolved` needs a concrete shared resolution, and `stale` needs reconciliation of its original assignment/version/context. `blocked` identifies changed/missing/unsafe originals, temporal evidence or saved output. Preserve those files and recover the known originals or create an explicit new request; continuation does not silently adopt replacement bytes or create a duplicate result to hide corruption. The reference editor also shows an attention message for blocked evidence.
 
@@ -1162,9 +1194,11 @@ python scripts/gb.py graphics-timing-resolve --project "$env:GB_PROJECT" --occur
 
 `graphics-doctor` is read-only like `doctor`: it does not create `brolls/` or take the exclusive lock. `--prepare-browser` is the explicit step that may download the chosen local Remotion browser and records the actual executable. `graphics-render` probes that prepared runtime, refuses downloads even after a stale marker, and will not use a network font. Local clip fonts load with Remotion `staticFile` from the frozen `publicDir`; a font load failure cancels the render. Missing packages fail with the `npm ci --ignore-scripts --prefix scripts/graphics` command before any version directory is created.
 
+Template text on screen (eyebrows such as CHRONOLOGY, claim and timing marks, timeline and map footnotes) follows the video's language from `BRIEF.md` `source.language`, which `import-beats` fills from the approved beat file. English and Spanish are available (the channel publishes in Spanish); another language keeps English and the render summary says so. A non-English render records `screen_language` and the exact `screen_text` strings in its frozen props, so an earlier version keeps what it was rendered with. Editorial text you supply (values, labels, titles, source titles) is shown as written.
+
 A new project defaults to 1920×1080 at 30 fps. An existing project that already has collection records must pass `--confirm-fps`; fps is never inferred from footage. Estimated timing stores duration only and is marked as an estimated draft; it does not invent VO start/end. Explicit timing keeps the supplied narration seconds and stores frames with one convention: `frame = floor(t * fps + 0.5)` for `t >= 0`, error at most one frame. Remotion receives those integers.
 
-`graphics-style` appends a proposed documentary revision (dark ink/paper, restrained accent, large tabular numerals, editorial labels, calm sequential reveals). It never overwrites the only shared style record and never marks the proposal approved. `graphics-assign` still records `synthetic` or `unverified_scenario` display values. `graphics-facts` attaches researched evidence from a bounded project JSON file (`values`, `sources`, optional `conflicts`). The primary researched value/unit and `claim_status=sourced` are applied only when evidence and conflict requirements are ready. Draft `status` and Storyboard still list `facts_not_ready` and unresolved conflict blockers for that occurrence before a complete version exists. When previously sourced evidence later becomes unresolved, displayed props return to the original assignment values (the CLI default `—` unless `--value` was supplied); narration text is not parsed for a number. `accept_correction` uses that researched number without rewriting original narration. `keep_scenario` keeps the original displayed value and shows researched figures as visible context, not proof the narration agrees. `defer`, unresolved and stale conflict decisions always block delivery for that occurrence, including when `facts.required` is false. Optional incomplete research without a contradiction cannot claim sourced and does not by itself block delivery. `graphics-fact-resolve` records an already received editorial choice; it does not invent approval. These commands do not crawl the web, launch a researcher, or treat a synthetic fixture decision as live editorial acceptance.
+`graphics-style` appends a proposed documentary revision (dark ink/paper, restrained accent, large tabular numerals, editorial labels, calm sequential reveals). It never overwrites the only shared style record and never marks the proposal approved. `graphics-assign` still records `synthetic` or `unverified_scenario` display values. `graphics-facts` attaches researched evidence from a bounded project JSON file (`values`, `sources`, optional `conflicts`). A source `url` is a citation and is never fetched: public `https` or `http` (some official sites, such as kremlin.ru, publish only over http), without credentials or signed parameters; the saved `data_ref` copy and its sha256 carry the integrity. The primary researched value/unit and `claim_status=sourced` are applied only when evidence and conflict requirements are ready. Draft `status` and Storyboard still list `facts_not_ready` and unresolved conflict blockers for that occurrence before a complete version exists. When previously sourced evidence later becomes unresolved, displayed props return to the original assignment values (the CLI default `—` unless `--value` was supplied); narration text is not parsed for a number. `accept_correction` uses that researched number without rewriting original narration. `keep_scenario` keeps the original displayed value and shows researched figures as visible context, not proof the narration agrees. `defer`, unresolved and stale conflict decisions always block delivery for that occurrence, including when `facts.required` is false. Optional incomplete research without a contradiction cannot claim sourced and does not by itself block delivery. `graphics-fact-resolve` records an already received editorial choice; it does not invent approval. These commands do not crawl the web, launch a researcher, or treat a synthetic fixture decision as live editorial acceptance.
 
 Numeric sourced clips display the primary value's recorded source titles as the on-screen caption; sourced timelines display their recorded source titles. Include the publication date and an appropriate source acknowledgment in those titles; keep reference periods and units explicit. Workflow status remains available in Storyboard metadata. Changing a source caption affects the next saved version and preserves the captions and original narration of earlier versions.
 
@@ -1307,9 +1341,11 @@ Storage paths are checked against the resolved project root and refuse symlinks 
 
 One Storyboard can contain both AI stills and Remotion graphics. Their reference contexts and decisions keep their exact media/version targets when saved or imported together. Retrying an unconfirmed save or explicit AI launch keeps the original request identity; after a server restart, reopen the page for the current session. The earlier versions and pending requests remain available. Incomplete or ambiguously framed transfers are refused before applying an AI action or publishing a review submission.
 
-The managing agent records original-scenario routing with `ai-plan --file JSON --project PROJECT`. Beat text must occur in the original scenario. Each AI beat needs a visual purpose and exactly three distinct textual scene alternatives. Economy mode is the default: descriptions first, then one still after an explicit launch. Images mode does not generate by itself. Changing comparison mode, choosing a description, typing, or saving does not call a provider and does not lower quality or switch billing. GPT subscription video is not available. Grok uses a bounded OAuth Imagine transport with the installed client's retained xAI account, independently of the selected reasoning model. Actual account media access must be established by a separately authorized generation; login metadata alone is insufficient.
+The managing agent records original-scenario routing with `ai-plan --file JSON --project PROJECT`. Beat text must occur in the original scenario. Each AI beat needs a visual purpose and exactly three distinct textual scene alternatives. Economy mode is the default: descriptions first, then one still after an explicit launch. Images mode does not generate by itself. Changing comparison mode, choosing a description, typing, or saving does not call a provider and does not lower quality or switch billing. GPT subscription video is not available; video goes through the [Flow handoff](#google-flow-video-handoff). Each beat's visual route (footage, graphics, AI) is decided first by the [visual routes rubric](../references/visual-routes.md); AI never depicts a real identifiable person.
 
-To use Grok from the ordinary Storyboard buttons, record `"still_provider": {"route": "grok-subscription", "model": "grok-imagine-image-quality"}` in the plan. Omitting this setup preserves GPT as the default. An explicit agent launch can instead use `ai-generate-still --beat ID --request-id NONCE --route grok-subscription --model grok-imagine-image-quality --project PROJECT`. The frozen image request records the profile aspect ratio and native `1k` output request; actual retained dimensions remain the evidence of output quality. Video setup is `"native_video": {"model": "grok-imagine-video-1.5", "tool": "reference_to_video"}`. The alternative `image_to_video` tool restricts duration to six or ten seconds. Unsupported model/tool/profile combinations fail without substitution. The adapter sends one fixed-endpoint media POST, never a reasoning-agent loop, and does not use environment, per-model or cached static API keys. No endpoint override or API billing fallback is available.
+To use Antigravity from the ordinary Storyboard buttons, record `"still_provider": {"route": "antigravity-subscription"}` in the plan. Omitting this setup keeps GPT as the default. An explicit agent launch can instead use `ai-generate-still --beat ID --request-id NONCE --route antigravity-subscription --project PROJECT`; a separate `--model` is refused on both subscription routes. Use Antigravity when the GPT quota is exhausted or the author asks for it. It makes text-only stills: reference-guided launches and **Instruction → Apply** revisions are refused on this route and stay on GPT. Saved `grok-subscription` jobs from older projects stay readable, but launching that route is refused.
+
+The adapter runs the installed Antigravity CLI headless (`agy -p`, one turn in the author's signed-in Google account) with no tool permission. It removes paid API keys (`GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_GENAI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) from the child environment, so no key can replace the subscription. The CLI's image-generator subagent saves the image only in its conversation folder (`brain/<conversation>/` under `GETBROLLS_AGY_HOME`, default `~/.gemini/antigravity-cli`); the adapter copies the newest saved PNG/JPEG into the job folder. `GETBROLLS_AGY_BIN` pins the executable; otherwise `agy` is found on `PATH`. A turn that saves no image fails. Quota or upgrade text is a known rejection, never media. A lost turn is recorded as unknown and never resent; `ai-resume` only reads. The measured output was 1344×756, below Full HD ([QUALITY](QUALITY.md#antigravity-headless-still--2026-12-10)); actual retained dimensions remain the evidence of quality.
 
 `ai-select` stores the chosen alternative, an optional comment and the comparison mode. Opening the Storyboard, typing a comment or selecting a description does not call a provider. Unfinished choices on other beats do not block a selected beat.
 
@@ -1327,7 +1363,7 @@ After returning to economy mode, retained comparison slots remain available and 
 
 `ai-timing --beat ID --analysis ID --project PROJECT` matches that beat to one completed narration analysis. It does not transcribe, call a narration provider, or create a generation job. A unique recorded interval can resolve; repeated or ambiguous speech stays unresolved until an explicit candidate or bounded correction. Ambiguous candidates show the safe recognized passage and its actual start and end, not only an internal id. `ai-timing-resolve` records one explicit candidate or one bounded start/end correction, with the reviewer and the statement. It does not choose the first candidate. Preparation before a recording exists leaves the stills untouched. A bounded preview, when the interval is resolved and the excerpt checks out, is a short file under `previews/ai-vo-`. Reuse requires the same recording, interval, and profile, a confined regular file, the frozen hash, and a decoded duration within one frame of that interval. Occupied, corrupt, altered, linked, or junction paths stay in place and return an explicit error; they are not served as the preview. `status` and Storyboard viewing recheck that identity and do not extract, repair, or replace audio. The private recording under `narration/private/audio/` stays off static responses and status metadata.
 
-`ai-generate-video --beat ID --version ID --request-id NONCE --model NAME --project PROJECT` is the explicit agent launch. It freezes one exact approved still, the current resolved interval, motion, sound flags, and the native `grok-subscription` route, model, and tool before any work. The Storyboard does not ask the editor to type a model or choose an internal tool for every clip. It uses the model and tool recorded in the project plan as `native_video`, or the model and tool already frozen by an explicit command. Details shows that provenance. When no setup is recorded, Generate video does not post and explains that the native route is unverified; it does not guess a model, switch to a paid API, or create a new starting still. Omitted speech, music, atmosphere, and effects mean those are not requested; atmosphere and effects stay separate from the project narration. The requested picture is 480p or 720p, which is not native Full HD. A short clip does not claim to cover the whole interval. The same request identity reuses the saved job; a changed still, interval, model, tool, resolution, or sound flag cannot. Unknown submit is not sent again. Still review and video review are different decisions: approving the still does not approve the clip, and reviewing the clip does not change the still. A video note and decision belong to that clip's id and signature. Polling and switching clips keep the exact target and any unsent note. The public synthetic workflow can freeze and review that request. The Grok adapter submits the exact first-frame data URL through the retained xAI OAuth account, records the remote video identity before polling, and validates the saved MP4 before publishing a pending-review version. A known request can be retrieved with ai-resume or the authenticated resume action; retrieval never creates another generation. Lost image responses and unknown video submissions are not resubmitted. Authentication, quota and invalid media errors remain attached to the same job. Embedded cover art is distinct from the single moving-video stream.
+`ai-generate-video --beat ID --version ID --request-id NONCE --model NAME [--tool image_to_video|reference_to_video] [--resolution 720p|1080p] --project PROJECT` is the explicit agent launch. It freezes one exact approved still, the current resolved interval, motion, sound flags, and the `flow-handoff` route, model, tool and resolution before any work. `--model` records the Flow model the editor will select (for example the Veo version Flow shows); it chooses nothing. The Storyboard does not ask the editor to type a model or choose a tool for every clip: it uses the setup recorded in the plan as `"native_video": {"model": "<Flow model name>", "tool": "image_to_video"}` (`reference_to_video` is Flow's Ingredients to Video), or the values already frozen by an explicit command. Details shows that provenance. When no setup is recorded, Generate video does not post and explains what to record; it does not guess a model, switch to a paid API, or create a new starting still. Omitted speech, music, atmosphere, and effects mean those are not requested; atmosphere and effects stay separate from the project narration. A short clip does not claim to cover the whole interval. The same request identity reuses the saved job; a changed still, interval, model, tool, resolution, or sound flag cannot. Still review and video review are different decisions: approving the still does not approve the clip, and reviewing the clip does not change the still. A video note and decision belong to that clip's id and signature. Polling and switching clips keep the exact target and any unsent note. Embedded cover art is distinct from the single moving-video stream. How the clip is produced and imported is described in [Google Flow video handoff](#google-flow-video-handoff).
 
 `ai-approve` and the Storyboard review buttons bind the decision to the exact displayed still (bytes and signature). Selecting a description, a comparison slot, or a successful generation does not approve the image, delete the other stills, or start video. Generated stills are identified as generated, not documentary evidence. The Storyboard shows all three slots, with each image path and per-slot progress or error, without reloading or replacing the unsent comment. Review this still pins that exact image; Show the new still remains the explicit switch for a newer economy result. Generate video and the video decision buttons are separate from those still controls. The video note is a different field from the still comment. Paired narration preview and the retained clip stay paused until the editor plays one of them; starting one pauses the other. Print keeps the timing line, recognized bounds, and the unverified-setup sentence, and hides the players, launch controls, and comment editors. Narrow screens stack those controls.
 
@@ -1335,13 +1371,25 @@ The authenticated local Storyboard posts `/__ai` for select/generate/review and 
 
 Use **Instruction → Apply** to revise the exact displayed still. Describe the requested correction, refinement or replacement in ordinary language; no edit/regenerate selector is needed. The earlier result and its original inputs remain available, and the new still starts without approval. **Show the new still** also refreshes its reference controls, so the next attachment targets that selected version while the predecessor's reference stays in history. Uploading a reference or changing its context never starts generation. **Keep reference** saves guidance before the first generation; **Apply** can save a selected file and launch the requested revision in one action. Generate refuses an unsent selected attachment instead of silently omitting it. A portable page cannot transfer files or launch work; after reopening, reselect any file still marked as unsent.
 
-Optional PNG/JPEG images (up to 16 MiB) and MP4/H.264 video (up to 64 MiB) are copied into the private project with the original name, SHA-256 and measured metadata. Describe the reference's purpose in Instruction. Reference options can override its role or give exact video bounds. A single explicit interval in the instruction, such as `3–5 seconds`, `00:03–00:05`, or `с 3 до 5 секунд`, also supplies those bounds. Missing, ambiguous, out-of-range or undecodable intervals are refused; the opening is never substituted. The byte limit is a processing limit, not a product duration rule. The saved video, interval frames, contact sheet, times and hashes remain tied to that source. Native GPT inspection receives actual derived images, and its observations must match the attached bytes, roles and order before production can use them. Analysis cannot generate an image. Grok image_edit receives the actual frozen target and reference images, including selected video-interval frames; raw video input is not implied. A bounded spatial/format derivative fits the native 400 KiB reference limit, preserving the original and recording both hashes. Direct reference transfer does not mark a reference inspected or fabricate observations. Analysis-only Grok inspection is refused without generation. OpenRouter image reference transfer requires the selected endpoint to advertise a sufficient `input_references.max` for every frozen target/reference frame; unsupported scopes are refused before launch. The transport has synthetic reference-byte/interval coverage, while live OpenRouter reference fidelity remains unverified.
+Optional PNG/JPEG images (up to 16 MiB) and MP4/H.264 video (up to 64 MiB) are copied into the private project with the original name, SHA-256 and measured metadata. Describe the reference's purpose in Instruction. Reference options can override its role or give exact video bounds. A single explicit interval in the instruction, such as `3–5 seconds`, `00:03–00:05`, or `с 3 до 5 секунд`, also supplies those bounds. Missing, ambiguous, out-of-range or undecodable intervals are refused; the opening is never substituted. The byte limit is a processing limit, not a product duration rule. The saved video, interval frames, contact sheet, times and hashes remain tied to that source. Native GPT inspection receives actual derived images, and its observations must match the attached bytes, roles and order before production can use them. Analysis cannot generate an image. The Antigravity route accepts no reference; reference-guided launches stay on GPT. Direct reference transfer does not mark a reference inspected or fabricate observations. OpenRouter image reference transfer requires the selected endpoint to advertise a sufficient `input_references.max` for every frozen target/reference frame; unsupported scopes are refused before launch. The transport has synthetic reference-byte/interval coverage, while live OpenRouter reference fidelity remains unverified.
 
 Active guidance persists across text-only revisions until explicitly replaced or removed. Remove acts on the reference shown: beat guidance is canceled at the beat, while an inherited still reference is canceled only for the displayed retained result. Its ancestor and frozen job inputs remain intact. Late upload/preview results cannot erase a newer selected file or change the still captured when Apply was clicked. Upload errors stay visible during status refreshes; choosing another file clears that message. MP4 files may retain an embedded cover image: interval analysis uses their single moving video track, preserving the original bytes. Changed visible contexts are refused on replace/remove. Private previews require the current server-session token and intact hashes; ordinary file URLs cannot expose the original reference store.
 
 References default to **This beat**. Choose **Shared style** only when explicitly requesting project-wide AI guidance; its scope instruction is retained, and future explicit image launches on other AI beats also use that reference. The original owner, media, still binding and frozen history stay intact. Shared-reference notes appear on the other AI cards; manage the attachment in its original scene. Uploading does not regenerate other scenes or approve any media. Removing the shared source removes it from later launches while retaining earlier job inputs.
 
 Public tests use a synthetic native-transport fixture and synthetic PNG/JPEG/MP4. That is not live ChatGPT entitlement, image quality or Resolve acceptance. Do not run `codex login`/`logout` or paid image jobs from this workflow until a separately authorized pilot.
+
+### Google Flow video handoff
+
+Google Flow (Veo) offers no subscription API, so a person runs the generation. Launching a video job writes `brolls/ai-work/<job>/flow/` and generates nothing itself:
+
+- `first-frame.<ext>` — a copy of the exact approved still, checked against its hash;
+- `prompt.txt` — the Flow steps: mode (Frames to Video or Ingredients to Video), model, 16:9 aspect, duration, sound flags and the motion prompt;
+- `inbox/` — empty, waiting for the downloaded take.
+
+The editor opens Flow with their own signed-in Google account, uploads that exact first frame (no regeneration or edit in Flow), pastes the prompt, generates, picks a take and saves **exactly one** downloaded video (MP4, MOV or WebM) into `inbox/`. Then `ai-resume --job JOB_ID --project PROJECT`, or the Storyboard resume action, imports it through the normal video validation and publishes a pending-review version. An empty inbox keeps the job pending, across restarts. Several files are refused as ambiguous until only the chosen take remains; an empty file is refused. The take stays in the inbox as the source, so a damaged job copy can be imported again, never regenerated.
+
+The requested duration is 4, 6 or 8 seconds: the shortest that covers the resolved interval, capped at 8 s. A longer interval needs an [ordered sequence](#ordered-ai-sequences). Resolution is requested as 720p or 1080p and measured after import; a smaller file is never reported as native Full HD. A queued job rechecks the still approval and the recorded interval before it writes the handoff. Public tests cover the handoff with synthetic media; no live Flow generation is recorded in [QUALITY](QUALITY.md).
 
 ### Explicit native GPT session model
 
@@ -1388,11 +1436,11 @@ If a completed result has an observed visible defect, enter **Observed defect** 
 
 ### Ordered AI sequences
 
-After approving a still and resolving its recorded narration interval, open **Ordered AI sequence** in that beat. Choose Grok subscription or the explicitly configured OpenRouter video profile. **Prepare ordered clip plan** saves a bounded plan without generating video: contiguous frame placements, exact approved first frames, model, resolution, motion and soundtrack flags. The native clip limit must be supported by the recorded tool (image-to-video: 6 or 10 seconds; reference-to-video: 1–15 seconds). The paid route uses its configured supported duration. A plan contains at most 32 clips; longer work needs another explicit plan rather than an unbounded generation loop.
+After approving a still and resolving its recorded narration interval, open **Ordered AI sequence** in that beat. Choose the Google Flow handoff or the explicitly configured OpenRouter video profile. **Prepare ordered clip plan** saves a bounded plan without generating video: contiguous frame placements, exact approved first frames, model, resolution, motion and soundtrack flags. Flow clips are 4, 6 or 8 seconds long. The paid route uses its configured supported duration. A plan contains at most 32 clips; longer work needs another explicit plan rather than an unbounded generation loop.
 
 The initial plan repeats the timing-bound approved still. For distinct shots, choose another already approved still of this beat for each later clip, then prepare the changed order. New/unseen images must first pass the ordinary still preparation and exact approval workflow. These ordered shots are separate from the three scene alternatives. First-frame choices and sequence comments survive refresh and reopening. Launch always uses the displayed frozen plan, not later edits to controls.
 
-For the subscription route, **Generate these … clips** explicitly launches that exact set. OpenRouter instead displays all frozen jobs and a total estimate or an explicit unknown cost; **Confirm this paid …-output launch** confirms the entire sequence. A partial set or changed scope is refused. Viewing, reloading, repeated confirmation or retrying a lost response never grants a new launch. Successful originals remain available beside failed/unknown jobs. Recover a known interrupted request through its saved handle, without another generation POST; unknown submissions without a handle remain uncertain.
+For the Flow handoff, **Generate these … clips** explicitly prepares that exact set: one handoff folder per clip, each imported from its own `inbox/` with `ai-resume`. OpenRouter instead displays all frozen jobs and a total estimate or an explicit unknown cost; **Confirm this paid …-output launch** confirms the entire sequence. A partial set or changed scope is refused. Viewing, reloading, repeated confirmation or retrying a lost response never grants a new launch. Successful originals remain available beside failed/unknown jobs. Recover a known interrupted request through its saved handle, without another generation POST; unknown submissions without a handle remain uncertain.
 
 An unlaunched sequence plan remains saved and visible without replacing a completed standalone video in **AI handoff**. After that sequence is explicitly launched, its incomplete state blocks fallback to an older standalone video; preparation alone does not grant a launch or hide existing coverage.
 
@@ -1434,6 +1482,16 @@ The Storyboard interface, preview/contact-sheet labels, and print/export control
 
 A standalone review artifact, independent of the landing page. `gb.py review` generates `brolls/review.html` with embedded CSS and JavaScript, system fonts, and images/GIFs in `previews/`.
 
+### Storyboard by beat
+
+When `BRIEF.md` has beats, the page opens with one row per beat in script order:
+
+- the beat's voice window (from Voiceover's `voice.json`, see [Voice timing from Voiceover](#voice-timing-from-voiceover)), its text, route and a voice player; `review` copies each voiced take to `previews/voice/` so the local server can play it, and a take Voiceover flagged says so;
+- up to three clips the agent proposed for the beat (its confirmed suitable options first), plus the beat's current graphic and AI still; a clip card opens the clip viewer over the page, a graphic or still's Review button jumps to its full card below;
+- folded: the beat's other candidates (raw search hits included, without repeating a proposed video) and the agent's search log.
+
+Clips whose `shot` is not a BRIEF beat fold under "Not tied to a beat", and the flat gallery of every collected clip folds at the bottom. In the clip viewer an approved clip can be marked **Primary clip for this beat**; one beat keeps at most one primary (`review.primary` after `import-review`; two primaries for one beat keep both decisions and drop both marks). A project without BRIEF beats keeps the flat layout.
+
 To serve that generated page locally, start the background server and open a returned URL. Stop it when review is finished. Windows PowerShell:
 
 ```powershell
@@ -1456,15 +1514,15 @@ See the [README](../README.md) for configuration, presets, and limitations. `pre
 
 The default is `GB_GIF_SCOPE=broll`. An optional presenter screenshot stays static. To review a completed composition of the same insert, use `full` with `--full-preview-file`. The purpose remains reviewing collection choices; no additional editing is required.
 
-## Apêndice — utilitários legados
+## Appendix — legacy utilities
 
-O fluxo principal é `python3 scripts/gb.py <subcomando>` (ver [Fluxo editorial](#fluxo-editorial)). Os scripts abaixo, em `${GB_SKILL_DIR}/scripts/getbrolls/tools/youtube/`, são anteriores à CLI unificada e continuam no repositório como utilitários avulsos de linha de comando — não fazem parte do caminho recomendado nem do fluxo revisado pelo Storyboard:
+The main flow is `python3 scripts/gb.py <subcommand>` (see [Editorial flow](#editorial-flow)). The scripts below, in `${GB_SKILL_DIR}/scripts/getbrolls/tools/youtube/`, predate the unified CLI and stay in the repository as standalone command-line utilities — they are part neither of the recommended path nor of the flow reviewed through the Storyboard:
 
-- `search.sh "<query>" [n]` → `ID | DURATION | TITLE` no YouTube, sem baixar.
-- `contact.sh <id> <START-END> <out.jpg> [interval_seg=1.5] [cols=4]` gera um contact sheet manual.
-- `frame.sh` extrai um still isolado (fallback do contact sheet).
-- `fetch.sh <id> <START-END> <NN_entity_context> <PROJETO>/brolls` baixa o segmento trimado direto, fora do ledger/revisão da CLI.
-- `verify.sh <PROJETO>/brolls` roda ffprobe/tamanho manualmente.
-- `vertical.sh <in>` reformata um clipe existente para 9:16 com fundo borrado; não tem equivalente em `gb.py`.
+- `search.sh "<query>" [n]` → `ID | DURATION | TITLE` on YouTube, without downloading.
+- `contact.sh <id> <START-END> <out.jpg> [interval_seg=1.5] [cols=4]` generates a manual contact sheet.
+- `frame.sh` extracts an isolated still (the contact sheet's fallback).
+- `fetch.sh <id> <START-END> <NN_entity_context> <PROJECT>/brolls` downloads the trimmed segment directly, outside the CLI's ledger/review.
+- `verify.sh <PROJECT>/brolls` runs ffprobe/size manually.
+- `vertical.sh <in>` reformats an existing clip to 9:16 with a blurred background; it has no equivalent in `gb.py`.
 
-Dependências: `yt-dlp` + FFmpeg. Usar esses scripts pula o registro em `events.jsonl`, a assinatura de revisão e o `permit`; prefira `gb.py` para qualquer material que vá para `clips/` ou para o Storyboard.
+Dependencies: `yt-dlp` + FFmpeg. Using these scripts skips the record in `events.jsonl`, the review signature and `permit`; prefer `gb.py` for any material going to `clips/` or to the Storyboard.

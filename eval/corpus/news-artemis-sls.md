@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, noticia]
 
 # Programa Artemis e o foguete SLS
 
-## Roteiro
+## Script
 
 A NASA voltou a mirar a Lua com o programa Artemis. O foguete é o SLS, montado no Kennedy Space Center e levado até a plataforma 39B naquele transportador gigante que anda mais devagar que gente caminhando. A cápsula Orion foi a primeira a fazer o caminho todo sem tripulação, deu a volta na Lua e voltou. E o que ficou daquela missão não foi o lançamento: foi a foto da Terra pequenininha vista de trás da Orion.
 
-## Gabarito
+## Answer key
 
 Categoria: notícia factual. Beats: 4.
 

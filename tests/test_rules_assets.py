@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-import _paths  # noqa: F401  (efeito de import: insere scripts/ em sys.path; ROOT é de getbrolls.rules, não deste helper)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+import _paths  # noqa: F401  (import side effect: adds scripts/ to sys.path; ROOT comes from getbrolls.rules, not this helper)
 from _media import synth_image
 
 from getbrolls.browser import plan
@@ -51,7 +51,7 @@ class RulesTests(unittest.TestCase):
             r["copyright"]["mode"] = "user_declaration"
             p = Path(d) / "RULES.md"
             p.write_text("```json\n" + json.dumps(r) + "\n```", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "responsabilidade"):
+            with self.assertRaisesRegex(ValueError, "responsibility"):
                 load_rules(d)
 
     def test_browser_plan_and_memory(self):
@@ -102,10 +102,10 @@ class RulesTests(unittest.TestCase):
             path = Path(d) / "review.json"
             path.write_text(json.dumps(data), encoding="utf-8")
             r["blocked_domains"] = ["example.org"]
-            with self.assertRaisesRegex(ValueError, "bloqueado"):
+            with self.assertRaisesRegex(ValueError, "blocked"):
                 import_review(led, path, "Human", r)
             r["video_format"] = "reels"
-            # A mudança derruba uma aprovação humana: só passa com o sim explícito.
+            # The change drops a human approval: it only goes through with an explicit yes.
             sync_formats(led, r, confirm=True)
             self.assertEqual(c["approval"]["status"], "pending")
             self.assertEqual(c["format"]["target"], "reels")
@@ -176,7 +176,7 @@ if __name__ == "__main__":
 
 
 class FormatChangeGateTests(unittest.TestCase):
-    """#44: mudar o formato-alvo derruba aprovações — só depois de um sim explícito."""
+    """#44: changing the target format drops approvals, only after an explicit yes."""
 
     def _project_with_approved_item(self, folder):
 
@@ -262,9 +262,9 @@ class FormatChangeGateTests(unittest.TestCase):
                         text=True,
                     )
                     self.assertNotIn("--confirm-format-change", proc.stdout + proc.stderr)
-            # A aprovação segue de pé: a consulta não sincroniza formato nenhum.
+            # The approval still stands: the query synchronizes no format.
             self.assertEqual("approved", Ledger(folder).data["items"][0]["approval"]["status"])
-            # Um comando de escrita continua barrado até o sim explícito.
+            # A write command stays blocked until the explicit yes.
             blocked = subprocess.run(
                 [sys.executable, str(CLI), "review", "--project", folder],
                 capture_output=True,

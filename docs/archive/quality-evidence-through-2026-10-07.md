@@ -38,7 +38,7 @@ Image duration/FPS, capture date, photographer and item-level reuse conditions r
 
 The live handoff exposed two implementation gaps: `.tif` was misclassified as video, and known LoC cards could not use the existing observed-metadata import before blocked API resolution. Focused synthetic CLI regressions cover TIFF preview/review, the known-card no-network/no-query route, mismatched identity, missing image/video kind, secret fields and independent approval/rights gates.
 
-**Current validation policy — 2026-10-05.** Maintained CI validation is one Windows job on Python 3.14.4, under the integration policy in [AGENTS](../../AGENTS.md#manutenção). Lint, types and the complete offline suite share that job. The [Tests workflow](../../.github/workflows/test.yml) runs on pull requests; merging into `main` does not trigger a duplicate suite. Historical sections retain the platforms and requirements recorded at their dates.
+**Current validation policy — 2026-10-05.** Maintained CI validation is one Windows job on Python 3.14.4, under the integration policy in [AGENTS](../../AGENTS.md#maintenance). Lint, types and the complete offline suite share that job. The [Tests workflow](../../.github/workflows/test.yml) runs on pull requests; merging into `main` does not trigger a duplicate suite. Historical sections retain the platforms and requirements recorded at their dates.
 
 ## Instagram and TikTok browser lifecycle — 2026-10-06, 2.13.5 candidate
 

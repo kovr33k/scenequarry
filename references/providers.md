@@ -2,156 +2,157 @@
 type: reference
 status: current
 created: 2026-09-17
-updated: 2026-11-12
-tags: [scenequarry, fontes, provedores]
+updated: 2026-12-10
+tags: [scenequarry, sources, providers]
 ---
 
-# Fontes — qual tentar, nessa ordem
+# Sources — which to try, in this order
 
-**Literal primeiro.** Procure footage, print ou imagem real do fato, da pessoa, do produto, da notícia ou da tela que a narração cita. Banco genérico não substitui fonte literal: Pexels e Pixabay entram **somente quando o usuário pedir stock explicitamente**, nunca para fechar a conta de um beat que ficou sem fonte.
+**Literal first.** Look for footage, a screenshot or a real image of the fact, person, product, news item or screen the narration names. A generic library never replaces a literal source: Pexels and Pixabay enter **only when the user explicitly asks for stock**, never to fill a beat that ended without a source.
 
-> **Caminhos.** Os exemplos escrevem `scripts/gb.py` por brevidade. Rode sempre pelo **caminho absoluto da instalação da skill** (no plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) e passe `--project` com a pasta absoluta do usuário em todo comando. No Windows, use `python` no lugar de `python3`.
+> **Paths.** Examples write `scripts/gb.py` for brevity. Always run it by the **absolute path of the skill installation** (in the plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) and pass `--project` with the user's absolute folder on every command. On Windows, use `python` instead of `python3`.
 
-Antes de sair buscando, consulte o que já se sabe:
+For a scenario imported from `beats.json`, the dossier's cited videos come before every catalog: see [visual routes](visual-routes.md#footage-dossier-videos-first).
+
+Before searching, check what is already known:
 
 ```sh
-python3 scripts/gb.py rules --project <projeto>
-python3 scripts/gb.py references --project <projeto>
-python3 scripts/gb.py library --search "termo" --project <projeto>
+python3 scripts/gb.py rules --project <project>
+python3 scripts/gb.py references --project <project>
+python3 scripts/gb.py library --search "term" --project <project>
 ```
 
-A biblioteca pessoal (`~/.getbrolls/library`, desligável com `GB_LIBRARY=off`) lembra que busca rendeu, que fonte falhou e que trecho já serviu. Ela é ponteiro editorial e nada além disso: `rights_not_transferable` vem em toda resposta e nenhuma pista dela aprova nem permite nada. A biblioteca mistura projetos — não cole o texto dela na conversa com um cliente. As pistas anexadas ao `search` (`library_hints[]`) já vêm sem o motivo escrito noutro projeto; o texto completo só aparece quando você pede `library --search` de propósito.
+The personal library (`~/.getbrolls/library`, off with `GB_LIBRARY=off`) remembers which search paid off, which source failed and which clip already served. It is an editorial pointer and nothing more: `rights_not_transferable` comes in every answer and no hint from it approves or permits anything. The library mixes projects — never paste its text into a conversation with a client. Hints attached to `search` (`library_hints[]`) arrive without the reason written in another project; the full text appears only when you deliberately run `library --search`.
 
-As regras valem em camadas: `~/.getbrolls/RULES.md` → `GB_RULES_FILE` → `RULES.md` do projeto. `rules` mostra em `sources` de onde veio cada campo. Responsabilidade e declaração **nunca** vêm da camada global.
+Rules apply in layers: `~/.getbrolls/RULES.md` → `GB_RULES_FILE` → the project's `RULES.md`. `rules` shows in `sources` where each field came from. Responsibility and declaration **never** come from the global layer.
 
-Depois de uma decisão útil, guarde-a:
+After a useful decision, save it:
 
 ```sh
-python3 scripts/gb.py learn --from-candidate <ID> --project <projeto>
-python3 scripts/gb.py learn --query "..." --provider <fonte> --outcome hit --project <projeto>
-python3 scripts/gb.py learn --preference "frase da pessoa" --project <projeto>
+python3 scripts/gb.py learn --from-candidate <ID> --project <project>
+python3 scripts/gb.py learn --query "..." --provider <source> --outcome hit --project <project>
+python3 scripts/gb.py learn --preference "the person's sentence" --project <project>
 ```
 
 ## YouTube
 
-Sem API key — usa yt-dlp.
+No API key — it uses yt-dlp.
 
 ```sh
-python3 scripts/gb.py search --provider youtube --query "entidade ação" --intent literal --project <projeto>
-python3 scripts/gb.py resolve --url <URL> --shot <beat.id> --project <projeto>
+python3 scripts/gb.py search --provider youtube --query "entity action" --intent literal --project <project>
+python3 scripts/gb.py resolve --url <URL> --shot <beat.id> --project <project>
 ```
 
-Detalhe operacional na seção [YouTube](../docs/GUIDE.md#provedor--youtube) do guia.
+Operational detail in the guide's [YouTube](../docs/GUIDE.md#provider--youtube) section.
 
-`--shot <beat.id>` também funciona no `search`: ele liga cada candidato ao beat do
-BRIEF.md na hora, sem precisar re-registrar por URL depois. E `--dry-run` lista o que
-a fonte devolveu **sem gravar nada** no projeto — use-o para sondar uma query antes de
-sujar as contagens do `status` com material que você não vai usar.
+`--shot <beat.id>` also works on `search`: it links each candidate to the BRIEF.md beat right away, with no re-registration by URL. `--dry-run` lists what the source returned **without writing anything** to the project — use it to probe a query before polluting the `status` counts with material you will not use.
 
 ## Instagram
 
-Procedimento próprio, com navegador e dois streams. Está inteiro em [`references/instagram.md`](instagram.md) — leia antes de tocar em qualquer Reel.
+Its own procedure, with the browser and two streams. It is all in [`references/instagram.md`](instagram.md) — read it before touching any Reel.
 
 ## TikTok
 
-Descubra a URL completa pelo navegador e registre com `resolve --url` — o registro já traz título, `@handle` e duração, num pedido só de metadados.
+Find the full URL in the browser and register it with `resolve --url` — the record already carries title, `@handle` and duration, from a single metadata request.
 
-A grade pública de `tiktok.com/@usuario` **quebra para visitante deslogado**: ela carrega por JavaScript atrás de checagem de sessão e devolve página vazia ou desafio. Para listar os posts recentes de um perfil sem sessão, abra `https://www.tiktok.com/embed/@usuario`: essa página de incorporação traz os posts recentes com os ids no HTML. Pegue os ids, monte `https://www.tiktok.com/@usuario/video/<id>` e passe cada um ao `resolve --url`. Achar o endereço não é permissão: as condições do post seguem pelo `permit`.
+The public grid at `tiktok.com/@user` **breaks for a signed-out visitor**: it loads by JavaScript behind a session check and returns an empty page or a challenge. To list a profile's recent posts without a session, open `https://www.tiktok.com/embed/@user`: that embed page carries the recent posts with their ids in the HTML. Take the ids, build `https://www.tiktok.com/@user/video/<id>` and pass each to `resolve --url`. Finding the address is not permission: the post's conditions go through `permit`.
 
-Veja [TikTok](../docs/GUIDE.md#provedor--tiktok).
+See [TikTok](../docs/GUIDE.md#provider--tiktok).
 
-## Bancos genéricos (só sob pedido)
-
-```sh
-python3 scripts/gb.py search --provider pexels --query "..." --project <projeto>
-python3 scripts/gb.py search --provider pixabay --query "..." --project <projeto>
-```
-
-Chaves de Pexels/Pixabay são opcionais e ficam no ambiente ou num `.env` apontado com `--env-file`. Veja [Bancos](../docs/GUIDE.md#bancos--busca-prévia-e-coleta).
-
-## Domínio público e arquivo
-
-Wikimedia Commons e NASA não pedem chave e costumam ser a rota literal mais rápida para fato histórico, espaço e ciência: `--provider commons` ou `--provider nasa`. Quando você já tem o link do item, `resolve --url` registra direto: `https://images.nasa.gov/details/<id>` no acervo da NASA e `https://commons.wikimedia.org/wiki/File:<nome>` no Commons — vídeo ou imagem estática nos dois. Para um beat de foto, peça imagem à fonte: `search --provider commons --media image` (ou `--provider nasa`); `--media` aceita `image`, `video` e `any` (padrão). NASA, Commons e Archive.org publicam os dois tipos. No comando `search`, `--media image` em YouTube, Pexels ou Pixabay é recusa explícita: esses catálogos não pesquisam foto. `auto` com `--media image`, ou um projeto só de imagem, percorre só Commons, NASA e Archive.org. Pexels e Pixabay gravados pela busca ficam `illustrative` e `stock: true`; isso não confirma o visual nem autoriza o uso. A miniatura do Commons com `time=` não é um corte. Faixas de timed text usam `srclang` e `src`: o candidato guarda o idioma e o endereço da faixa, sem baixar o VTT nem inventar tempos de legenda. Metadado opcional ausente ou malformado não descarta o arquivo. Se `derivatives` repetir o arquivo original sem `transcodekey`, ele continua um só `original`; `transcodekey` identifica o transcode. Na NASA, `get_json` já troca os hrefs de `/asset/` em `http://images-assets.nasa.gov` por `https://` nesse host, ao limpar o JSON, antes de devolver o corpo. Outro host, credencial ou URL assinada é rejeitada. A troca de esquema não baixa nem decodifica o arquivo. O índice de quadro de poster do Pexels/Pixabay não é um segundo do vídeo. Na NASA, centro, data e autoria de terceiros ficam no candidato; os direitos continuam desconhecidos até `permit`. Arquivo local entra com `resolve --file --source-url --creator --shot`.
-
-Panorama completo em [Fontes e transportes](../docs/GUIDE.md#fontes-e-transportes).
-
-Archive.org is also implemented for public images/videos: `search --provider archive`, explicit item/file `resolve`, then the shared inspect and preview route. For resumable fragment search, use [the Archive workflow](../docs/GUIDE.md#provider--archiveorg-and-fragment-search). `search-plan` stores that fragment's ordered chain of one to five catalogs. `search --planned` spends at most three meaningful queries on the current catalog, then you advance or, after the chain is finished and every returned or interrupted query is assessed, plan one disjoint second pass. That assessment also comes before a shortfall. Stop when three suitable options are confirmed. Do not stop the planned workflow because the raw-hit list reached a count, and do not keep searching after the third confirmation. A shortfall of zero, one, or two options is the actual result. Empty results, failed access, and incomplete coverage do not establish that footage is absent. `search` without `--planned` remains one provider call. After actually viewing a preview or the acquired file, record `search-confirm` and name the opened preview with `--preview gif|contact-sheet|poster`. `preview --option` keeps another scene of that same source. That record is not approval or rights, and a rejection stays out of the count until you confirm the current material again. Consult [SOURCE-CATALOGS.md](../docs/SOURCE-CATALOGS.md) for all twenty retained routes and `providers` for current support. Planned entries are guidance, and an archive collection name does not clear rights.
-
-Commons `imageinfo` requests `mediatype`: `application/ogg` is video only when that field is `VIDEO`. Declared audio and other non-image/non-video types stay out. The stored MIME stays the API value. Dated existing-catalog samples are in [QUALITY.md](../docs/QUALITY.md).
-
-## Quantidade
-
-Insert isolado não exige roteiro completo. Para roteiro completo, o padrão editorial é buscar 8+ clipes literais quando o conteúdo comportar; prefira pessoas, produtos e fatos nomeados, e 1080p quando disponível. Não preencha com stock genérico para atingir uma contagem.
-
-## Sem pista para escolher o intervalo
-
-Quando `inspect` não devolve janela nenhuma — vídeo sem legenda, sem capítulo e sem tempo escrito na descrição —, varra o vídeo inteiro num contact sheet de baixa resolução:
+## Generic stock libraries (on request only)
 
 ```sh
-python3 scripts/gb.py preview --scan --candidate <ID> --project <projeto>
+python3 scripts/gb.py search --provider pexels --query "..." --project <project>
+python3 scripts/gb.py search --provider pixabay --query "..." --project <project>
 ```
 
-O `--scan` não define intervalo: ele só mostra o vídeo todo, um quadro a cada N segundos (N = duração/12), com teto de `GB_SCAN_MAX_SECONDS` (padrão 900 s). **Ele baixa mídia de trabalho** — até esse teto — e por isso pode levar minutos num vídeo longo; rode em segundo plano se o seu shell tiver limite de tempo. A resposta traz `scan.downloaded_seconds`, `scan.start_s`/`scan.end_s` e um `note` dizendo que trecho da fonte entrou na grade — os rótulos de `frame_times_s` são tempo da fonte, mesmo quando a mídia de trabalho começa depois do zero. **Prefira `inspect --query` primeiro:** ele responde de graça, sem baixar nada, e só quando não sobrar pista é que a varredura (que baixa o vídeo inteiro até o teto) compensa. A varredura ignora o intervalo já escolhido no candidato: ela é exploratória e não define nem invalida segmento. Escolha o `--start/--end` olhando o resultado.
+Pexels/Pixabay keys are optional and live in the environment or in a `.env` passed with `--env-file`. See [stock libraries](../docs/GUIDE.md#stock-libraries--search-preview-and-collection).
 
-Quando `inspect` não encontra nada que case com a frase, ele ainda devolve janelas com
-`score: 0` e a `source` que as gerou (capítulo, legenda ou espaçamento pelo relógio):
-são ponto de partida para confirmar no contact sheet, nunca resposta pronta.
+## Public domain and archives
 
-Quando o pedido é uma referência estática — um print, uma capa, um quadro só —, `preview --reference-only` gera apenas essa referência, sem GIF.
+Wikimedia Commons and NASA need no key and are often the fastest literal route for historical fact, space and science: `--provider commons` or `--provider nasa`. With the item's link in hand, `resolve --url` registers it directly: `https://images.nasa.gov/details/<id>` for the NASA archive and `https://commons.wikimedia.org/wiki/File:<name>` for Commons — video or still in both.
 
-## Onde ficam os arquivos da prévia
+For a photo beat, ask the source for images: `search --provider commons --media image` (or `--provider nasa`); `--media` takes `image`, `video` and `any` (default). NASA, Commons and Archive.org publish both. On `search`, `--media image` with YouTube, Pexels or Pixabay is an explicit refusal: those catalogs do not search photos. `auto` with `--media image`, or an image-only project, walks only Commons, NASA and Archive.org.
 
-Toda resposta de `preview` — corte normal, `--reference-only`, `--scan` e imagem estática — traz `files`, com o **caminho absoluto** de `contact_sheet`, `poster`, `gif`, `review` e, na varredura, `scan`. É esse caminho que você abre para olhar.
+Pexels and Pixabay records saved by search are `illustrative` and `stock: true`; that neither confirms the visual nor authorizes use. A Commons thumbnail with `time=` is not a cut, and a Pexels/Pixabay poster frame index is not a second of the video. Commons timed-text tracks keep language and address, without downloading the VTT or inventing subtitle times. On NASA, center, date and third-party authorship stay on the candidate; rights stay unknown until `permit`. A local file enters with `resolve --file --source-url --creator --shot`.
 
-No `status` e dentro do `manifest.json` o mesmo arquivo aparece como `preview.contact_sheet_path`, e ali ele é **relativo a `brolls/`** (`previews/<id>.jpg`). Os dois falam do mesmo arquivo; o que muda é a forma. Para montar o caminho absoluto a partir do manifesto, junte `<projeto>/brolls/` na frente.
+Full overview in [sources and transports](../docs/GUIDE.md#sources-and-transports). Dated catalog samples are in [QUALITY.md](../docs/QUALITY.md).
 
-## Um `preview` por chamada
+## Planned search chain
 
-Não encadeie várias prévias numa chamada só de shell. Cada `preview` baixa mídia de trabalho e chama o FFmpeg; três ou quatro em sequência passam do teto de tempo da ferramenta, e a chamada morre no meio — com arquivos pela metade e nenhum resumo. Rode um `preview` por chamada, leia o `files.contact_sheet` daquele item, e só então peça o próximo. Vale o mesmo para `preview --scan`, que sozinho já pode levar minutos.
+Use it for resumable fragment search; the commands are in [the Archive workflow](../docs/GUIDE.md#provider--archiveorg-and-fragment-search).
 
-## Print de tela (UI)
+1. **Fragments.** Select them directly from the original scenario, keeping each beat's narration and visual purpose. No recursive subdivision.
+2. **Chain.** Per fragment, one to five distinct catalogs (usually two or three), each with a reason and the material you expect: `search-plan`, repeating `--provider`, `--reason` and `--expected-material` in order. One catalog is enough when the exact source is known. Use only sources allowed for that fragment; a chain never unlocks stock or a source the user excluded.
+3. **Queries.** `search --planned --shot <beat.id>` uses the current catalog: at most three meaningfully different queries per catalog per pass. Pick wording and language by source, country, event and original names. Translations, filter changes and automatic shortening spend the same allowance; switching language never renews it. Viewing more previews costs no query. Repeating a completed query replays its saved result; restarts, journal recovery, narration changes and advancing never erase attempts or renew limits. Without `--planned`, `search` stays one ordinary provider call.
+4. **Assess.** Record `search-assess` before trying another wording. An interrupted attempt is still spent and needs an assessment before you continue, advance or stop. Close a catalog with `search-plan --advance` and the real reason: allowance spent, access unavailable, unsuitable source, or route not implemented. Leave an inaccessible or unsuitable source early; keep the useful options already found.
+5. **Confirm.** The goal is **three suitable, distinct options per fragment**, confirmed after opening the real material or a preview. Title, description, search caption and thumbnail alone never confirm the visual. Record `search-confirm` with `--viewed preview` plus `--preview gif|contact-sheet|poster`, or `--viewed material`, and give `--observation` (what you saw) and `--match` (why it fits). The CLI records the path/hash and the representation, interval or image. Confirmation is neither human approval nor permission to use.
+6. **Distinctness.** Reposts, identical images and near-identical trims of one shot count as one option. Really different scenes of one recording may count separately: use `preview --option` and explain the visual difference. A rejection removes the option from the count; only a fresh visual confirmation restores it. Relevant changes of context, interval or representation require new evidence and may invalidate earlier approval.
+7. **Stop.** At three confirmed options, stop and present the prepared previews for human review; do not open another source or pass to raise the count.
+8. **Second pass.** With fewer than three after the first chain, assess every returned or interrupted attempt, then open **one** second chain with `search-plan --pass 2`: one to five other catalogs, none from the first. There is no third pass. With no other suitable catalog, record `--no-further-catalog` with the reason. Then present the zero, one or two options actually confirmed and explain the shortfall. Distinguish empty result, failed access and incomplete coverage; none of them proves the footage does not exist. A long raw-hit list is no reason to stop either: only three confirmed options end the search.
 
-Quando o beat pede a tela real de um produto, de um painel ou de um site — não um
-vídeo dele —, a rota é capturar a página e registrar o arquivo como candidato:
+Consult [SOURCE-CATALOGS.md](../docs/SOURCE-CATALOGS.md) for the retained routes and `providers` for current support. A collection name never clears rights.
+
+## Access, originals and special routes
+
+Implementation, configured key, authenticated session and live trial are separate facts. Never announce search or acquisition as working because a catalog appears in a table or a credential exists. Private access data stays in the environment or private configuration, out of examples, reports and the Storyboard.
+
+- **Archive.org and other public catalogs.** A page can hold several objects and several representations of one original. Select the real file with `resolve --catalog-file` (or `--archive-file` on Archive); never turn a search thumbnail into final media or let a refresh silently swap the chosen representation. A collection name, public access or a public-domain label does not replace the item's conditions. LoC, DVIDS, Europeana and NARA have their own selection rules in [their guide](../docs/GUIDE.md#providers--loc-dvids-europeana-and-nara).
+- **Browser-operated search.** Instagram, TikTok, UN Audiovisual Library and Destockd use their real browser/URL routes. In a planned search, reserve the attempt with `search-browser` before navigating and record the observed result with `search-import`; this spends the same allowance without inventing a keyword API. Link a paired Instagram MP4 to the imported Reel with `resolve --original-for`, the canonical URL and the observed pair conditions. Read [browser attempts and locators](../docs/GUIDE.md#browser-attempts-and-archive-locators). Use the session the person authorized; never export cookies or signed URLs into the delivery.
+- **LoC CAPTCHA.** `BROWSER_VERIFICATION_REQUIRED` asks for verification in the authorized browser. The clearance belongs to the browser: never bypass it or treat it as a bad key or an empty catalog. Use the same query, language, media and filters in `search-browser`; the recognized failure becomes the reservation without spending another query. Import only items actually observed. A manual locator is not an acquired original: link the file actually obtained with `resolve --file --original-for --original-conditions`. For a known LoC card, `resolve --url <item> --locator-metadata <json>` imports only the observed public metadata; TIFF keeps measured dimensions without invented duration/FPS.
+- **EC Audiovisual, UN Web TV and GDELT TV.** Keep shot and recording identity, source-clock times and coverage limits; never add a cache or locator offset twice. Restricted EC media and UN media need an explicit access decision recorded with `access`, which replaces neither approval nor rights. GDELT gives a caption/broadcast locator, not visual search or download; matching text does not confirm the picture. See [the EC/UN/GDELT guide](../docs/GUIDE.md#providers--gdelt-tv-ec-audiovisual-and-un-web-tv).
+- **Archive reference vs. editing original.** UN Audiovisual Library and Destockd may offer a reference/preview without an editing-ready original. Such previews stay deferred in the suitable count until an associated original is viewed and confirmed; link it with `--original-for` and record the supplied conditions. Never infer the film interval from a shot number, and never assume the record sends an order, accepts terms or pays a license. For a known URL/Asset ID, `resolve --locator-metadata` imports the observed public JSON; a real UN player may use its canonical URL as `preview_url`, still as a reference.
+- **Mapillary and Telegram.** Mapillary searches images by real geography; the subject text is a label, not a keyword search. Telegram uses a local login and only the explicit public whitelist, never DMs or the account's subscriptions. See [the access routes](../docs/GUIDE.md#providers--mapillary-telegram-and-x-access).
+- **X posts.** There is no X search route. Find the post in an authorized browser and register it with `resolve --url https://x.com/<author>/status/<id>`: that records post and account identity only, never text, date or media. Attach what you actually viewed — a screenshot or media obtained separately — with `resolve --file --asset-type web_screenshot --source-url <post-url> --original-for <x-candidate-id> --original-conditions "..."`. Verify exact quotations against the original; a translation or styled quote card is a separate representation.
+
+## Quantity
+
+A single insert needs no full script. For a full script, the editorial standard is 8+ literal clips when the content allows; prefer named people, products and facts, and 1080p when available. Never fill with generic stock to reach a count.
+
+## No clue to choose the interval
+
+When `inspect` returns no window at all — no subtitles, no chapters, no time written in the description — sweep the whole video in a low-resolution contact sheet:
 
 ```sh
-python3 scripts/gb.py browser-plan --url <URL_PUBLICA> --project <projeto>
-# execute os passos devolvidos (open / resize / snapshot / screenshot) e então:
-python3 scripts/gb.py resolve --file <CAMINHO_DO_PNG> --source-url <URL_PUBLICA> \
-  --asset-type web_screenshot --shot <beat.id> --project <projeto>
-python3 scripts/gb.py preview --reference-only --candidate <ID> --project <projeto>
+python3 scripts/gb.py preview --scan --candidate <ID> --project <project>
 ```
 
-`--source-url` é obrigatório para print: sem ele a origem se perde e `resolve` recusa.
-Capture a página de verdade, com o navegador: não descreva de memória nem reconstrua a
-interface. O tamanho de viewport que o `browser-plan` sugere é **dica**, não regra —
-se a tela que interessa só aparece em outra largura, use a que mostra o que a narração
-cita e diga isso na revisão.
+`--scan` defines no interval: it only shows the whole video, one frame every N seconds (N = duration/12), capped by `GB_SCAN_MAX_SECONDS` (default 900 s). **It downloads working media** — up to that cap — so it can take minutes on a long video; run it in the background if your shell has a time limit. The response carries `scan.downloaded_seconds`, `scan.start_s`/`scan.end_s` and a `note` saying which part of the source entered the grid — `frame_times_s` labels are source time, even when the working media starts after zero. **Prefer `inspect --query` first:** it answers for free, downloading nothing; the scan (which downloads the whole video up to the cap) pays off only when no clue is left. The scan ignores the interval already chosen on the candidate: it is exploratory and neither sets nor invalidates a segment. Choose `--start/--end` by looking at the result.
 
-`--reference-only` vale também para vídeo cuja fonte não libera o trecho: rode-o
-**sozinho**, sem `--start/--end`, e a skill gera só o cartaz estático (miniatura da
-fonte ou primeiro quadro), o bastante para a pessoa decidir.
+When `inspect` finds nothing matching the line, it still returns windows with `score: 0` and the `source` that produced them (chapter, subtitle or clock spacing): starting points to confirm in the contact sheet, never a ready answer.
 
-**Aviso de cookies antes de capturar.** Muita página abre com uma faixa de consentimento
-por cima justamente do que a narração cita, e o print sai com o banner tapando a tela. Feche
-a faixa com os helpers do navegador antes do `screenshot` — clique na opção **mais
-preservadora de privacidade** que a página oferecer ("Rejeitar tudo", "Somente essenciais",
-"Continuar sem aceitar"), nunca em "Aceitar tudo", e não aceite termos em nome do usuário.
-Nada disso é automático: não existe código na skill que dispense banner sozinho, é uma
-interação do navegador, feita à vista, antes da captura. Se a faixa não fechar, diga isso na
-revisão em vez de entregar um print tapado.
+When the request is a static reference — a screenshot, a cover, a single frame — `preview --reference-only` makes only that reference, without a GIF.
 
-**Tela de um aplicativo de desktop.** Quando o beat pede a interface de um programa que roda
-na máquina — um editor, uma IDE, um terminal, um painel instalado —, não existe URL para o
-`browser-plan` abrir. Duas rotas, nessa ordem: (1) a tela do próprio usuário — peça a ele o
-screenshot do seu computador e registre o arquivo com `resolve --file --source-url` (a
-`--source-url` aqui é a página oficial do produto) e `--asset-type web_screenshot`; ou (2) uma
-captura pública da interface — um tutorial ou demonstração no YouTube que mostre a mesma tela,
-achado com `search --provider youtube`, localizado com `inspect --query` e confirmado com
-`preview`. A rota (1) mostra a tela real dele e é sempre a melhor quando ele pode mandar; a
-rota (2) é material de terceiro e passa pelo `permit` como qualquer outro. O que não vale é
-recriar a interface de memória.
+## Where the preview files are
 
-## Quando não há fonte
+Every `preview` response — normal cut, `--reference-only`, `--scan` and still image — carries `files`, with the **absolute path** of `contact_sheet`, `poster`, `gif`, `review` and, for the scan, `scan`. That is the path you open to look.
 
-Reporte o que você tentou, com a fonte real do erro, e pergunte ao usuário se ele tem material próprio ou um link. Falha de extração é reportada com o motivo real: não invente indisponibilidade permanente nem troque de arquitetura por conta própria.
+In `status` and inside `manifest.json` the same file appears as `preview.contact_sheet_path`, and there it is **relative to `brolls/`** (`previews/<id>.jpg`). Both name the same file; only the form differs. To build the absolute path from the manifest, prefix `<project>/brolls/`.
+
+## One `preview` per call
+
+Never chain several previews in one shell call. Each `preview` downloads working media and runs FFmpeg; three or four in a row exceed the tool's time limit, and the call dies midway — with half-written files and no summary. Run one `preview` per call, read that item's `files.contact_sheet`, and only then ask for the next. The same holds for `preview --scan`, which alone can take minutes.
+
+## Screenshot of a screen (UI)
+
+When the beat needs the real screen of a product, dashboard or site — not a video of it — capture the page and register the file as a candidate:
+
+```sh
+python3 scripts/gb.py browser-plan --url <PUBLIC_URL> --project <project>
+# run the returned steps (open / resize / snapshot / screenshot), then:
+python3 scripts/gb.py resolve --file <PNG_PATH> --source-url <PUBLIC_URL> \
+  --asset-type web_screenshot --shot <beat.id> --project <project>
+python3 scripts/gb.py preview --reference-only --candidate <ID> --project <project>
+```
+
+`--source-url` is mandatory for a screenshot: without it the origin is lost and `resolve` refuses. Capture the real page with the browser: never describe it from memory or rebuild the interface. The viewport size `browser-plan` suggests is a **hint**, not a rule — if the screen that matters only appears at another width, use the one that shows what the narration names and say so in the review.
+
+`--reference-only` also serves video whose source does not release the clip: run it **alone**, without `--start/--end`, and the skill makes only the static poster (source thumbnail or first frame), enough for the person to decide.
+
+**Cookie banner before capturing.** Many pages open with a consent bar right over what the narration names, and the screenshot comes out covered. Close the bar with the browser helpers before `screenshot` — click the most privacy-preserving option the page offers ("Reject all", "Only essential", "Continue without accepting"), never "Accept all", and never accept terms on the user's behalf. None of this is automatic: no code in the skill dismisses a banner by itself; it is a visible browser interaction before the capture. If the bar will not close, say so in the review instead of delivering a covered screenshot.
+
+**Desktop application screen.** When the beat needs the interface of a program that runs on the machine — an editor, an IDE, a terminal, an installed dashboard — there is no URL for `browser-plan`. Two routes, in this order: (1) the user's own screen — ask them for a screenshot of their own computer and register the file with `resolve --file --source-url` (here `--source-url` is the product's official page) and `--asset-type web_screenshot`; or (2) a public capture of the interface — a tutorial or demo on YouTube showing the same screen, found with `search --provider youtube`, located with `inspect --query` and confirmed with `preview`. Route (1) shows their real screen and is always best when they can send it; route (2) is third-party material and goes through `permit` like any other. Recreating the interface from memory is never a route.
+
+## When there is no source
+
+Report what you tried, with the real source of the error, and ask the user whether they have their own material or a link — or propose another visual route by [the rubric](visual-routes.md). Report an extraction failure with its real reason: never invent permanent unavailability or change architecture on your own.

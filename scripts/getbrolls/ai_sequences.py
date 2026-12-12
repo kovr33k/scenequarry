@@ -23,7 +23,15 @@ from .ai_state import (
     validate_operation_corrections,
     version_signature,
 )
-from .ai_timing import _motion, _profile, _video_prompt, checked_video_input, preview_for_view, video_request
+from .ai_timing import (
+    FLOW_DURATIONS,
+    _motion,
+    _profile,
+    _video_prompt,
+    checked_video_input,
+    preview_for_view,
+    video_request,
+)
 from .ledger import Ledger
 from .media import run
 from .models import now
@@ -41,7 +49,7 @@ def _scope(ledger, data, nonce, *, paid=None):
     fps = request["profile"]["fps"]
     interval = request["interval"]
     frames = interval["end_frame"] - interval["start_frame"]
-    allowed = (6, 10) if request["tool"] == "image_to_video" else tuple(range(1, 16))
+    allowed = FLOW_DURATIONS
     duration = paid["duration"] if paid else data.get("clip_duration_s", max(allowed))
     if type(duration) is not int or (not paid and duration not in allowed):
         raise ValueError("Choose a clip length supported by the recorded video route.")
@@ -257,8 +265,8 @@ def _validate_record(ai, key, record, seen):
 def handle_prepare(project, data):
     from .ai_openrouter import check_setup, prepared_setup, validate_request
 
-    route = data.get("route", "grok-subscription")
-    if route not in ("grok-subscription", "openrouter"):
+    route = data.get("route", "flow-handoff")
+    if route not in ("flow-handoff", "openrouter"):
         raise ValueError("Choose an explicitly configured sequence route.")
     nonce = text(data.get("requestId"), "Request identity", 160)
     paid = None
@@ -299,7 +307,7 @@ def handle_launch(project, data):
         record = (ledger.data["ai"].get("sequences") or {}).get(identifier(data.get("sequence"), "Sequence id"))
         if not record or data.get("signature") != record["fingerprint"]:
             raise ValueError("Launch the exact displayed sequence plan.")
-        if record["scope"]["request"]["route"] != "grok-subscription":
+        if record["scope"]["request"]["route"] != "flow-handoff":
             raise ValueError("Confirm the full paid sequence through its frozen paid launch.")
         jobs = [ledger.data["ai"]["jobs"][key] for key in clip_jobs(record)]
         _checked_inputs(ledger, record)
@@ -360,7 +368,7 @@ def handle_resume(project, data):
 
 def assemble_for_job(project, job_id):
     """Serialize local composition; successful originals never turn into failed jobs."""
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=900):
         ledger = Ledger(project)
         job = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         record = (ledger.data.get("ai", {}).get("sequences") or {}).get((job or {}).get("request", {}).get("sequence"))

@@ -251,7 +251,7 @@ class StoryboardTest(unittest.TestCase):
 
 
 def render_one(**overrides):
-    """Um candidato de YouTube renderizado pelo pipeline real, do ledger ao HTML."""
+    """A YouTube candidate rendered by the real pipeline, from the ledger to the HTML."""
     import tempfile
 
     from getbrolls.ledger import Ledger
@@ -360,8 +360,8 @@ class StoryboardV2Test(unittest.TestCase):
         self.assertIn("Open original source ↗", page)
         self.assertIn('<span class="script-label">Script narration</span>', page)
         self.assertIn("“e o foguete saiu do chão”", page)
-        # Três botões: "outra fonte" virou caixinha dentro de "Request changes"; o valor
-        # exportado `alternative` segue existindo no JS/no schema.
+        # Three buttons: "other source" became a checkbox inside "Request changes"; the
+        # exported value `alternative` still exists in the JS and the schema.
         for decision in ("approved", "changes", "rejected"):
             self.assertIn(f'data-decision="{decision}"', page)
         self.assertNotIn('data-decision="alternative"', page)
@@ -382,15 +382,16 @@ class StoryboardV2Test(unittest.TestCase):
         page = self.render_two()
         self.assertIn('<span class="wordmark">SceneQuarry</span>', page)
         self.assertNotIn("brand-logo", page)
-        self.assertIn("--accent:#126558", page)
+        self.assertIn("--accent:#5cc2ad", page)
+        self.assertIn("color-scheme:dark", page)
 
 
 class PanelStringsSnapshotTest(unittest.TestCase):
-    """As frases do painel de decisão: mudá-las é decisão de produto, não refactor.
+    """The decision panel's phrases: changing them is a product decision, not a refactor.
 
-    Elas estavam sem teste nenhum — `REVIEW_PANEL` e as mensagens do `review.js`
-    passaram três rodadas de UX copy sem rede. Este teste é a rede: quem trocar um
-    texto vê o teste vermelho e decide de propósito.
+    They had no test at all: `REVIEW_PANEL` and the `review.js` messages went through
+    three rounds of UX copy without a net. This test is the net: whoever changes a text
+    sees a red test and decides on purpose.
     """
 
     ASSETS = ROOT / "assets"
@@ -442,21 +443,21 @@ class PanelStringsSnapshotTest(unittest.TestCase):
             self.assertIn(f'{state}: "{label}"', js)
 
     def test_the_live_region_is_mounted_empty_at_load_without_a_timer(self):
-        """Determinismo: a região viva existe desde o load e o export só troca o texto."""
+        """Determinism: the live region exists from load and the export only changes the text."""
         js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
         self.assertIn('<p class="export-done" role="status" aria-live="polite"></p>', js)
         self.assertIn('const done = document.querySelector(".export-done");', js)
-        # O `setTimeout(…, 100)` que atrasava o anúncio saiu de cena.
+        # The `setTimeout(…, 100)` that delayed the announcement is gone.
         self.assertNotIn("bar.after(done)", js)
         self.assertNotIn("}, 100);", js)
-        # O único `setTimeout` que sobra é o `revokeObjectURL`, que não é anúncio.
+        # The only `setTimeout` left is `revokeObjectURL`, which is not an announcement.
         self.assertEqual(1, js.count("setTimeout("))
         self.assertIn("setTimeout(() => URL.revokeObjectURL(url), 1000);", js)
-        # Vazia ela não pinta faixa nenhuma na página.
+        # When empty it paints no band on the page.
         self.assertIn(".export-done:empty{display:none}", (self.ASSETS / "review.css").read_text(encoding="utf-8"))
 
     def test_the_panel_column_has_no_fixed_width_that_would_overflow_375px(self):
-        """375 px sem overflow: nada no painel pode ter largura fixa maior que isso."""
+        """375 px without overflow: nothing in the panel may have a fixed width above that."""
         import re
 
         css = (self.ASSETS / "review.css").read_text(encoding="utf-8")
@@ -471,7 +472,7 @@ class GalleryThumbnailFallbackTest(unittest.TestCase):
         page = render_page([{"title": "Sem imagem", "content": "<p>x</p>", "no_preview": True}])
         self.assertIn('<div class="thumbs"><span class="placeholder">image only</span>', page)
         self.assertIn('<span class="preview-badge">image only</span>', page)
-        # O cartão da galeria não repete a explicação comprida.
+        # The gallery card does not repeat the long explanation.
         gallery = page.split('<div class="gallery">')[1].split("<template")[0]
         self.assertNotIn("Não consegui gerar o movimento", gallery)
 

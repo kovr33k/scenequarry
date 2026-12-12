@@ -15,7 +15,6 @@ from .runtime import record_warning
 NAMES = ("loc", "dvids", "europeana", "nara")
 KEYS = {"dvids": "DVIDS_API_KEY", "europeana": "EUROPEANA_API_KEY", "nara": "NARA_API_KEY"}
 FILTERS = {
-    "x": {"allowed_x_handles", "excluded_x_handles", "from_date", "to_date"},
     "mapillary": {"bbox", "captured_after", "captured_before"},
     "telegram": {"channel", "from_date", "to_date"},
     "gdelt_tv": {"station", "STARTDATETIME", "ENDDATETIME", "timespan"},
@@ -74,10 +73,6 @@ def filters(name, values=None, language=None):
         from .account_catalogs import validate_filters
 
         validate_filters(name, result)
-    if name == "x":
-        from .grok_oauth import validate_filters
-
-        validate_filters(result)
     if name == "un_webtv":
         from .broadcasts import LOCALES
 
@@ -324,6 +319,9 @@ def _loc_rows(data, media="any", selected=None):  # noqa: C901 - nested item/res
     ]
 
 
+DVIDS_DEFAULT_RIGHTS = "U.S. government work (public domain unless the record names other rights; credit the unit)"
+
+
 def _dvids_row(raw, selected=None):
     ident = str(raw.get("id") or "")
     if not re.fullmatch(r"(?:video|image):[0-9]+", ident):
@@ -356,7 +354,8 @@ def _dvids_row(raw, selected=None):
         "branch": raw.get("branch"),
         "virin": raw.get("virin"),
         "location": raw.get("location") or {k: raw.get(k) for k in ("city", "state", "country")},
-        "rights": raw.get("copyright"),
+        # DVIDS publishes U.S. government work; a record with its own copyright text says so instead.
+        "rights": raw.get("copyright") or DVIDS_DEFAULT_RIGHTS,
         "rights_url": "https://www.dvidshub.net/about/copyright",
         "poster": thumb.get("url") if isinstance(thumb, dict) else thumb,
         "description": raw.get("description") or raw.get("short_description"),

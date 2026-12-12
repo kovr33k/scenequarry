@@ -17,41 +17,43 @@ from .runtime import READ_ONLY_ACTIONS, READ_ONLY_COMMANDS, OperationError, audi
 EXIT_OPERATION_ERROR = 2
 EXIT_INTERNAL_ERROR = 3
 
-# Uma linha por subcomando: o que ele faz no fluxo coleta → revisão → entrega.
+# One line per subcommand: what it does in the collection → review → delivery flow.
 SUMMARIES = {
-    "providers": "Listar fontes disponíveis, transporte e chaves configuradas",
-    "doctor": "Diagnosticar dependências, caminhos fixados e fontes utilizáveis",
+    "providers": "List available sources, transport and configured keys",
+    "doctor": "Diagnose dependencies, pinned paths and usable sources",
     "telegram-login": "Authorize the private Telegram user session in a local interactive terminal, including 2FA",
-    "x-access": "Inspect retained Grok OAuth prerequisite metadata without invoking Grok, refreshing tokens or using API billing",
-    "status": "Resumir onde o projeto está por etapa, sem alterar arquivos",
-    "search": "Pesquisar candidatos numa fonte e registrá-los no projeto (--shot liga ao beat; --dry-run não grava)",
+    "status": "Summarize where the project stands per stage, without changing files",
+    "search": "Search candidates in a source and register them in the project (--shot links to the beat; --dry-run does not write)",
     "search-plan": "Save an ordered catalog chain for a BRIEF fragment without resetting query allowances",
     "search-assess": "Record the managing agent's assessment of a fragment search attempt",
     "search-confirm": "Record that a fragment option was actually viewed and whether it matches",
     "search-browser": "Reserve a fragment query before the managing agent searches an authorized browser",
     "search-import": "Complete a reserved browser attempt with observed public results or an access limitation",
-    "resolve": "Registrar um candidato a partir de URL pública ou arquivo local",
-    "inspect": "Analisar a fonte (duração, capítulos, legendas) antes de coletar",
-    "preview": "Gerar prévia (GIF/contact sheet) do intervalo escolhido",
-    "approve": "Registrar aprovação humana já recebida para o intervalo atual",
-    "permit": "Registrar as condições reais de uso do trecho antes da coleta",
+    "resolve": "Register a candidate from a public URL or a local file",
+    "inspect": "Analyze the source (duration, chapters, captions) before collecting",
+    "preview": "Generate a preview (GIF/contact sheet) of the chosen range",
+    "approve": "Record a human approval already received for the current range",
+    "permit": "Record the real usage conditions of the clip before collection",
     "access": "Record an explicit EC/UN access decision for this asset and current brief; separate from rights and approval",
-    "reject": "Marcar candidatos como rejeitados e invalidar suas revisões (--candidate repetível)",
-    "fetch": "Produzir o corte final aprovado e permitido em clips/",
-    "verify": "Conferir integridade e decodificação dos arquivos coletados",
-    "review": "Gerar o Storyboard local em brolls/review.html",
-    "import-review": "Importar o JSON de decisões exportado pelo Storyboard",
-    "init-rules": "Criar um RULES.md editável no projeto (--format muda o formato-alvo)",
-    "rules": "Mostrar as regras editoriais em vigor no projeto",
-    "init-brief": "Criar um BRIEF.md editável com o plano deste vídeo",
-    "brief": "Mostrar os beats do vídeo e o comando pronto de cada um",
-    "remember": "Registrar referência aprovada ou rejeitada na memória do projeto",
-    "references": "Consultar as referências memorizadas do projeto",
-    "learn": "Guardar busca, preferência ou trecho útil na biblioteca entre projetos",
-    "library": "Consultar a biblioteca entre projetos antes de sair buscando",
-    "browser-plan": "Planejar a captura de uma página pelo navegador autorizado",
-    "queue": "Enfileirar URLs sociais e ditar o ritmo do lote (add, next, mark, status)",
-    "serve": "Servir brolls/review.html em 127.0.0.1 para abrir o Storyboard no navegador",
+    "reject": "Mark candidates as rejected and invalidate their reviews (--candidate repeatable)",
+    "fetch": "Produce the approved and permitted final cut in clips/",
+    "verify": "Check integrity and decoding of the collected files",
+    "review": "Generate the local Storyboard in brolls/review.html",
+    "import-review": "Import the decisions JSON exported by the Storyboard",
+    "init-rules": "Create an editable RULES.md in the project (--format changes the target format)",
+    "rules": "Show the editorial rules in force in the project",
+    "init-brief": "Create an editable BRIEF.md with this video's plan",
+    "brief": "Show the video's beats and the ready command for each",
+    "import-beats": "Import beats from an approved beats.json into BRIEF.md, keeping authored route and target fields",
+    "dossier-videos": "List videos and clip timecodes the scenario's dossier cites, per beat, plus the case's topic videos",
+    "voice-timing": "Read Voiceover's voice.json: each beat's narration-clock window and word times; read-only",
+    "remember": "Record an approved or rejected reference in the project memory",
+    "references": "Consult the project's memorized references",
+    "learn": "Keep a search, preference or useful clip in the cross-project library",
+    "library": "Consult the cross-project library before going out to search",
+    "browser-plan": "Plan capturing a page through the authorized browser",
+    "queue": "Queue social URLs and set the batch pace (add, next, mark, status)",
+    "serve": "Serve brolls/review.html on 127.0.0.1 to open the Storyboard in the browser",
     "deliver": "Organize collected clips, approved graphics and permitted reviewed AI coverage in entrega/",
     "graphics-doctor": "Diagnose the optional local Remotion graphics runtime without changing a project",
     "graphics-style": "Record a proposed documentary graphics style revision; does not approve a scene",
@@ -89,10 +91,10 @@ SUMMARIES = {
     "ai-material-use": "Record material-use conditions for one exact AI video or sequence, separately from editorial approval",
 }
 
-# Subcomandos que `execute()` (commands.py) de fato leva até
-# `sync_formats(ledger, rules, confirm=...)`: os demais retornam antes (serve, queue,
-# init-rules, init-brief, brief, learn, library, rules) ou estão em READ_ONLY_CONSULTS
-# (references, inspect) — `--confirm-format-change` não tem efeito nenhum lá.
+# Subcommands that `execute()` (commands.py) actually takes to
+# `sync_formats(ledger, rules, confirm=...)`: the others return earlier (serve, queue,
+# init-rules, init-brief, brief, learn, library, rules) or are in READ_ONLY_CONSULTS
+# (references, inspect) — `--confirm-format-change` has no effect at all there.
 FORMAT_GATE_SUBCOMMANDS = (
     "search",
     "resolve",
@@ -113,25 +115,23 @@ FORMAT_GATE_SUBCOMMANDS = (
 
 def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse builder with one branch per subcommand/flag
     parser = argparse.ArgumentParser(
-        description="SceneQuarry — pesquisar, revisar e coletar trechos por fonte.",
-        epilog="Use `<subcomando> --help` para os argumentos de cada etapa.",
+        description="SceneQuarry — search, review and collect clips per source.",
+        epilog="Use `<subcommand> --help` for the arguments of each stage.",
     )
-    parser.add_argument("--env-file", help="Arquivo .env explícito; padrão: .env na raiz da skill")
+    parser.add_argument("--env-file", help="Explicit .env file; default: .env at the skill root")
     parser.add_argument(
         "--version",
         action="version",
         version=f"scenequarry {__version__}",
-        help="Mostrar a versão instalada da skill e sair",
+        help="Show the installed skill version and exit",
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("providers", "doctor", "graphics-doctor", "telegram-login", "x-access"):
+    for name in ("providers", "doctor", "graphics-doctor", "telegram-login"):
         p = sub.add_parser(name, help=SUMMARIES[name], description=SUMMARIES[name])
-        if name == "x-access":
-            p.add_argument("--model", help="Already selected retained model; does not choose or invoke another model")
         if name == "graphics-doctor":
             p.add_argument(
                 "--project",
-                help="Aceito por uniformidade e ignorado: o diagnóstico é da instalação, não do projeto",
+                help="Accepted for uniformity and ignored: the diagnosis is of the installation, not the project",
             )
             p.add_argument(
                 "--prepare-browser",
@@ -139,17 +139,17 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 help="Download or verify the local Remotion browser once; render will not download it by itself",
             )
         if name == "doctor":
-            # O SKILL.md diz que `--project` vai em todo comando, e a primeira chamada
-            # do fluxo é o `doctor`: recusá-lo ali é contradizer a instrução logo na
-            # largada. Aceito e ignorado — o diagnóstico é da instalação, não do projeto.
+            # SKILL.md says `--project` goes on every command, and the first call
+            # of the flow is `doctor`: refusing it there contradicts the instruction right at
+            # the start. Accepted and ignored — the diagnosis is of the installation, not the project.
             p.add_argument(
                 "--project",
-                help="Aceito por uniformidade e ignorado: o diagnóstico é da instalação, não do projeto",
+                help="Accepted for uniformity and ignored: the diagnosis is of the installation, not the project",
             )
             p.add_argument(
                 "--live",
                 action="store_true",
-                help="Testar buscas reais/refresh; pode consumir quota de API",
+                help="Test real searches/refresh; may consume API quota",
             )
     for name in (
         "status",
@@ -174,6 +174,9 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         "rules",
         "init-brief",
         "brief",
+        "import-beats",
+        "dossier-videos",
+        "voice-timing",
         "remember",
         "references",
         "learn",
@@ -220,7 +223,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         p.add_argument(
             "--project",
             required=True,
-            help="Pasta do projeto que guarda brolls/, fora da instalação da skill",
+            help="Project folder that holds brolls/, outside the skill installation",
         )
         if (
             name != "status"
@@ -228,19 +231,19 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             and not name.startswith("narration-")
             and not name.startswith("ai-")
         ):
-            # Mudar o formato-alvo derruba aprovações humanas; qualquer comando que
-            # sincronize formato precisa deste sim explícito antes de apagá-las. Mas
-            # `execute()` só chega a `sync_formats` (commands.py) depois de passar
-            # pelos retornos antecipados de serve/queue/init-rules/init-brief/brief/
-            # learn/library/rules e por cima de READ_ONLY_CONSULTS (references,
-            # inspect) — nesses a flag continua aceita (scripts e agentes já a
-            # passam para eles) mas some do `--help` porque nunca teve efeito ali.
+            # Changing the target format drops human approvals; any command that
+            # syncs formats needs this explicit yes before erasing them. But
+            # `execute()` only reaches `sync_formats` (commands.py) after passing
+            # the early returns of serve/queue/init-rules/init-brief/brief/
+            # learn/library/rules and over READ_ONLY_CONSULTS (references,
+            # inspect) — on those the flag stays accepted (scripts and agents already
+            # pass it to them) but vanishes from `--help` because it never had an effect there.
             # Graphics writes return before sync_formats and are not format-gate commands.
             reaches_sync_formats = name in FORMAT_GATE_SUBCOMMANDS
             p.add_argument(
                 "--confirm-format-change",
                 action="store_true",
-                help="Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato"
+                help="Confirm that approvals already given may be invalidated by the format change"
                 if reaches_sync_formats
                 else argparse.SUPPRESS,
             )
@@ -249,18 +252,18 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             g.add_argument(
                 "--background",
                 action="store_true",
-                help="Subir o servidor num processo solto e devolver a URL na hora (PID em brolls/.serve.pid)",
+                help="Start the server in a detached process and return the URL at once (PID in brolls/.serve.pid)",
             )
             g.add_argument(
                 "--stop",
                 action="store_true",
-                help="Encerrar o servidor de fundo pelo PID gravado em brolls/.serve.pid",
+                help="Stop the background server through the PID recorded in brolls/.serve.pid",
             )
             p.add_argument(
                 "--port",
                 type=int,
                 default=None,
-                help="Porta local para o servidor (padrão 8767; se ocupada, usa uma porta livre)",
+                help="Local port for the server (default 8767; if taken, uses a free port)",
             )
         if name == "deliver":
             p.add_argument(
@@ -273,51 +276,51 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 "--action",
                 choices=["add", "next", "mark", "status"],
                 required=True,
-                help="add: enfileirar URLs; next: próximo item ou tempo de espera; mark: registrar resultado; status: contagens e cooldown",
+                help="add: queue URLs; next: next item or wait time; mark: record result; status: counts and cooldown",
             )
             p.add_argument(
                 "--provider",
                 choices=["instagram", "tiktok", "youtube"],
-                help="Fonte das URLs em add; em next, limita a fila a essa fonte",
+                help="Source of the URLs in add; in next, limits the queue to that source",
             )
-            p.add_argument("urls", nargs="*", help="URLs públicas a enfileirar (add); repetidas são ignoradas")
-            p.add_argument("--url", action="append", help="URL pública a enfileirar (add); pode repetir")
-            p.add_argument("--id", help="ID do item retornado por next (mark)")
+            p.add_argument("urls", nargs="*", help="Public URLs to queue (add); duplicates are ignored")
+            p.add_argument("--url", action="append", help="Public URL to queue (add); may repeat")
+            p.add_argument("--id", help="Item ID returned by next (mark)")
             g = p.add_mutually_exclusive_group()
-            g.add_argument("--done", action="store_true", help="mark: item coletado com sucesso; zera o cooldown")
+            g.add_argument("--done", action="store_true", help="mark: item collected successfully; resets the cooldown")
             g.add_argument(
                 "--failed",
                 action="store_true",
-                help="mark: item falhou; motivo com 403/429, challenge/login, 'rate limit'/'too many requests' ou as mensagens de bloqueio da própria skill (sessão de acesso, IP bloqueado, limite de requisições) abre cooldown",
+                help="mark: item failed; a reason with 403/429, challenge/login, 'rate limit'/'too many requests' or the skill's own blocking messages (access session, blocked IP, request limit) opens a cooldown",
             )
-            g.add_argument("--skipped", action="store_true", help="mark: item pulado sem tentar")
-            p.add_argument("--reason", help="Motivo real registrado no item (mark)")
+            g.add_argument("--skipped", action="store_true", help="mark: item skipped without trying")
+            p.add_argument("--reason", help="Real reason recorded on the item (mark)")
         if name == "approve":
-            # Repetível de propósito: "aprovei todos" do usuário quer dizer "os que
-            # você me mostrou", e só quem mostrou sabe quais foram. Listar os IDs é
-            # mais barato que descobrir depois que `--all` pegou um descarte com
-            # prévia esquecida em disco.
+            # Repeatable on purpose: the user's "I approved all" means "the ones
+            # you showed me", and only whoever showed them knows which they were. Listing the IDs is
+            # cheaper than finding out later that `--all` caught a discard with a
+            # preview forgotten on disk.
             p.add_argument(
                 "--candidate",
                 action="append",
-                help="ID do candidato a aprovar; repita a flag para aprovar vários (ou use --all)",
+                help="ID of the candidate to approve; repeat the flag to approve several (or use --all)",
             )
         elif name == "reject":
-            # Repetível como `approve`, e pelo mesmo motivo: quem descarta descarta em
-            # leva, olhando a mesma lista que mostrou. Sem `--all`: rejeitar em massa o
-            # que ninguém viu apagaria candidato bom por engano, e aqui não há `--all`
-            # que valha o risco.
+            # Repeatable like `approve`, and for the same reason: whoever discards discards in
+            # batches, looking at the same list they showed. No `--all`: rejecting in bulk what
+            # nobody saw would delete a good candidate by mistake, and there is no `--all` here
+            # worth the risk.
             p.add_argument(
                 "--candidate",
                 action="append",
                 required=True,
-                help="ID do candidato a rejeitar; repita a flag para rejeitar vários",
+                help="ID of the candidate to reject; repeat the flag to reject several",
             )
         elif name in ("preview", "permit", "access", "fetch", "remember"):
             p.add_argument(
                 "--candidate",
                 required=True,
-                help="ID do candidato retornado por search/resolve",
+                help="Candidate ID returned by search/resolve",
             )
         if name in ("preview", "approve"):
             p.add_argument(
@@ -327,17 +330,17 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 type=float,
                 help="Source-clock start in seconds; overrides an EC shot's suggested provider start",
             )
-            p.add_argument("--end", type=float, help="Fim do trecho na origem, em segundos")
+            p.add_argument("--end", type=float, help="End of the clip at the source, in seconds")
         if name == "inspect":
             g = p.add_mutually_exclusive_group(required=True)
             g.add_argument(
                 "--candidate",
-                help="ID do candidato já registrado; grava só media.duration_s",
+                help="ID of an already registered candidate; writes only media.duration_s",
             )
-            g.add_argument("--url", help="URL pública da fonte, sem registrar candidato")
+            g.add_argument("--url", help="Public URL of the source, without registering a candidate")
             p.add_argument(
                 "--query",
-                help="Fala ou alvo do trecho; pontua as janelas candidatas",
+                help="Line or target of the clip; scores the candidate windows",
             )
             p.add_argument(
                 "--language",
@@ -347,21 +350,21 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 "--max-windows",
                 type=int,
                 default=3,
-                help="Quantas janelas candidatas devolver, 1–20 (padrão 3)",
+                help="How many candidate windows to return, 1–20 (default 3)",
             )
         if name == "preview":
             p.add_argument(
                 "--scan",
                 action="store_true",
-                help="Varrer o vídeo inteiro num contact sheet de baixa resolução, sem definir intervalo",
+                help="Sweep the whole video into a low-resolution contact sheet, without setting a range",
             )
             p.add_argument(
                 "--reference-only",
                 action="store_true",
-                help="Gerar apenas referência estática, sem obter trecho remoto",
+                help="Generate only a static reference, without obtaining a remote clip",
             )
-            p.add_argument("--narration", help="Fala exata do roteiro")
-            p.add_argument("--reason", help="Decisão de coleta desta fonte")
+            p.add_argument("--narration", help="Exact line of the script")
+            p.add_argument("--reason", help="Collection decision for this source")
             p.add_argument(
                 "--option",
                 help="Create or reuse an independent scene of this source; the same name edits that selection",
@@ -375,53 +378,53 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         if name == "import-review":
             p.add_argument(
                 "--file",
-                help="JSON de decisões; sem esta flag usa o mais recente de brolls/reviews/",
+                help="Decisions JSON; without this flag uses the most recent in brolls/reviews/",
             )
-            p.add_argument("--by", required=True, help="Nome de quem revisou e assinou as decisões")
+            p.add_argument("--by", required=True, help="Name of who reviewed and signed the decisions")
         if name == "approve":
             p.add_argument(
                 "--by",
                 required=True,
-                help="Nome de quem já aprovou explicitamente o trecho",
+                help="Name of who already explicitly approved the clip",
             )
             p.add_argument(
                 "--all",
                 action="store_true",
                 help=(
-                    "Aplicar a mesma aprovação a todo candidato com prévia gerada e sem "
-                    "aprovação válida; use só quando todos eles foram mostrados à pessoa"
+                    "Apply the same approval to every candidate with a generated preview and without "
+                    "a valid approval; use only when all of them were shown to the person"
                 ),
             )
             p.add_argument(
                 "--channel",
                 choices=["chat", "storyboard"],
                 default="chat",
-                help="Por onde a decisão humana chegou; padrão chat",
+                help="Where the human decision came from; default chat",
             )
             p.add_argument(
                 "--statement",
-                help="Frase exata dita por quem aprovou, registrada literalmente",
+                help="Exact sentence said by whoever approved, recorded literally",
             )
         if name == "permit":
             p.add_argument(
                 "--preset",
                 choices=sorted(PERMIT_PRESETS),
-                help="Condições genéricas da fonte, sempre com o pedido de conferir a página original",
+                help="The source's generic conditions, always with the request to check the original page",
             )
             g = p.add_mutually_exclusive_group()
-            g.add_argument("--evidence", help="Evidência real fornecida ou verificada")
+            g.add_argument("--evidence", help="Real evidence supplied or verified")
             g.add_argument(
                 "--declaration",
                 action="store_true",
-                help="Registrar declaração que o usuário preencheu em RULES.md",
+                help="Record the declaration the user filled in RULES.md",
             )
             p.add_argument(
                 "--declared-by",
-                help="Nome de quem declarou a responsabilidade pelo uso, dito no chat",
+                help="Name of who declared responsibility for the use, said in the chat",
             )
             p.add_argument(
                 "--declaration-text",
-                help="Frase literal da declaração de responsabilidade, com 20 caracteres ou mais",
+                help="Literal sentence of the responsibility declaration, with 20 characters or more",
             )
         if name == "access":
             p.add_argument("--by", required=True, help="Person who explicitly supplied the access decision")
@@ -431,75 +434,109 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 "--decision",
                 choices=["approved", "rejected"],
                 required=True,
-                help="Decisão humana registrada para esta referência",
+                help="Human decision recorded for this reference",
             )
-            p.add_argument("--reason", required=True, help="Motivo real da decisão registrada")
-            p.add_argument("--by", required=True, help="Nome de quem decidiu")
+            p.add_argument("--reason", required=True, help="Real reason for the recorded decision")
+            p.add_argument("--by", required=True, help="Name of who decided")
         if name == "learn":
-            p.add_argument("--query", help="Busca real que você fez, como digitada na fonte")
-            p.add_argument("--provider", help="Fonte onde essa busca rodou (exige --query)")
+            p.add_argument("--query", help="Real search you made, as typed at the source")
+            p.add_argument("--provider", help="Source where that search ran (requires --query)")
             p.add_argument(
                 "--outcome",
                 choices=["hit", "miss"],
-                help="hit: a busca rendeu material usável; miss: não rendeu (exige --query)",
+                help="hit: the search yielded usable material; miss: it did not (requires --query)",
             )
-            p.add_argument("--preference", help="Preferência editorial dita pela pessoa, literal")
+            p.add_argument("--preference", help="Editorial preference said by the person, literal")
             p.add_argument(
                 "--from-candidate",
-                help="ID do candidato já memorizado com `remember`, guardado como ponteiro",
+                help="ID of a candidate already memorized with `remember`, kept as a pointer",
             )
-            p.add_argument("--shot", help="Beat em que esse trecho foi usado")
-            p.add_argument("--note", help="Observação livre, gravada em notes/<sha>.md")
-            p.add_argument("--by", help="Nome de quem disse a preferência")
+            p.add_argument("--shot", help="Beat where this clip was used")
+            p.add_argument("--note", help="Free note, written to notes/<sha>.md")
+            p.add_argument("--by", help="Name of who stated the preference")
         if name == "library":
             p.add_argument(
                 "--search",
                 required=True,
-                help="Termo procurado entre assets, buscas e preferências guardadas",
+                help="Term searched among stored assets, searches and preferences",
             )
             p.add_argument(
                 "--limit",
                 type=int,
                 default=5,
-                help="Máximo de resultados por tipo, 1–20 (padrão 5)",
+                help="Maximum results per type, 1–20 (default 5)",
             )
         if name == "init-rules":
             p.add_argument(
                 "--mode",
                 choices=["per_item_evidence", "user_declaration"],
-                help="Modo de direitos gravado no bloco JSON; padrão per_item_evidence",
+                help="Rights mode written to the JSON block; default per_item_evidence",
             )
             p.add_argument(
                 "--responsible",
-                help="Nome de quem assume a responsabilidade no modo user_declaration",
+                help="Name of who takes responsibility in user_declaration mode",
             )
             p.add_argument(
                 "--declaration",
-                help="Texto literal da declaração de responsabilidade do usuário",
+                help="Literal text of the user's responsibility declaration",
             )
             p.add_argument(
                 "--format",
                 dest="video_format",
                 choices=["native", "reels", "horizontal"],
-                help="Formato-alvo gravado em video_format; regravar exige --force",
+                help="Target format written to video_format; rewriting requires --force",
             )
             p.add_argument(
                 "--force",
                 action="store_true",
-                help="Regravar o RULES.md existente com as escolhas informadas",
+                help="Rewrite the existing RULES.md with the given choices",
             )
         if name == "brief":
             p.add_argument(
                 "--validate",
                 action="store_true",
-                help="Só conferir o BRIEF.md e dizer o que está errado, sem listar comandos",
+                help="Only check BRIEF.md and say what is wrong, without listing commands",
             )
             p.add_argument(
                 "--beat",
-                help="Mostrar apenas este beat, pelo id gravado no BRIEF.md",
+                help="Show only this beat, by the id recorded in BRIEF.md",
             )
+        if name == "import-beats":
+            p.add_argument("--beats", required=True, help="Approved beats.json; it is read, never changed")
+            p.add_argument("--from", dest="first", help="First beat id to import (default: the first beat)")
+            p.add_argument("--to", dest="last", help="Last beat id to import (default: the last beat)")
+            p.add_argument(
+                "--minutes",
+                type=float,
+                help="Keep only the beats whose estimated narration end fits in this many minutes",
+            )
+            p.add_argument(
+                "--wpm",
+                type=float,
+                default=148.0,
+                help="Narration pace for --minutes and the estimate (default 148 words per minute)",
+            )
+            p.add_argument("--dry-run", action="store_true", help="Report the selection without writing BRIEF.md")
+        if name == "dossier-videos":
+            p.add_argument("--dossier", help="Dossier snapshot file or folder (default: found next to the beat file)")
+            p.add_argument("--beats", help="beats.json (default: the one BRIEF.md was imported from)")
+            p.add_argument(
+                "--materials",
+                help="Researcher case materials folder (default: GB_RESEARCHER_ROOT/cases/<case>/materials)",
+            )
+            p.add_argument("--beat", action="append", help="Only this BRIEF beat id; repeatable")
+            p.add_argument(
+                "--search",
+                help="Search the case's topic videos by title and transcript; returns time-coded transcript hits",
+            )
+            p.add_argument("--limit", type=int, default=20, help="Maximum topic videos or search hits (default 20)")
+        if name == "voice-timing":
+            p.add_argument(
+                "--voice", help="voice.json (default: <episode>/voice/voice.json next to the imported beat file)"
+            )
+            p.add_argument("--beat", action="append", help="Only this beat id; repeatable")
         if name == "browser-plan":
-            p.add_argument("--url", required=True, help="URL pública da página a capturar")
+            p.add_argument("--url", required=True, help="Public URL of the page to capture")
         if name in ("search-browser", "search-import"):
             p.add_argument("--shot", required=True, help="Existing BRIEF fragment ID")
             p.add_argument("--dry-run", action="store_true", help="Validate without reserving or saving results")
@@ -630,6 +667,10 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 help="Another fragment candidate that is a repost, near-identical trim, or the same shot",
             )
         if name == "search":
+            p.epilog = (
+                "With a saved search-plan for the --shot, record `search-assess` for each planned query "
+                "before the next query on that fragment."
+            )
             p.add_argument(
                 "--resume-history",
                 action="store_true",
@@ -646,7 +687,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 default="auto",
                 help="Catalog source or auto (default); Mapillary requires bbox, Telegram requires a public whitelist and date range",
             )
-            p.add_argument("--query", required=True, help="Termos da busca na fonte")
+            p.add_argument("--query", required=True, help="Search terms at the source")
             p.add_argument(
                 "--catalog-filter",
                 action="append",
@@ -654,12 +695,12 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 metavar="KEY=VALUE",
                 help="Catalog-specific filter; repeat for different fields. Filters share the planned query allowance.",
             )
-            p.add_argument("--limit", type=int, default=8, help="Máximo de candidatos, 1–50 (padrão 8)")
+            p.add_argument("--limit", type=int, default=8, help="Maximum candidates, 1–50 (default 8)")
             p.add_argument(
                 "--intent",
                 choices=["literal", "illustrative"],
                 default="literal",
-                help="literal: entidade nomeada; illustrative: ideia genérica",
+                help="literal: named entity; illustrative: generic idea",
             )
             p.add_argument(
                 "--media",
@@ -669,17 +710,17 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             )
             p.add_argument(
                 "--shot",
-                help="Beat do BRIEF.md a que estes candidatos pertencem, ex.: abertura",
+                help="BRIEF.md beat these candidates belong to, e.g.: opening",
             )
             p.add_argument(
                 "--dry-run",
                 action="store_true",
-                help="Listar o que a fonte devolveu sem registrar nada no projeto",
+                help="List what the source returned without registering anything in the project",
             )
         if name == "reject":
             p.add_argument(
                 "--reason",
-                help="Por que este material foi descartado; fica gravado no candidato",
+                help="Why this material was discarded; it stays recorded on the candidate",
             )
         if name == "resolve":
             p.add_argument(
@@ -700,33 +741,33 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             p.add_argument(
                 "--archive-file", help="Actual file name within the Archive.org item (required for multi-asset items)"
             )
-            p.add_argument("--context-image", help="Print opcional da pessoa; permanece estático")
+            p.add_argument("--context-image", help="The person's optional screenshot; stays static")
             p.add_argument(
                 "--full-preview-file",
-                help="Composição pronta contendo apenas este insert, usada em GB_GIF_SCOPE=full",
+                help="Ready composition containing only this insert, used with GB_GIF_SCOPE=full",
             )
             p.add_argument(
                 "--asset-type",
                 choices=["video", "image", "news_screenshot", "web_screenshot"],
-                help="Tipo do arquivo local; padrão é inferido pela extensão",
+                help="Type of the local file; the default is inferred from the extension",
             )
-            p.add_argument("--title", help="Título do asset/notícia")
-            p.add_argument("--captured-at", help="Data da captura, ISO 8601")
-            p.add_argument("--source-url", help="URL pública original do arquivo local")
-            p.add_argument("--creator", help="Autor informado da fonte")
-            p.add_argument("--shot", help="Identificador único do insert, ex.: insert-02")
+            p.add_argument("--title", help="Title of the asset/news item")
+            p.add_argument("--captured-at", help="Capture date, ISO 8601")
+            p.add_argument("--source-url", help="Original public URL of the local file")
+            p.add_argument("--creator", help="Stated author of the source")
+            p.add_argument("--shot", help="Unique identifier of the insert, e.g.: insert-02")
             p.add_argument(
                 "--intent",
                 choices=["literal", "illustrative"],
                 default="literal",
-                help="literal: entidade nomeada; illustrative: ideia genérica",
+                help="literal: named entity; illustrative: generic idea",
             )
             g = p.add_mutually_exclusive_group(required=True)
             g.add_argument(
                 "--url",
                 help="Public source URL (YouTube, Instagram, TikTok, Commons, NASA, Archive.org, LoC, DVIDS, Europeana, NARA, EC, UN, Destockd)",
             )
-            g.add_argument("--file", help="Arquivo local já autorizado para importação")
+            g.add_argument("--file", help="Local file already authorized for import")
             g.add_argument("--un-asset-id", help="Observed UN Audiovisual Library Asset ID; imports a request locator")
         if name == "graphics-style":
             p.add_argument(
@@ -778,6 +819,11 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             p.add_argument("--duration", type=float, help="Estimated duration in seconds; omit --start/--end")
             p.add_argument("--start", type=float, help="Explicit narration-clock start in seconds")
             p.add_argument("--end", type=float, help="Explicit narration-clock end in seconds")
+            p.add_argument(
+                "--voice-beat",
+                help="With --timing explicit: take --start/--end from this beat in Voiceover's voice.json",
+            )
+            p.add_argument("--voice", help="voice.json for --voice-beat (default: next to the imported beat file)")
             p.add_argument("--anchor", action="append", help="Original scenario anchor; repeat as needed")
             p.add_argument("--question", action="append", help="Unresolved question retained with the assignment")
             p.add_argument("--propose-scene", action="append", help="Additional scene proposal text")
@@ -1036,10 +1082,10 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         if name == "ai-generate-still":
             p.add_argument(
                 "--route",
-                choices=["gpt-subscription", "grok-subscription"],
-                help="Subscription still route; defaults to project setup or GPT",
+                choices=["gpt-subscription", "antigravity-subscription"],
+                help="Subscription still route (GPT through Codex, or Antigravity through agy); defaults to project setup or GPT",
             )
-            p.add_argument("--model", help="Explicit native image model for the Grok OAuth route")
+            p.add_argument("--model", help="Not used by the subscription routes; a separate model is refused")
             p.add_argument(
                 "--beat",
                 required=True,
@@ -1145,18 +1191,22 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 required=True,
                 help="Stable request identity; a repeated identical launch reuses the saved job",
             )
-            p.add_argument("--model", required=True, help="Native model name to freeze; the launch will not choose one")
+            p.add_argument(
+                "--model",
+                required=True,
+                help="Flow model the editor will select (for example the Veo version shown in Flow); recorded, not chosen",
+            )
             p.add_argument(
                 "--tool",
                 choices=["reference_to_video", "image_to_video"],
-                default="reference_to_video",
-                help="Frozen native video tool",
+                default="image_to_video",
+                help="Flow mode: image_to_video (Frames to Video) or reference_to_video (Ingredients to Video)",
             )
             p.add_argument(
                 "--resolution",
-                choices=["480p", "720p"],
-                default="480p",
-                help="Native resolution; 480p and 720p are not Full HD",
+                choices=["720p", "1080p"],
+                default="720p",
+                help="Requested Flow resolution; the downloaded file is measured, never assumed",
             )
             p.add_argument("--speech", action="store_true", help="Explicitly allow speech; omitted means no speech")
             p.add_argument("--music", action="store_true", help="Explicitly allow music; omitted means no music")
@@ -1264,7 +1314,7 @@ def main(argv=None):
 
 def entrypoint():
     for stream in (sys.stdout, sys.stderr):
-        # TextIO não declara `reconfigure`; quem não tiver cai no except.
+        # TextIO does not declare `reconfigure`; whoever lacks it falls into the except.
         with contextlib.suppress(AttributeError, OSError):
             stream.reconfigure(encoding="utf-8")  # pyright: ignore[reportAttributeAccessIssue]
     try:
@@ -1297,11 +1347,11 @@ def entrypoint():
             "traceback": scrub_home(redact(traceback.format_exc())),
         }
         log = write_diagnostics_log(project, event) if project else None
-        message = "Erro interno inesperado."
+        message = "Unexpected internal error."
         if log:
-            message += f" Detalhes em {log} (diagnostics.jsonl)."
+            message += f" Details in {log} (diagnostics.jsonl)."
         else:
-            message += " Consulte diagnostics.jsonl no projeto (--project), se disponível."
+            message += " See diagnostics.jsonl in the project (--project), if available."
         print(
             json.dumps(
                 {

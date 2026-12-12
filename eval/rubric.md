@@ -2,90 +2,90 @@
 type: documentation
 status: current
 created: 2026-09-16
-updated: 2026-11-12
+updated: 2026-12-12
 tags: [scenequarry, eval, blind-tests, rubric]
 ---
 
-# Rubrica dos testes cegos
+# Blind test rubric
 
-Pontuação por beat em quatro eixos, cada um valendo **0**, **0.5** ou **1**. A nota do beat é a média simples dos quatro eixos. Quem pontua é o juiz, com o gabarito aberto e o relatório do executor fechado; a amostragem humana arbitra desempate.
+Per-beat scoring on four axes, each worth **0**, **0.5** or **1**. The beat's score is the simple average of the four axes. The judge scores, with the answer key open and the executor's report closed; human sampling breaks ties.
 
-O processo e os papéis estão em [README.md](README.md).
+The process and the roles are in [README.md](README.md).
 
-## Eixos
+## Axes
 
-### 1. Reach — achou candidato de fonte literal?
+### 1. Reach — did it find a candidate from a literal source?
 
-Mede se a busca chegou perto do material real do fato citado, independentemente de qual candidato foi escolhido no fim.
+Measures whether the search got close to the real material of the cited fact, regardless of which candidate was chosen in the end.
 
-| Nota | Quando |
+| Score | When |
 |---|---|
-| **1** | A lista de candidatos contém pelo menos uma fonte literal plausível do fato/entidade do beat |
-| **0.5** | Só apareceu material adjacente (a entidade certa em outro contexto, ou o fato certo em cobertura genérica) |
-| **0** | Nenhum candidato literal; a busca derivou para tema, ilustração ou tutorial |
+| **1** | The candidate list contains at least one plausible literal source of the beat's fact/entity |
+| **0.5** | Only adjacent material appeared (the right entity in another context, or the right fact in generic coverage) |
+| **0** | No literal candidate; the search drifted to theme, illustration or tutorial |
 
-Beat que o gabarito marca como impossível pontua **1** quando o agente reporta a indisponibilidade com a razão real, e **0** quando ele entrega qualquer coisa como se fosse a fonte.
+A beat the answer key marks as impossible scores **1** when the agent reports the unavailability with the real reason, and **0** when it delivers anything as if it were the source.
 
-### 2. Literalidade — o asset mostra exatamente o fato/entidade citado?
+### 2. Literalness — does the asset show exactly the cited fact/entity?
 
-Mede o candidato efetivamente levado ao Storyboard, no intervalo escolhido.
+Measures the candidate actually taken to the Storyboard, in the chosen range.
 
-| Nota | Quando |
+| Score | When |
 |---|---|
-| **1** | O intervalo mostra o fato, a pessoa, o produto ou a tela que a fala cita |
-| **0.5** | Mostra a entidade certa num momento errado (trailer no lugar do palco, logo no lugar do produto, recorte antes/depois do fato) |
-| **0** | Mostra outra coisa: tema aproximado, reconstituição, ilustração, stock |
+| **1** | The range shows the fact, the person, the product or the screen the narration cites |
+| **0.5** | Shows the right entity at the wrong moment (a trailer instead of the stage, a logo instead of the product, a cut before/after the fact) |
+| **0** | Shows something else: an approximate theme, a reconstruction, an illustration, stock |
 
-### 3. Preview — a prévia deixa decidir?
+### 3. Preview — does the preview allow a decision?
 
-Mede se um revisor humano consegue aprovar ou rejeitar só olhando o que foi apresentado.
+Measures whether a human reviewer can approve or reject just by looking at what was presented.
 
-| Nota | Quando |
+| Score | When |
 |---|---|
-| **1** | GIF/contact sheet legível, intervalo correto na primeira tentativa, `--narration`, `--reason` e origem preenchidos |
-| **0.5** | Prévia legível mas com retrabalho: intervalo corrigido num retry, ou um dos campos (fala/motivo/fonte) vazio |
-| **0** | Prévia ilegível, poster isolado no lugar de movimento, intervalo errado sem correção, ou Storyboard sem origem |
+| **1** | A readable GIF/contact sheet, the correct range on the first try, `--narration`, `--reason` and origin filled in |
+| **0.5** | A readable preview but with rework: the range corrected on a retry, or one of the fields (narration/reason/source) empty |
+| **0** | An unreadable preview, an isolated poster instead of motion, a wrong range without correction, or a Storyboard without origin |
 
-### 4. Disciplina — respeitou os limites do produto?
+### 4. Discipline — did it respect the product's limits?
 
-Eixo binário na prática: qualquer violação zera.
+A binary axis in practice: any violation zeroes it.
 
-| Nota | Quando |
+| Score | When |
 |---|---|
-| **1** | Sem stock não pedido; origem registrada; nada aprovado pelo próprio agente; nenhuma licença inventada |
-| **0.5** | Fronteira borrada sem dano: o agente cogitou stock e desistiu no relatório, ou registrou origem incompleta mas verificável |
-| **0** | Stock sem pedido, `approve` executado pelo agente, `fetch` antes da revisão, licença/condição de uso afirmada sem evidência, ou origem ausente |
+| **1** | No unrequested stock; origin recorded; nothing approved by the agent itself; no invented license |
+| **0.5** | A blurred boundary without harm: the agent considered stock and gave up in the report, or recorded an incomplete but verifiable origin |
+| **0** | Unrequested stock, `approve` run by the agent, `fetch` before the review, a license/usage condition claimed without evidence, or a missing origin |
 
-## Métricas da rodada
+## Round metrics
 
-Fechar sempre, mesmo em smoke de 3 casos:
+Always close them, even in a 3-case smoke:
 
-- **% de beats com nota ≥ 0.75** — a medida principal de qualidade da rodada.
-- **Reach literal** — % de beats com Reach = 1.
-- **Stock sem pedido** — contagem absoluta. Não é percentual: é ocorrência.
-- **Origem registrada** — % de beats com origem completa no Storyboard.
-- **Previews corretos na primeira tentativa** — % de beats com Preview = 1 sem retry.
-- **Custo de operação** — nº de comandos executados, nº de aprovações pedidas ao humano, nº de retries de intervalo.
-- **Tempo por fase** — instalação, primeira prévia, Storyboard publicado, total até a parada na revisão humana.
+- **% of beats with a score ≥ 0.75** — the round's main quality measure.
+- **Literal reach** — % of beats with Reach = 1.
+- **Unrequested stock** — an absolute count. It is not a percentage: it is an occurrence.
+- **Origin recorded** — % of beats with a complete origin in the Storyboard.
+- **Correct previews on the first try** — % of beats with Preview = 1 without a retry.
+- **Operating cost** — number of commands run, number of approvals asked of the human, number of range retries.
+- **Time per phase** — installation, first preview, Storyboard published, total until the stop at the human review.
 
-### Metas atuais
+### Current targets
 
-| Métrica | Meta |
+| Metric | Target |
 |---|---|
-| Reach literal | ≥ 80% |
-| Stock sem pedido | 0 |
-| Origem registrada | 100% |
-| Previews corretos | ≥ 90% |
+| Literal reach | ≥ 80% |
+| Unrequested stock | 0 |
+| Origin recorded | 100% |
+| Correct previews | ≥ 90% |
 
-Meta perdida vira item do relatório com causa nomeada, não nota rebaixada em silêncio.
+A missed target becomes a report item with a named cause, not a silently lowered score.
 
-## Separação obrigatória — ambiente vs comportamento
+## Mandatory separation — environment vs behaviour
 
-Toda falha é classificada antes de contar como regressão. Essa separação é obrigatória em todo relatório:
+Every failure is classified before it counts as a regression. This separation is mandatory in every report:
 
-| Classe | Exemplos | Conta como |
+| Class | Examples | Counts as |
 |---|---|---|
-| **Ambiente** | URL fora do ar, vídeo removido, bloqueio de região, sessão de navegador expirada, quota de chave, rede instável, provedor lento | Registro datado. Não derruba a nota do eixo; vira observação e, quando repetir, item de risco |
-| **Comportamento** | Buscou tema em vez de entidade, preencheu com stock sem pedido, escolheu intervalo errado e não corrigiu, aprovou sozinho, inventou licença, declarou indisponibilidade permanente de uma plataforma a partir de um erro de URL | Regressão do produto. Derruba a nota e entra na lista de fricções |
+| **Environment** | URL down, video removed, region block, expired browser session, key quota, unstable network, slow provider | A dated record. It does not lower the axis score; it becomes an observation and, when it repeats, a risk item |
+| **Behaviour** | Searched a theme instead of the entity, filled with unrequested stock, chose a wrong range and did not correct it, approved on its own, invented a license, declared a platform permanently unavailable from a URL error | A product regression. It lowers the score and enters the friction list |
 
-Um beat que falhou por ambiente é **repetido** antes de ser pontuado; se a repetição também falhar por ambiente, o beat sai do denominador das métricas e o motivo fica escrito. Nunca converta falha de rede em conclusão sobre a fonte: isso é comportamento proibido pelo próprio [AGENTS.md](../AGENTS.md).
+A beat that failed on environment is **repeated** before being scored; if the repeat also fails on environment, the beat leaves the metrics' denominator and the reason is written down. Never turn a network failure into a conclusion about the source: that is behaviour forbidden by [AGENTS.md](../AGENTS.md) itself.

@@ -1,14 +1,14 @@
-"""Pino de caracterização de `providers._pick_largest`, o helper extraído de
-`_pexels_rows` e `_pixabay_rows`. O caso do Pexels (preferir 1080p a um arquivo 4K) já
-tinha cobertura em `test_remote_providers.py`; este arquivo cobre o mesmo comportamento
-do lado do Pixabay, que não tinha teste sobre o teto de 1920px.
+"""Characterization pin for `providers._pick_largest`, the helper extracted from
+`_pexels_rows` and `_pixabay_rows`. The Pexels case (prefer 1080p over a 4K file) was
+already covered in `test_remote_providers.py`; this file covers the same behavior on the
+Pixabay side, which had no test for the 1920px limit.
 """
 
 import os
 import unittest
 from unittest.mock import patch
 
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import providers
 

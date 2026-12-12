@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import ROOT
 
 from getbrolls import providers
@@ -169,7 +169,7 @@ class RemotePreviewTests(unittest.TestCase):
 
 
 class HelperRuntimeTests(unittest.TestCase):
-    @unittest.skipIf(os.name == "nt", "Helpers Bash são opcionais no Windows nativo.")
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
     def test_original_helper_enables_node_without_deno(self):
         import shutil
         import subprocess
@@ -196,7 +196,7 @@ class HelperRuntimeTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("--js-runtimes\nnode\n", result.stdout)
 
-    @unittest.skipIf(os.name == "nt", "Helpers Bash são opcionais no Windows nativo.")
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
     def test_contact_helper_uses_portable_mktemp_and_linux_font(self):
         import shutil
         import subprocess
@@ -271,6 +271,71 @@ class InstallerTests(unittest.TestCase):
             self.assertIn("22", r.stdout + r.stderr)
 
 
+class SegmentTransportTests(unittest.TestCase):
+    def test_youtube_intervals_try_hls_before_dash(self):
+        from getbrolls import social
+
+        selection = social._segment_selection("https://www.youtube.com/watch?v=abc", None)
+        self.assertTrue(selection.startswith("bv*[height<=1080][protocol^=m3u8]"), selection)
+        self.assertTrue(selection.endswith("/b"), selection)
+        other = social._segment_selection("https://vimeo.com/1", None)
+        self.assertNotIn("m3u8", other)
+
+    def test_timeout_ends_the_grandchild_that_holds_the_pipes(self):
+        import subprocess
+        import sys
+        import time
+
+        from getbrolls import social
+
+        child = (
+            "import subprocess, sys, time; "
+            "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)']); "
+            "time.sleep(120)"
+        )
+        started = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            social._run_tree([sys.executable, "-c", child], timeout=2)
+        self.assertLess(time.monotonic() - started, 60, "A held pipe must not keep the command waiting")
+
+
+class SegmentLengthTests(unittest.TestCase):
+    """A whole-video scan and an interval ending at the video's last second get a shorter file."""
+
+    def download(self, tmp, delivered, start=0.0, end=60.0, **kwargs):
+        from getbrolls import social
+
+        def fake_run(arguments, **_):
+            Path(arguments[arguments.index("-o") + 1]).write_bytes(b"mp4")
+            return "", []
+
+        target = Path(tmp) / "out.mp4"
+        with (
+            patch.object(social, "run", side_effect=fake_run),
+            patch("getbrolls.media.probe", return_value={"duration_s": delivered, "fps": 25.0}),
+            patch("getbrolls.media.run", return_value=None),
+        ):
+            return social.download_segment("https://www.youtube.com/watch?v=abcdefghijk", target, start, end, **kwargs)
+
+    def test_scan_accepts_a_video_shorter_than_announced(self):
+        from getbrolls import social
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(self.download(tmp, 41.0, tolerant=True).is_file())
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(social.ProviderError):
+            self.download(tmp, 41.0)
+
+    def test_an_interval_ending_at_the_last_second_is_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(self.download(tmp, 9.4, start=50.0, end=60.0).is_file())
+
+    def test_a_longer_file_than_requested_is_still_refused(self):
+        from getbrolls import social
+
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(social.ProviderError):
+            self.download(tmp, 12.0, start=50.0, end=60.0)
+
+
 class SocialErrorTests(unittest.TestCase):
     def test_ip_block_is_reported_without_signed_urls(self):
         import subprocess
@@ -289,6 +354,6 @@ class SocialErrorTests(unittest.TestCase):
                 ),
             ),
         ):
-            with self.assertRaisesRegex(Exception, "bloqueou o IP") as caught:
+            with self.assertRaisesRegex(Exception, "blocked this network's IP") as caught:
                 social.run([])
             self.assertNotIn("secret", str(caught.exception))

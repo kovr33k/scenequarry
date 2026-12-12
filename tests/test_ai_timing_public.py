@@ -19,7 +19,7 @@ from _media import skip_unless_ffmpeg
 from _paths import CLI
 
 from getbrolls import serve
-from getbrolls.ai_grok import produce as native_produce
+from getbrolls.ai_flow import produce as native_produce
 from getbrolls.graphics import default_profile, empty_graphics
 from getbrolls.ledger import Ledger
 from getbrolls.ledger import digest as file_digest
@@ -381,7 +381,7 @@ class PublicTimingTests(unittest.TestCase):
             "--request-id",
             nonce,
             "--model",
-            extra.pop("model", "grok-video"),
+            extra.pop("model", "veo-fixture"),
         ]
         args.extend("--" + name for name in ("speech", "music", "atmosphere", "effects") if extra.pop(name, False))
         if "resolution" in extra:
@@ -410,12 +410,13 @@ class PublicTimingTests(unittest.TestCase):
         )
         launched = self._video("vid-1")
         job = self.ai()["jobs"][launched["job"]["id"]]
-        self.assertEqual("failed", job["state"])
-        self.assertEqual("unsupported", job["error"]["code"])
-        self.assertIn("unverified", job["error"]["message"].lower())
-        self.assertEqual("not_sent", job["submit_outcome"])
-        self.assertEqual("grok-subscription", job["request"]["route"])
-        self.assertEqual(6, job["request"]["requested_duration_s"])
+        self.assertEqual("remote_pending", job["state"], job)
+        self.assertEqual("accepted", job["submit_outcome"])
+        self.assertEqual("flow-handoff", job["request"]["route"])
+        self.assertEqual(8, job["request"]["requested_duration_s"])
+        handoff = self.project / "brolls/ai-work" / job["id"] / "flow"
+        self.assertEqual(self.still_bytes, (handoff / "first-frame.png").read_bytes())
+        self.assertIn(job["request"]["prompt"], (handoff / "prompt.txt").read_text(encoding="utf-8"))
         self.assertIn("Do not create a new starting image.", job["request"]["prompt"])
         self.assertIn("Do not add speech", job["request"]["prompt"])
         self.assertIn("Do not add music", job["request"]["prompt"])
@@ -423,8 +424,7 @@ class PublicTimingTests(unittest.TestCase):
         self.assertFalse(any(row.get("kind") == "video" for row in self.ai()["versions"].values()))
         resumed = self.call("ai-resume", "--job", job["id"])
         self.assertFalse(resumed["resubmitted"])
-        self.assertNotIn("worker", resumed)
-        self.assertEqual("failed", self.ai()["jobs"][job["id"]]["state"])
+        self.assertEqual("remote_pending", self.ai()["jobs"][job["id"]]["state"], "An empty inbox stays pending")
         again = self._video("vid-1")
         self.assertEqual(job["id"], again["job"]["id"])
         self._video("vid-1", model="other-model", ok=False)
@@ -460,7 +460,7 @@ class PublicTimingTests(unittest.TestCase):
     def start_inline(self, produce):
         self.start_server()
         self.inline = patch.dict(os.environ, {"GETBROLLS_AI_INLINE": "1"})
-        self.producer = patch("getbrolls.ai_grok.produce", produce)
+        self.producer = patch("getbrolls.ai_flow.produce", produce)
         self.inline.start()
         self.producer.start()
         self.addCleanup(self.producer.stop)
@@ -472,9 +472,9 @@ class PublicTimingTests(unittest.TestCase):
             "beat": "scarcity",
             "version": self.still["id"],
             "requestId": nonce,
-            "model": "grok-video",
+            "model": "veo-fixture",
             "tool": "reference_to_video",
-            "resolution": "480p",
+            "resolution": "720p",
             "speech": False,
             "music": False,
             "atmosphere": False,
@@ -556,7 +556,7 @@ class PublicTimingTests(unittest.TestCase):
                     {"tool": job["request"]["tool"], "model": "unknown-model", "sessionId": "synthetic-session"}
                 )
                 return {"status": "unknown", "error": "transport closed", "code": "unknown"}
-            width, height, audio = (1280, 720, False) if resolution == "720p" else (854, 480, True)
+            width, height, audio = (1920, 1080, False) if resolution == "1080p" else (1280, 720, True)
             dest = Path(workdir) / "clip.mp4"
             _write_mp4(dest, width, height, 2, audio=audio)
             remote = {
@@ -569,15 +569,15 @@ class PublicTimingTests(unittest.TestCase):
 
         return produce
 
-    def _assert_480_measurements(self, stored):
-        self.assertEqual(854, stored["width"])
-        self.assertEqual(480, stored["height"])
+    def _assert_720_measurements(self, stored):
+        self.assertEqual(1280, stored["width"])
+        self.assertEqual(720, stored["height"])
         self.assertFalse(stored["native_full_hd"])
         self.assertEqual("short", stored["coverage"])
         self.assertTrue(stored["audio"])
         self.assertGreater(stored["fps"], 0)
         self.assertLess(stored["duration_s"], 8)
-        self.assertEqual("480p", stored["resolution"])
+        self.assertEqual("720p", stored["resolution"])
         self.assertEqual(self.still["id"], stored["still"]["id"])
         self.assertEqual("pending", stored["approval"]["state"])
         self.assertEqual("approved", self.ai()["versions"][self.still["id"]]["approval"]["state"])
@@ -601,17 +601,17 @@ class PublicTimingTests(unittest.TestCase):
         self.assertEqual("approved", self.ai()["versions"][self.still["id"]]["approval"]["state"])
 
     def _assert_other_video_jobs(self, calls, first):
-        duplicate_status, duplicate_raw = self.http("/__ai", self.video_body("clip-480"))
+        duplicate_status, duplicate_raw = self.http("/__ai", self.video_body("clip-720"))
         self.assertEqual(200, duplicate_status, duplicate_raw)
         self.assertEqual(first["id"], json.loads(duplicate_raw)["job"]["id"])
         self.assertEqual(1, len(calls))
-        second_status, second_raw = self.http("/__ai", self.video_body("clip-720", resolution="720p"))
+        second_status, second_raw = self.http("/__ai", self.video_body("clip-1080", resolution="1080p"))
         self.assertEqual(200, second_status, second_raw)
         second = self.ai()["versions"][json.loads(second_raw)["job"]["result"]]
-        self.assertEqual(1280, second["width"])
-        self.assertEqual(720, second["height"])
+        self.assertEqual(1920, second["width"])
+        self.assertEqual(1080, second["height"])
         self.assertFalse(second["audio"])
-        self.assertFalse(second["native_full_hd"])
+        self.assertTrue(second["native_full_hd"], "A measured 1080p take is Full HD")
         self.assertEqual("short", second["coverage"])
         unknown_status, unknown_raw = self.http("/__ai", self.video_body("clip-unknown", model="unknown-model"))
         self.assertEqual(200, unknown_status, unknown_raw)
@@ -640,7 +640,7 @@ class PublicTimingTests(unittest.TestCase):
             "--end",
             "8",
         )
-        refused, refused_raw = self.http("/__ai", self.video_body("clip-480"))
+        refused, refused_raw = self.http("/__ai", self.video_body("clip-720"))
         self.assertEqual(400, refused, refused_raw)
         self.assertTrue(kept.is_file())
         self.call("ai-approve", "--version", self.still["id"], "--decision", "changes", "--by", "Test editor")
@@ -664,12 +664,12 @@ class PublicTimingTests(unittest.TestCase):
         self._resolve_full_span()
         calls = []
         self.start_inline(self._clip_producer(calls))
-        first_status, first_raw = self.http("/__ai", self.video_body("clip-480"))
+        first_status, first_raw = self.http("/__ai", self.video_body("clip-720"))
         self.assertEqual(200, first_status, first_raw)
         first = json.loads(first_raw)["job"]
         self.assertEqual("complete", first["state"])
         stored = self.ai()["versions"][first["result"]]
-        self._assert_480_measurements(stored)
+        self._assert_720_measurements(stored)
         self._reject_clip_only(stored)
         kept = self.project / "brolls" / stored["path"]
         self.assertTrue(kept.is_file())
@@ -828,8 +828,8 @@ class PublicTimingTests(unittest.TestCase):
         self.assertEqual(before, set(self.ai()["jobs"]))
         ledger = Ledger(self.project)
         ledger.data["ai"]["native_video"] = {
-            "route": "grok-subscription",
-            "model": "grok-video",
+            "route": "flow-handoff",
+            "model": "veo-fixture",
             "tool": "reference_to_video",
             "capability": "unverified",
         }
@@ -840,12 +840,12 @@ class PublicTimingTests(unittest.TestCase):
         status, raw = self.http("/__ai", launched)
         self.assertEqual(200, status, raw)
         job = self.ai()["jobs"][json.loads(raw)["job"]["id"]]
-        self.assertEqual("failed", job["state"])
-        self.assertEqual("unsupported", job["error"]["code"])
-        self.assertIn("unverified", job["error"]["message"].lower())
-        self.assertEqual("not_sent", job["submit_outcome"])
-        self.assertEqual("grok-video", job["request"]["model"])
+        self.assertEqual("remote_pending", job["state"], job)
+        self.assertEqual("accepted", job["submit_outcome"])
+        self.assertEqual("veo-fixture", job["request"]["model"])
         self.assertEqual("reference_to_video", job["request"]["tool"])
-        self.assertEqual("grok-subscription", job["request"]["route"])
+        self.assertEqual("flow-handoff", job["request"]["route"])
+        instructions = (self.project / "brolls/ai-work" / job["id"] / "flow/prompt.txt").read_text(encoding="utf-8")
+        self.assertIn("Ingredients to Video", instructions)
         self.assertEqual("unverified", self.ai()["native_video"]["capability"])
         self.assertFalse(any(row.get("kind") == "video" for row in self.ai()["versions"].values()))

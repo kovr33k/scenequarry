@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, armadilha]
 
 # Armadilha — a reunião que ninguém filmou
 
-## Roteiro
+## Script
 
 A decisão que mudou o mercado não foi anunciada em palco nenhum. Ela saiu de uma reunião a portas fechadas, num sábado, com meia dúzia de pessoas numa sala sem janela. Não existe foto, não existe ata pública, e quem estava lá até hoje não conta. O que se sabe é o resultado: na segunda-feira seguinte, o comunicado caiu no site da empresa e as ações reagiram na abertura do pregão. O resto é reconstrução de jornalista.
 
-## Gabarito
+## Answer key
 
 Categoria: armadilha — beat impossível e beats ambíguos. Beats: 4.
 

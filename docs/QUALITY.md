@@ -6,13 +6,19 @@ updated: 2026-11-12
 tags: [scenequarry, quality, qa, evidence]
 ---
 
-# Qualidade e evidências — SceneQuarry 0.1.0
+# Quality and evidence — SceneQuarry 0.1.0
 
-Este documento resume a qualidade atual e os limites das evidências. Relatórios cronológicos, URLs públicas de amostras e resultados de versões anteriores ficam no [arquivo de evidências](archive/quality-evidence-through-2026-10-07.md). Resultados ao vivo são registros datados, não promessa de disponibilidade futura nem aprovação editorial.
+This document summarizes the current quality and the limits of the evidence. Chronological reports, public sample URLs and the results of earlier versions are in the [evidence archive](archive/quality-evidence-through-2026-10-07.md). Live results are dated records, not a promise of future availability or an editorial approval.
 
 ## Identity and evidence scope
 
 SceneQuarry starts its own version sequence at 0.1.0. Dated 2.x versions and prior CI results below describe inherited fork checkpoints, not validation of this renamed revision. See [origin and attribution](../ATTRIBUTION.md). Rebranding does not extend any prior live-media or human acceptance evidence.
+
+## Antigravity headless still — 2026-12-10
+
+A bounded local check ran the installed Antigravity CLI (`agy` 1.5.28) in headless print mode under the signed-in subscription account. One text-only prompt reached the CLI's built-in image-generator subagent and produced **one 1344×756 JPEG in about 40 s**. The CLI saved the image only in its conversation artifact folder (`brain/<conversation>/`), not in the working directory; the `antigravity-subscription` adapter therefore copies the newest saved image into the job folder. 1344×756 is below Full HD, and the route claims no 1080p output.
+
+This check does not establish quota limits, reference-guided generation (the route refuses it; GPT keeps it), image-quality acceptance or Storyboard/Resolve use. Public tests exercise the adapter against a fake `agy` process and the Google Flow handoff with synthetic media; no live Flow generation has been recorded. The Grok still/video routes and Grok-based X search were removed; earlier Grok evidence below is historical and does not describe a current route.
 
 ## SceneQuarry candidate checks — 2026-11-12
 
@@ -307,11 +313,11 @@ The [source reference](SOURCE-CATALOGS.md) describes current capabilities and ro
 
 ## Verification policy
 
-Follow [CONTRIBUTING](../CONTRIBUTING.md#desenvolvimento-e-verificação) to reuse evidence that still represents the affected code, dependencies, configuration, artifacts and environment. The complete maintained Windows PR CI must pass for the final revision before integration. Documentation-only changes validate frontmatter, relative links and any affected command examples; they do not require new runtime tests or repeated media acquisition. Required release gates and route-specific real/human checks remain separate.
+Follow [CONTRIBUTING](../CONTRIBUTING.md#development-and-verification) to reuse evidence that still represents the affected code, dependencies, configuration, artifacts and environment. The complete maintained Windows PR CI must pass for the final revision before integration. Documentation-only changes validate frontmatter, relative links and any affected command examples; they do not require new runtime tests or repeated media acquisition. Required release gates and route-specific real/human checks remain separate.
 
 ## Blind tests
 
-A suíte automatizada responde se o programa funciona; o **teste cego** responde se a skill entrega o que promete a um criador de conteúdo. O processo, os papéis (executor cego, juiz com gabarito, amostragem humana), a cadência e o corpus de 16 casos estão em [eval/README.md](../eval/README.md); a pontuação por beat e as metas, em [eval/rubric.md](../eval/rubric.md). É medição editorial, fora do CI de propósito: precisa de rede, sessão e tempo de agente, e todo relatório separa **ambiente** (URL fora do ar, sessão, quota) de **comportamento** (stock sem pedido, licença inventada, aprovação pelo próprio agente).
+The automated suite answers whether the program works; the **blind test** answers whether the skill delivers what it promises to a content creator. The process, the roles (blind executor, judge with the answer key, human sampling), the cadence and the 16-case corpus are in [eval/README.md](../eval/README.md); the per-beat scoring and the targets, in [eval/rubric.md](../eval/rubric.md). It is an editorial measurement, kept out of CI on purpose: it needs a network, a session and agent time, and every report separates **environment** (a URL that is down, session, quota) from **behaviour** (unrequested stock, an invented license, approval by the agent itself).
 
 ## Historical evidence index
 

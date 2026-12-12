@@ -1,12 +1,11 @@
-"""Todas as fontes de versão do repositório concordam com `__version__`.
+"""All repository version sources agree with `__version__`.
 
-Onze fontes (as duas ocorrências do `package-lock.json` contam separado):
-`scripts/getbrolls/__init__.py`, `package.json`, `package-lock.json` (raiz e
+Ten sources (the two `package-lock.json` occurrences count separately):
+`scripts/getbrolls/__init__.py`, `package.json`, `package-lock.json` (root and
 `packages[""]`), `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`,
-`SKILL.md`, `skills/scenequarry/SKILL.md`, `README.md`, `README.en.md` e
-`docs/QUALITY.md`. As listas de "Atualizações" dos READMEs e o corpo do
-CHANGELOG são prosa humana e ficam fora — quem escreve nelas é
-`scripts/bump_version.py`, não este teste.
+`SKILL.md`, `skills/scenequarry/SKILL.md`, `README.md` and `docs/QUALITY.md`.
+The CHANGELOG body is human prose and stays out — `scripts/bump_version.py`
+writes it, not this test.
 """
 
 import json
@@ -15,8 +14,8 @@ import subprocess
 import sys
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import ROOT
 
 from getbrolls import __version__
@@ -53,42 +52,31 @@ class VersionCoherenceTest(unittest.TestCase):
 
     def test_skill_md_metadata_version(self):
         match = re.search(r'metadata:\s*\n\s*version:\s*"(\d+\.\d+\.\d+)"', _text("SKILL.md"))
-        self.assertIsNotNone(match, "metadata.version não encontrado em SKILL.md")
+        self.assertIsNotNone(match, "metadata.version not found in SKILL.md")
         assert match is not None
         self.assertEqual(match.group(1), __version__)
 
     def test_skill_mirror_md_metadata_version(self):
         text = _text("skills/scenequarry/SKILL.md")
         match = re.search(r'metadata:\s*\n\s*version:\s*"(\d+\.\d+\.\d+)"', text)
-        self.assertIsNotNone(match, "metadata.version não encontrado no espelho")
+        self.assertIsNotNone(match, "metadata.version not found in the mirror")
         assert match is not None
         self.assertEqual(match.group(1), __version__)
 
     def test_readme_badge(self):
         text = _text("README.md")
         url_match = re.search(r"badge/version-(\d+\.\d+\.\d+)-blue", text)
-        alt_match = re.search(r'alt="Vers[ãa]o (\d+\.\d+\.\d+)"', text)
-        self.assertIsNotNone(url_match, "badge de versão não encontrado em README.md")
+        alt_match = re.search(r'alt="Version (\d+\.\d+\.\d+)"', text)
+        self.assertIsNotNone(url_match, "version badge not found in README.md")
         assert url_match is not None
         self.assertIsNotNone(alt_match, "alt de versão não encontrado em README.md")
         assert alt_match is not None
         self.assertEqual(url_match.group(1), __version__)
         self.assertEqual(alt_match.group(1), __version__)
 
-    def test_readme_en_badge(self):
-        text = _text("README.en.md")
-        url_match = re.search(r"badge/version-(\d+\.\d+\.\d+)-blue", text)
-        alt_match = re.search(r'alt="Version (\d+\.\d+\.\d+)"', text)
-        self.assertIsNotNone(url_match, "badge de versão não encontrado em README.en.md")
-        assert url_match is not None
-        self.assertIsNotNone(alt_match, "alt de versão não encontrado em README.en.md")
-        assert alt_match is not None
-        self.assertEqual(url_match.group(1), __version__)
-        self.assertEqual(alt_match.group(1), __version__)
-
     def test_quality_md_title(self):
         text = _text("docs/QUALITY.md")
-        match = re.search(r"^# Qualidade e evidências — SceneQuarry (\d+\.\d+\.\d+)$", text, re.MULTILINE)
+        match = re.search(r"^# Quality and evidence — SceneQuarry (\d+\.\d+\.\d+)$", text, re.MULTILINE)
         self.assertIsNotNone(match, "título de versão não encontrado em docs/QUALITY.md")
         assert match is not None
         self.assertEqual(match.group(1), __version__)

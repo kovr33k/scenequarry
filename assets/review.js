@@ -74,8 +74,23 @@
       state: STATES.includes(prior?.state) ? prior.state : "pending",
       comment: typeof prior?.comment === "string" ? prior.comment : "",
       suggestion: typeof prior?.suggestion === "string" ? prior.suggestion : "",
+      primary: prior?.primary === true && prior?.state === "approved",
       updatedAt: typeof prior?.updatedAt === "string" ? prior.updatedAt : undefined,
     };
+  }
+  // One primary clip per beat; the beat cards show which one.
+  function paintPrimaryTags() {
+    document.querySelectorAll(".beat-pick[data-index]").forEach((card) => {
+      const item = items[Number(card.dataset.index)];
+      const marked = !!item && decisions[item.id]?.primary === true;
+      let tag = card.querySelector(".primary-tag");
+      if (marked && !tag) {
+        tag = document.createElement("span");
+        tag.className = "primary-tag";
+        tag.textContent = "Primary";
+        card.querySelector(".thumbs")?.append(tag);
+      } else if (!marked && tag) tag.remove();
+    });
   }
   function graphicsScope(value, fallback) {
     if (value === "shared") return "shared";
@@ -330,7 +345,7 @@
   const summary = document.createElement("div");
   summary.className = "review-summary";
   summary.innerHTML =
-    '<p data-summary></p><div class="summary-actions"><button type="button" id="next-pending">Next pending →</button><button type="button" id="export-review" title="Save your decisions to return them to the agent.">Save decisions</button><button type="button" id="print-review">Print / PDF</button></div><span data-storage-status role="status"></span><p class="export-done" role="status" aria-live="polite"></p>';
+    '<p data-summary></p><div class="summary-actions"><button type="button" id="next-pending">Next pending<svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="export-review" title="Save your decisions to return them to the agent.">Save decisions</button><button type="button" id="print-review">Print / PDF</button></div><span data-storage-status role="status"></span><p class="export-done" role="status" aria-live="polite"></p>';
   document.querySelector(".review-toolbar")?.remove();
 
   // Gallery: status tag per card, pending filter.
@@ -340,6 +355,7 @@
     card.append(tag);
   });
   const pendingOnly = document.querySelector("#pending-only");
+  paintPrimaryTags();
 
   // Storyboard animation modes: static / hover / on.
   const thumbs = [...document.querySelectorAll("[data-animated-thumb]")];
@@ -350,7 +366,9 @@
     const shot = img.closest(".shot");
     const playing =
       !reduced &&
-      (storyboardMode === "on"
+      (shot.classList.contains("beat-pick")
+        ? shot.matches(":hover") || shot === document.activeElement
+        : storyboardMode === "on"
         ? visible.has(img)
         : storyboardMode === "hover" && (shot.matches(":hover") || shot === document.activeElement));
     const src = playing ? img.dataset.animatedThumb : img.dataset.still;
@@ -401,7 +419,9 @@
   }
   function paintGallery() {
     cards.forEach((card, i) => {
-      const d = decisions[items[i].id];
+      // Beat cards and gallery cards both name their shot by data-index.
+      const item = items[card.dataset.index != null ? Number(card.dataset.index) : i];
+      const d = item && decisions[item.id];
       const tag = card.querySelector(".status-tag");
       if (!tag || !d) return;
       tag.textContent = LABELS[d.state];
@@ -1026,7 +1046,7 @@
     return setup && typeof setup === "object" ? setup : {};
   }
   function aiVideoLimits() {
-    return "480p and 720p are not native Full HD. A short clip does not cover the recorded interval. Motion follows the selected treatment. The approved still is the first frame. Speech and music stay off unless requested. Narration stays a separate recording.";
+    return "720p is not Full HD; a 1080p download is measured, not assumed. A short clip does not cover the recorded interval. Motion follows the selected treatment. The approved still is the first frame. Speech and music stay off unless requested. Narration stays a separate recording.";
   }
   function aiDraftFor(card) {
     return aiDrafts[aiAttr(card, "data-ai-beat")] || null;
@@ -1044,7 +1064,7 @@
       else card.append(note);
     }
     const setup = aiNativeSetup();
-    const message = setup.message || "Native Grok video is unverified. Record the model and tool in project setup. No model was guessed.";
+    const message = setup.message || "Video goes through a Google Flow handoff. Record the Flow model and tool in project setup. No model was guessed.";
     note.textContent = message + " " + aiVideoLimits();
   }
   function aiStoreVideoNote(draft, card) {
@@ -1165,7 +1185,7 @@
       box.append(meta);
     }
     const short = video.coverage === "short" ? " Duration is shorter than the recorded interval." : "";
-    const native = video.native_full_hd === false ? " Native 480p/720p is not native Full HD." : "";
+    const native = video.native_full_hd === false ? " A 720p clip is not native Full HD." : "";
     const stale = video.context_current === false ? " This retained clip is not verified against the current narration and approved input." : "";
     meta.textContent = (video.width || "") + "×" + (video.height || "") + " " + (video.resolution || "")
       + " · " + (video.fps == null ? "unknown" : video.fps) + " fps"
@@ -1210,14 +1230,14 @@
     const draft = aiDraftFor(card);
     const still = draft && aiApprovedStill(card, draft);
     if (!still || !draft.timing || !draft.timing.resolved) return;
-    const route = aiField(card, "data-ai-sequence-route") || "grok-subscription";
+    const route = aiField(card, "data-ai-sequence-route") || "flow-handoff";
     const payload = { action: "prepare-sequence", route, beat: draft.beat, expected: draft.fingerprint, version: still.id };
-    if (route === "grok-subscription") {
+    if (route === "flow-handoff") {
       const setup = aiNativeSetup();
       payload.model = aiField(card, "data-ai-video-model").trim() || setup.model;
       payload.tool = aiField(card, "data-ai-video-tool") || setup.tool;
-      payload.resolution = aiField(card, "data-ai-video-resolution") || "480p";
-      payload.clip_duration_s = Number(aiField(card, "data-ai-sequence-duration") || 6);
+      payload.resolution = aiField(card, "data-ai-video-resolution") || "720p";
+      payload.clip_duration_s = Number(aiField(card, "data-ai-sequence-duration") || 8);
     }
     ["speech", "music", "atmosphere", "effects"].forEach((name) => {
       payload[name] = !!(card.querySelector("[data-ai-" + name + "]") || {}).checked;
@@ -1238,11 +1258,11 @@
     const route = document.createElement("select");
     route.setAttribute("data-ai-sequence-route", "");
     route.setAttribute("aria-label", "Sequence route");
-    [["grok-subscription", "Grok subscription"], ["openrouter", "OpenRouter paid"]].forEach(([value, label]) => {
+    [["flow-handoff", "Google Flow handoff"], ["openrouter", "OpenRouter paid"]].forEach(([value, label]) => {
       const option = document.createElement("option"); option.value = value; option.textContent = label; route.append(option);
     });
     const duration = document.createElement("input");
-    duration.type = "number"; duration.value = "6"; duration.min = "1"; duration.max = "15";
+    duration.type = "number"; duration.value = "8"; duration.min = "4"; duration.max = "8"; duration.step = "2";
     duration.setAttribute("data-ai-sequence-duration", "");
     duration.setAttribute("aria-label", "Native clip limit in seconds; paid route uses configured duration");
     const prepare = document.createElement("button");
@@ -1252,7 +1272,12 @@
     const plan = document.createElement("div"); plan.setAttribute("data-ai-sequence-plan", "");
     const review = document.createElement("div"); review.setAttribute("data-ai-sequence-review", "");
     const note = document.createElement("p"); note.setAttribute("data-ai-sequence-note", "");
-    box.append(title, route, duration, prepare, plan, review, note);
+    // Visible labels; the aria-labels stay as the accessible names the flow already uses.
+    const routeLabel = document.createElement("label");
+    routeLabel.append("Route", route);
+    const durationLabel = document.createElement("label");
+    durationLabel.append("Clip limit (seconds)", duration);
+    box.append(title, routeLabel, durationLabel, prepare, plan, review, note);
     card.append(box);
     return box;
   }
@@ -1327,7 +1352,7 @@
       recover.addEventListener("click", () => { if (recover.disabled) return; recover.disabled = true; aiSequencePost(card, { action: "resume-sequence", sequence: sequence.id, signature: sequence.signature }); });
       plan.append(recover);
     }
-    if (sequence.state === "planned" && sequence.route === "grok-subscription") {
+    if (sequence.state === "planned" && sequence.route === "flow-handoff") {
       const launch = document.createElement("button"); launch.type = "button";
       launch.setAttribute("data-ai-sequence-launch", ""); launch.textContent = "Generate these " + sequence.clips.length + " clips";
       launch.disabled = !aiLive() || aiAttr(card, "data-ai-stale") === "true" || choices.some((id, index) => id !== sequence.clips[index].still.id);
@@ -1461,7 +1486,7 @@
     const chosenTool = toolField && toolField.value ? toolField.value : "";
     const tool = chosenTool || (typeof setup.tool === "string" ? setup.tool : "");
     if (!model || (tool !== "reference_to_video" && tool !== "image_to_video")) {
-      aiNote(card, "data-ai-video-note", setup.message || "Native Grok video is unverified. Record the model and tool in project setup. No model was guessed.");
+      aiNote(card, "data-ai-video-note", setup.message || "Video goes through a Google Flow handoff. Record the Flow model and tool in project setup. No model was guessed.");
       return;
     }
     const still = aiApprovedStill(card, draft);
@@ -1470,7 +1495,7 @@
       return;
     }
     const resolutionField = card.querySelector("[data-ai-video-resolution]");
-    const resolution = resolutionField && resolutionField.value ? resolutionField.value : "480p";
+    const resolution = resolutionField && resolutionField.value ? resolutionField.value : "720p";
     const sound = {
       speech: !!(card.querySelector("[data-ai-speech]") || {}).checked,
       music: !!(card.querySelector("[data-ai-music]") || {}).checked,
@@ -1605,13 +1630,13 @@
     box.setAttribute("data-ai-video-box", "");
     const resolution = document.createElement("select");
     resolution.setAttribute("data-ai-video-resolution", "");
-    ["480p", "720p"].forEach((name) => {
+    ["720p", "1080p"].forEach((name) => {
       const option = document.createElement("option");
       option.value = name;
       option.textContent = name;
       resolution.append(option);
     });
-    resolution.value = "480p";
+    resolution.value = "720p";
     const flags = [
       ["speech", "data-ai-speech", "Speech"],
       ["music", "data-ai-music", "Music"],
@@ -2868,6 +2893,15 @@
     }
     Promise.resolve(aiPostApply(card, draft, instruction, frozen)).finally(done);
   }
+  function aiSnapshotHint(cards) {
+    // A disabled control says why: the portable file has no route back to the project.
+    if (aiLive() || !cards.length || document.querySelector("[data-ai-snapshot-note]")) return;
+    const hint = document.createElement("p");
+    hint.className = "ai-hint";
+    hint.setAttribute("data-ai-snapshot-note", "");
+    hint.textContent = "This copy cannot generate or launch AI media, so those buttons are off. Use the live Storyboard, which the agent opens with gb.py serve.";
+    aiInsertBefore(hint, cards[0]);
+  }
   function mountAi() {
     const cards = aiCards();
     if (!cards.length && !aiRows.length) return;
@@ -2951,6 +2985,7 @@
       const savedSequence = aiRows.find((row) => row.beat === draft.beat && row.sequence);
       aiPaintSequence(card, savedSequence && savedSequence.sequence);
     });
+    aiSnapshotHint(cards);
     if (aiLive()) aiPoll();
     aiEnsurePoll();
     paintGallery();
@@ -3094,12 +3129,14 @@
       wantOther = panel.querySelector(".want-other"),
       alternative = panel.querySelector("[data-alternative]"),
       other = panel.querySelector(".other-url"),
-      confirm = panel.querySelector(".confirm-review");
+      confirm = panel.querySelector(".confirm-review"),
+      primaryLabel = panel.querySelector(".primary-toggle"),
+      primary = panel.querySelector("[data-primary]");
     let pending = null;
     comment.value = d.comment;
     suggestion.value = d.suggestion;
     alternative.checked = d.state === "alternative";
-    // "Outra fonte" virou esta caixinha: mesmo valor exportado, um botão a menos.
+    // "Other source" became this checkbox: same exported value, one button fewer.
     const wanted = () => (alternative.checked ? "alternative" : "changes");
     function reveal(open, asking = false) {
       fields.hidden = !open;
@@ -3109,8 +3146,8 @@
       toggle.textContent = open ? "Close comment" : comment.value ? "View comment" : "Comment";
     }
     function checkComment() {
-      // Validação na hora: o bloqueio aparece onde a pessoa escreve, não no fim —
-      // inclusive quando ela apaga o comentário de um pedido de ajuste já confirmado.
+      // Immediate validation: the block appears where the person writes, not at the end,
+      // including when they delete the comment of an already confirmed change request.
       if (!pending && !["changes", "alternative"].includes(d.state)) return;
       const empty = !comment.value.trim();
       confirm.disabled = empty;
@@ -3131,7 +3168,24 @@
         ),
       );
       status.textContent = d.state === "pending" ? "" : LABELS[d.state] + (d.updatedAt ? " · saved in this browser" : "");
+      if (d.state !== "approved") d.primary = false;
+      if (primaryLabel) primaryLabel.hidden = d.state !== "approved" || !item.shot;
+      if (primary) primary.checked = d.primary === true;
+      paintPrimaryTags();
     }
+    if (primary)
+      primary.onchange = () => {
+        d.primary = primary.checked;
+        if (d.primary)
+          for (const other of items)
+            if (other.id !== item.id && other.shot === item.shot && decisions[other.id]?.primary) {
+              decisions[other.id].primary = false;
+              decisions[other.id].updatedAt = new Date().toISOString();
+            }
+        d.updatedAt = new Date().toISOString();
+        paint();
+        persist();
+      };
     toggle.onclick = () => {
       pending = null;
       confirm.hidden = true;
@@ -4099,8 +4153,8 @@
     if (aiCards().length || aiRows.length) result.ai = exportAiRows();
     const save = window.GETBROLLS_SAVE;
     if (save && save.url && save.token) {
-      // Servido por `gb.py serve`: as decisões vão direto para dentro do projeto,
-      // sem passar pela pasta de Downloads nem depender de a pessoa achar o arquivo.
+      // Served by `gb.py serve`: the decisions go straight into the project, without
+      // the Downloads folder and without depending on the person finding the file.
       note("Saving to the project…");
       fetch(save.url, {
         method: "POST",
@@ -4137,7 +4191,7 @@
             note("The reference save was not confirmed; it may already be in the project. Keep this draft and retry the same request; no media package was downloaded.");
             return;
           }
-          // Servidor fora do ar ou recusa: cai no download, que nunca depende dele.
+          // Server down or refusing: fall back to the download, which never depends on it.
           note("Could not save to the project; downloaded the file instead.");
           download(result);
         });
@@ -4158,7 +4212,7 @@
     a.download = "scenequarry-review.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    // O maior buraco da jornada era aqui: a página acabava e ninguém dizia pra voltar.
+    // The biggest gap in the journey was here: the page ended and nobody said to go back.
     announce(
       "Decisions saved in scenequarry-review.json (in your Downloads folder). " +
         "Return to the chat and say where you saved the file.",
@@ -4166,10 +4220,10 @@
     );
   }
   function announce(text, path) {
-    // A região viva já nasce montada e vazia junto da barra de resumo, no load: um
-    // `role="status"` inserido no DOM já preenchido costuma não ser anunciado pelo
-    // leitor de tela. Aqui só trocamos o texto, sem `setTimeout` — o anúncio vira
-    // parte do mesmo passo do export, e o teste consegue observar o resultado.
+    // The live region is mounted empty next to the summary bar on load: a
+    // `role="status"` inserted into the DOM already filled is usually not announced by
+    // screen readers. Here we only change the text, without `setTimeout`: the announcement
+    // is part of the same export step, and the test can observe the result.
     const done = document.querySelector(".export-done");
     if (!done) return;
     done.textContent = text;

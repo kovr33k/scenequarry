@@ -1,24 +1,24 @@
 ---
 name: scenequarry-status
-description: Diz em que pé está a coleta de B-rolls do projeto e qual é o próximo passo, sem alterar nada.
+description: Reports where the project's B-roll collection stands and what the next step is, without changing anything.
 ---
 
-# Onde está a coleta
+# Where the collection stands
 
-Use quando a pessoa perguntar "e aí, como está?", quando você retomar um projeto parado ou quando não souber qual é o próximo passo. O comando é **somente leitura**: não escreve nada no projeto.
+Use when the person asks "so, how is it going?", when you resume a paused project, or when you do not know the next step. The command is **read-only**: it writes nothing to the project.
 
-1. Descubra com o usuário a pasta do projeto (a que guarda `brolls/`).
+1. Find the project folder with the user (the one that holds `brolls/`).
 
-2. Rode o resumo:
+2. Run the summary:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project <projeto>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project <project>
 ```
 
-No Windows, use `python` no lugar de `python3`.
+On Windows, use `python` instead of `python3`.
 
-3. Leia o objeto `summary` do JSON. Ele traz `line` (a etapa atual), `stages` (o que já foi feito por etapa), `brief` (beats cobertos e faltando) e `do`, que é o próximo passo já pronto.
+3. Read the JSON `summary` object. It carries `line` (the current stage), `stages` (what is done per stage), `brief` (beats covered and missing) and `do`, the ready next step.
 
-4. Responda ao usuário em poucas linhas e **repasse `summary.do.for_human` sem parafrasear**: essa frase já foi escrita na língua da pessoa e já diz o que fazer. Reescrever é como o passo se perde. Se `do.command` existir, você pode executá-lo; se `do.blocking_human` for `true`, **pare e espere a pessoa** — é revisão humana, condição de uso por item ou conflito de formato, e nenhum deles se resolve sozinho.
+4. Answer the user in a few lines and **convey `summary.do.for_human` in the user's language, faithfully, without inventing**: that sentence already states what to do. Keep its meaning, its command and its order intact. If `do.command` exists, you may run it; if `do.blocking_human` is `true`, **stop and wait for the person** — it is human review, per-item use conditions or a format conflict, and none of them resolves itself.
 
-5. Não invente estado: cite apenas o que o `status` devolveu. Se ele apontar que falta `BRIEF.md`, chame `/scenequarry-brief`. Se apontar ferramenta faltando, chame `/scenequarry-setup`.
+5. Never invent state: cite only what `status` returned. If it reports a missing `BRIEF.md`, call `/scenequarry-brief`. If it reports a missing tool, call `/scenequarry-setup`.

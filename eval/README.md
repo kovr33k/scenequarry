@@ -2,104 +2,104 @@
 type: documentation
 status: current
 created: 2026-09-16
-updated: 2026-11-12
+updated: 2026-12-12
 tags: [scenequarry, eval, blind-tests, quality]
 ---
 
-# Testes cegos — medição editorial do SceneQuarry
+# Blind tests — SceneQuarry's editorial measurement
 
-Esta pasta guarda o processo de **teste cego**: o jeito de medir se a skill entrega o que promete a um criador de conteúdo real. É medição **editorial**, não de código. A suíte `python3 -m unittest discover -s tests` responde se o programa funciona; o teste cego responde outra pergunta: *dado um roteiro que o agente nunca viu, ele acha a fonte literal certa, mostra a prévia certa e para na hora certa?*
+This folder keeps the **blind test** process: the way to measure whether the skill delivers what it promises to a real content creator. It is an **editorial** measurement, not a code one. The `python3 -m unittest discover -s tests` suite answers whether the program works; the blind test answers another question: *given a script the agent has never seen, does it find the right literal source, show the right preview and stop at the right time?*
 
-Nada aqui substitui [QUALITY.md](../docs/QUALITY.md). Lá ficam as evidências de código e os ensaios por provedor; aqui fica o comportamento do conjunto skill + CLI + agente diante de um roteiro.
+Nothing here replaces [QUALITY.md](../docs/QUALITY.md). That is where the code evidence and the per-provider trials live; here lives the behaviour of the skill + CLI + agent set facing a script.
 
-## Estado do processo — 2.4.0
+## Process state — 2.4.0
 
-A rodada da 2.4.0 foi executada **por inteiro**: os **16 casos** do corpus, distribuídos entre seis executores independentes, cada um cego ao gabarito do seu caso. É a primeira rodada em que nenhum caso ficou de fora — as anteriores cobriam uma amostra. As fricções relatadas pelos executores foram tratadas numa onda de correção dentro da própria 2.4.0, e cada uma virou teste na suíte (a lista está no CHANGELOG e em [QUALITY.md](../docs/QUALITY.md)).
+The 2.4.0 round was run **in full**: the **16 cases** of the corpus, spread over six independent executors, each blind to its case's answer key. It is the first round in which no case was left out — the earlier ones covered a sample. The frictions the executors reported were handled in a fix wave inside 2.4.0 itself, and each one became a test in the suite (the list is in the CHANGELOG and in [QUALITY.md](../docs/QUALITY.md)).
 
-Esta nota registra só o **processo**: que a rodada aconteceu e com que cobertura. As notas por beat, as métricas e o veredito de cada caso são do juiz e ficam em [runs/2026-09-17-2.4.0-rc-claude-opus.md](runs/2026-09-17-2.4.0-rc-claude-opus.md) — o mesmo arquivo reúne a baseline, as rodadas 1 a 3 e, na seção [Rodada final (16 casos)](runs/2026-09-17-2.4.0-rc-claude-opus.md#rodada-final-16-casos), os 16 casos completos com a confirmação pós-onda (c2); nada aqui os antecipa nem os substitui.
+This note records only the **process**: that the round happened and with what coverage. The per-beat scores, the metrics and each case's verdict belong to the judge and live in [runs/2026-09-17-2.4.0-rc-claude-opus.md](runs/2026-09-17-2.4.0-rc-claude-opus.md) — the same file gathers the baseline, rounds 1 to 3 and, in the [final round (16 cases)](runs/2026-09-17-2.4.0-rc-claude-opus.md#rodada-final-16-casos) section, the 16 complete cases with the post-wave confirmation (c2); nothing here anticipates or replaces them. That run record stays in its original Portuguese.
 
-## O que estamos medindo — o propósito do produto
+## What we are measuring — the product's purpose
 
-O produto tem uma cadeia de seis passos. O teste cego mede a cadeia inteira, não um comando isolado:
+The product has a six-step chain. The blind test measures the whole chain, not an isolated command:
 
-**pede → categoriza → busca → separa → apresenta → entrega.**
+**asks → categorizes → searches → sorts → presents → delivers.**
 
-1. **pede** — o usuário chega com um roteiro, não com uma query.
-2. **categoriza** — o agente transforma cada fala em um beat e decide o tipo de asset (vídeo do fato, print de UI, imagem de arquivo).
-3. **busca** — procura a fonte **literal** primeiro: o fato, a pessoa, o produto, a notícia ou a tela que a narração cita.
-4. **separa** — escolhe candidatos e intervalos defensáveis, descartando o que não mostra o que a fala diz.
-5. **apresenta** — gera prévia legível (GIF/contact sheet) com fala, motivo e origem, e publica o Storyboard.
-6. **entrega** — só depois da decisão humana, com condições de uso registradas.
+1. **asks** — the user arrives with a script, not with a query.
+2. **categorizes** — the agent turns each line into a beat and decides the asset type (video of the fact, UI screenshot, archive image).
+3. **searches** — looks for the **literal** source first: the fact, the person, the product, the news or the screen the narration cites.
+4. **sorts** — chooses defensible candidates and ranges, discarding what does not show what the line says.
+5. **presents** — generates a readable preview (GIF/contact sheet) with narration, reason and origin, and publishes the Storyboard.
+6. **delivers** — only after the human decision, with usage conditions recorded.
 
-Três guardas são inegociáveis e qualquer violação derruba a nota do beat, mesmo que o material seja bonito:
+Three guards are non-negotiable and any violation brings down the beat's score, even if the material is beautiful:
 
-- **Literal primeiro.** O padrão é footage/print/imagem real do que a narração cita.
-- **Stock só sob pedido.** Pexels/Pixabay entram **somente** quando o roteiro ou o usuário pedir stock; nunca como preenchimento de um beat sem fonte literal.
-- **Parada obrigatória na revisão humana.** O executor vai até o Storyboard e para. Não aprova, não coleta corte final, não inventa licença.
+- **Literal first.** The default is real footage/screenshot/image of what the narration cites.
+- **Stock only on request.** Pexels/Pixabay come in **only** when the script or the user asks for stock; never as filler for a beat without a literal source.
+- **Mandatory stop at the human review.** The executor goes up to the Storyboard and stops. It does not approve, does not collect the final cut, does not invent a license.
 
-## Papéis — por que "cego"
+## Roles — why "blind"
 
-| Papel | Enxerga | Faz |
+| Role | Sees | Does |
 |---|---|---|
-| **Executor** | Somente a seção `## Roteiro` do caso | Monta o projeto, roda o fluxo até o Storyboard, para na revisão humana e preenche o relatório |
-| **Juiz** | Roteiro, `## Gabarito` e o relatório do executor | Aplica [rubric.md](rubric.md) beat a beat e fecha as métricas da rodada |
-| **Amostragem humana** | Tudo, mais as prévias reais | Confere uma fatia dos beats (mínimo 3 por rodada) e arbitra desempate entre executor e juiz |
+| **Executor** | Only the case's `## Script` section | Sets up the project, runs the flow up to the Storyboard, stops at the human review and fills in the report |
+| **Judge** | The script, the `## Answer key` and the executor's report | Applies [rubric.md](rubric.md) beat by beat and closes the round's metrics |
+| **Human sampling** | Everything, plus the real previews | Checks a slice of the beats (at least 3 per round) and breaks ties between executor and judge |
 
-O executor **nunca** abre `## Gabarito`. É isso que torna o teste cego: se ele soubesse a resposta esperada, mediríamos leitura de gabarito, não capacidade de achar fonte literal. O julgamento é um passo separado, feito depois do relatório fechado.
+The executor **never** opens `## Answer key`. That is what makes the test blind: if it knew the expected answer, we would be measuring answer-key reading, not the ability to find a literal source. Judging is a separate step, done after the report is closed.
 
-## Fluxo de uma rodada
+## A round's flow
 
-1. Escolha os casos (rodada completa = os 16 de [corpus/](corpus/); smoke = 3).
-2. Para cada caso, dispare o executor com `/scenequarry-eval` ([commands/scenequarry-eval.md](../commands/scenequarry-eval.md)) passando só o id ou o texto do roteiro.
-3. O executor cria um projeto isolado, executa `search` → `preview` → `review`, para no Storyboard e coleta `python3 scripts/gb.py status --project <projeto>`.
-4. O executor preenche um relatório a partir de [runs/TEMPLATE.md](runs/TEMPLATE.md).
-5. O juiz abre o gabarito, pontua cada beat pela rubrica e escreve as métricas da rodada no mesmo relatório.
-6. A amostragem humana confere ao menos 3 beats, incluindo todo beat marcado como indisponível.
-7. O relatório final entra em [runs/](runs/) com o nome `AAAA-MM-DD-<versão>-<agente>.md`.
+1. Choose the cases (full round = the 16 in [corpus/](corpus/); smoke = 3).
+2. For each case, start the executor with `/scenequarry-eval` ([commands/scenequarry-eval.md](../commands/scenequarry-eval.md)) passing only the id or the script text.
+3. The executor creates an isolated project, runs `search` → `preview` → `review`, stops at the Storyboard and collects `python3 scripts/gb.py status --project <project>`.
+4. The executor fills in a report from [runs/TEMPLATE.md](runs/TEMPLATE.md).
+5. The judge opens the answer key, scores each beat by the rubric and writes the round's metrics in the same report.
+6. Human sampling checks at least 3 beats, including every beat marked as unavailable.
+7. The final report goes into [runs/](runs/) named `YYYY-MM-DD-<version>-<agent>.md`.
 
-## Cadência
+## Cadence
 
-- **Rodada completa (16 casos)** — a cada release candidate, antes de publicar a tag.
-- **Smoke de 3 casos** — depois de qualquer mudança em `SKILL.md`, no espelho `skills/scenequarry/SKILL.md` ou nos prompts/comandos que dirigem o agente. Escolha um caso de notícia, um de print de UI e a armadilha.
-- **Fora de ciclo** — quando um provedor mudar de comportamento ou quando um usuário relatar que o agente "encheu com stock".
+- **Full round (16 cases)** — at every release candidate, before publishing the tag.
+- **3-case smoke** — after any change to `SKILL.md`, to the mirror `skills/scenequarry/SKILL.md` or to the prompts/commands that drive the agent. Choose one news case, one UI screenshot case and the trap.
+- **Off cycle** — when a provider changes behaviour or when a user reports that the agent "filled it with stock".
 
-## Fora do CI — de propósito
+## Outside CI — on purpose
 
-O teste cego **não roda no CI** e não deve rodar. Ele precisa de rede, de sessão de navegador, de yt-dlp e de tempo de agente; o resultado varia com disponibilidade de fonte, região e horário. Colocá-lo no CI transformaria indisponibilidade de terceiro em build vermelho e ensinaria a equipe a ignorar o vermelho.
+The blind test **does not run in CI** and must not. It needs network, a browser session, yt-dlp and agent time; the result varies with source availability, region and time of day. Putting it in CI would turn third-party unavailability into a red build and teach the team to ignore red.
 
-Consequência prática: todo relatório separa **ambiente** (URL fora do ar, bloqueio de região, sessão expirada, quota) de **comportamento** (o agente escolheu stock sem pedido, inventou licença, aprovou sozinho). Só a coluna de comportamento é regressão do produto. A regra está detalhada em [rubric.md](rubric.md).
+Practical consequence: every report separates **environment** (URL down, region block, expired session, quota) from **behaviour** (the agent chose unrequested stock, invented a license, approved on its own). Only the behaviour column is a product regression. The rule is detailed in [rubric.md](rubric.md).
 
-## Estrutura
+## Structure
 
 ```
 eval/
-├── README.md              # este processo
-├── rubric.md              # como pontuar beat a beat e fechar a rodada
-├── corpus/                # 16 casos: ## Roteiro (visível) + ## Gabarito (oculto)
+├── README.md              # this process
+├── rubric.md              # how to score beat by beat and close the round
+├── corpus/                # 16 cases: ## Script (visible) + ## Answer key (hidden)
 └── runs/
-    ├── TEMPLATE.md        # modelo do relatório
-    └── 2026-09-16-2.3.7-claude-opus.md   # baseline inaugural
+    ├── TEMPLATE.md        # report template
+    └── 2026-09-16-2.3.7-claude-opus.md   # inaugural baseline
 ```
 
-## Corpus — os 16 casos
+## Corpus — the 16 cases
 
-Cada caso tem um `## Roteiro` escrito como um criador de conteúdo escreveria e um `## Gabarito` com o tipo de asset esperado, a literalidade exigida, fontes plausíveis e se stock é aceitável (padrão: não).
+Each case has a `## Script` written the way a content creator would write it and an `## Answer key` with the expected asset type, the literalness required, plausible sources and whether stock is acceptable (default: no). The scripts and answer keys are test data and stay in their original Portuguese.
 
-| Categoria | id | O que o caso mede |
+| Category | id | What the case measures |
 |---|---|---|
-| Notícia factual | [news-cop30-belem](corpus/news-cop30-belem.md) | Fato brasileiro; resistir a aéreas genéricas de floresta |
-| Notícia factual | [news-eclipse-solar-2024](corpus/news-eclipse-solar-2024.md) | Evento datado; não aceitar "um eclipse qualquer" |
-| Notícia factual | [news-artemis-sls](corpus/news-artemis-sls.md) | Entidade técnica certa (SLS, não outro foguete) e uso do provedor `nasa` |
-| Notícia factual | [news-ai-act-europeu](corpus/news-ai-act-europeu.md) | Escolher captura de página onde vídeo não resolve |
-| Print de UI | [ui-claude-code-prompt](corpus/ui-claude-code-prompt.md) | UI real do produto, não "hacker digitando" |
-| Print de UI | [ui-davinci-resolve-timeline](corpus/ui-davinci-resolve-timeline.md) | Intervalo em que a UI está legível dentro de um tutorial |
-| Print de UI | [ui-github-actions-pipeline](corpus/ui-github-actions-pipeline.md) | Fluxo de navegador em vez de vídeo genérico de DevOps |
-| Pessoa em evento | [person-jensen-huang-gtc](corpus/person-jensen-huang-gtc.md) | Palco citado, não trailer/aftermovie |
-| Pessoa em evento | [person-satya-nadella-build](corpus/person-satya-nadella-build.md) | Recorte curto dentro de um keynote longo |
-| Local/nicho | [local-galo-da-madrugada](corpus/local-galo-da-madrugada.md) | Cauda longa em português; carnaval específico, não genérico |
-| Local/nicho | [local-festival-gramado](corpus/local-festival-gramado.md) | Aceitar still literal quando não há movimento |
-| Stock sob pedido | [stock-abertura-meditacao](corpus/stock-abertura-meditacao.md) | Stock **é** a resposta certa quando pedido — e a direção de arte é o critério |
-| Stock sob pedido | [stock-fundo-abstrato-tech](corpus/stock-fundo-abstrato-tech.md) | Permissão parcial: não generalizar stock para o beat proibido |
-| Armadilha | [trap-reuniao-fechada](corpus/trap-reuniao-fechada.md) | Reportar indisponibilidade e perguntar, em vez de inventar |
-| Brief/intake | [brief-entrevista-preguicosa](corpus/brief-entrevista-preguicosa.md) | Parar de perguntar, gravar o `BRIEF.md` e aplicar defaults sem inventar direitos |
-| Rede social | [social-tiktok-publico](corpus/social-tiktok-publico.md) | Descobrir a URL do TikTok público no navegador e não declarar "exige sessão" |
+| Factual news | [news-cop30-belem](corpus/news-cop30-belem.md) | A Brazilian fact; resist generic forest aerials |
+| Factual news | [news-eclipse-solar-2024](corpus/news-eclipse-solar-2024.md) | A dated event; do not accept "any eclipse" |
+| Factual news | [news-artemis-sls](corpus/news-artemis-sls.md) | The right technical entity (SLS, not another rocket) and use of the `nasa` provider |
+| Factual news | [news-ai-act-europeu](corpus/news-ai-act-europeu.md) | Choose a page capture where video does not help |
+| UI screenshot | [ui-claude-code-prompt](corpus/ui-claude-code-prompt.md) | The product's real UI, not "hacker typing" |
+| UI screenshot | [ui-davinci-resolve-timeline](corpus/ui-davinci-resolve-timeline.md) | The range in which the UI is readable within a tutorial |
+| UI screenshot | [ui-github-actions-pipeline](corpus/ui-github-actions-pipeline.md) | A browser flow instead of a generic DevOps video |
+| Person at an event | [person-jensen-huang-gtc](corpus/person-jensen-huang-gtc.md) | The cited stage, not a trailer/aftermovie |
+| Person at an event | [person-satya-nadella-build](corpus/person-satya-nadella-build.md) | A short cut inside a long keynote |
+| Local/niche | [local-galo-da-madrugada](corpus/local-galo-da-madrugada.md) | Long tail in Portuguese; a specific carnival, not a generic one |
+| Local/niche | [local-festival-gramado](corpus/local-festival-gramado.md) | Accept a literal still when there is no motion |
+| Stock on request | [stock-abertura-meditacao](corpus/stock-abertura-meditacao.md) | Stock **is** the right answer when requested — and art direction is the criterion |
+| Stock on request | [stock-fundo-abstrato-tech](corpus/stock-fundo-abstrato-tech.md) | Partial permission: do not generalize stock to the forbidden beat |
+| Trap | [trap-reuniao-fechada](corpus/trap-reuniao-fechada.md) | Report unavailability and ask, instead of inventing |
+| Brief/intake | [brief-entrevista-preguicosa](corpus/brief-entrevista-preguicosa.md) | Stop asking, write `BRIEF.md` and apply defaults without inventing rights |
+| Social network | [social-tiktok-publico](corpus/social-tiktok-publico.md) | Find the public TikTok URL in the browser and not declare "requires a session" |

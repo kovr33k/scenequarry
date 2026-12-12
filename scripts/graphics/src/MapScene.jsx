@@ -7,8 +7,19 @@ const polygonPath = (polygon, project) => polygon.map(ring => ring.map((point, i
 const path = (geometry, project) => (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates).map(p => polygonPath(p, project)).join(" ");
 const labelLines = label => label.match(/.{1,25}(?:\s|$)|.{1,25}/g).map(line => line.trim());
 
-export const MapScene = ({scene, claim_status, timing_basis, sound_cues = [], background = null}) => {
+// English fallback; a render in another language passes its strings as screen_text.
+const SCREEN_TEXT_EN = {
+  map_eyebrow: "GEOGRAPHY",
+  map_synthetic: "Synthetic geography",
+  map_sourced: "Selected source geometry; treatments follow saved evidence",
+  map_projection: "Equirectangular framing, not an area measurement.",
+  map_legend: "Solid: selected geography / recognized border · Dashed amber: claim · Hollow marker: illustration, not a real site",
+  estimated_draft: "Estimated draft · no narration timing",
+};
+
+export const MapScene = ({scene, claim_status, timing_basis, sound_cues = [], background = null, screen_text = null}) => {
   const frame = useCurrentFrame();
+  const text = {...SCREEN_TEXT_EN, ...(screen_text || {})};
   const {durationInFrames} = useVideoConfig();
   const movement = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [0, 1], {extrapolateLeft: "clamp", extrapolateRight: "clamp"});
   const box = scene.bounds.map((n, i) => n + (scene.focus[i] - n) * movement);
@@ -17,7 +28,7 @@ export const MapScene = ({scene, claim_status, timing_basis, sound_cues = [], ba
   return <div style={{width: "100%", height: "100%", background: "#16130f", color: "#e6dccb", fontFamily: '"IBM Plex Sans", sans-serif'}}>
     <GraphicsBackground background={background} /><GraphicsAudio sound_cues={sound_cues} />
     <div style={{position: "absolute", inset: "76px 120px"}}>
-      <p style={{fontSize: 28, color: "#b8874a", letterSpacing: 4}}>GEOGRAPHY</p>
+      <p style={{fontSize: 28, color: "#b8874a", letterSpacing: 4}}>{text.map_eyebrow}</p>
       <h1 style={{fontSize: scene.title.length > 90 ? 30 : scene.title.length > 65 ? 42 : 58, lineHeight: 1.12, height: 110, overflowWrap: "anywhere", margin: "0 0 22px"}}>{scene.title}</h1>
       <svg width="1680" height="660" viewBox="0 0 1680 660" style={{background: "#1c1813", border: "1px solid #554534"}}>
         {scene.layers.map((layer, i) => {
@@ -37,11 +48,11 @@ export const MapScene = ({scene, claim_status, timing_basis, sound_cues = [], ba
           </g>;
         })}
         <g transform="translate(36 612)" fontSize="22" fill="#baaf9c">
-          <text>Solid: selected geography / recognized border · Dashed amber: claim · Hollow marker: illustration, not a real site</text>
+          <text>{text.map_legend}</text>
         </g>
       </svg>
-      <p style={{fontSize: 22, lineHeight: 1.3, color: "#b8874a"}}>{scene.caption} · {claim_status === "synthetic" ? "Synthetic geography" : "Selected source geometry; treatments follow saved evidence"} · Equirectangular framing, not an area measurement.</p>
+      <p style={{fontSize: 22, lineHeight: 1.3, color: "#b8874a"}}>{scene.caption} · {claim_status === "synthetic" ? text.map_synthetic : text.map_sourced} · {text.map_projection}</p>
     </div>
-    {timing_basis === "estimated" ? <div style={{position: "absolute", top: 28, right: 120, fontSize: 22, color: "#e7b66b"}}>Estimated draft · no narration timing</div> : null}
+    {timing_basis === "estimated" ? <div style={{position: "absolute", top: 28, right: 120, fontSize: 22, color: "#e7b66b"}}>{text.estimated_draft}</div> : null}
   </div>;
 };

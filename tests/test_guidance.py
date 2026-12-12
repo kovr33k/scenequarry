@@ -1,4 +1,4 @@
-"""Próximo passo humano: toda sugestão da escada é um comando que a CLI aceita."""
+"""Human next step: every suggestion of the ladder is a command the CLI accepts."""
 
 import json
 import shlex
@@ -9,16 +9,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _media import synth_video
 from _paths import CLI
 
 from getbrolls.cli import build_parser
 from getbrolls.guidance import STEPS, command_for, next_action
 
-# O comando repassa o `--project` como recebeu, sem resolver links simbólicos: assim
-# `do.command` e o `project` do relatório falam do mesmo caminho.
+# The command passes `--project` on as received, without resolving symbolic links, so
+# `do.command` and the report's `project` name the same path.
 PROJECT = "/tmp/projeto-do-video"
 ABSOLUTE = PROJECT
 
@@ -40,7 +40,7 @@ def full(**counts):
     return {**base_state()["counts"], **counts}
 
 
-# Um estado por degrau da escada, do topo para a base.
+# One state per step of the ladder, from top to bottom.
 LADDER_STATES = {
     "init-brief": base_state(brief=None),
     "brief-invalid": base_state(brief={"error": 'O beat "abertura" repetiu o id.'}),
@@ -95,19 +95,19 @@ class Guidance(unittest.TestCase):
 
     def test_placeholders_stay_uppercase_when_only_the_human_knows(self):
         action = next_action(LADDER_STATES["approve"])
-        self.assertIn("--by NOME", action["command"])
+        self.assertIn("--by NAME", action["command"])
         self.assertIn("--channel chat", action["command"])
-        self.assertIn("FRASE", action["command"])
+        self.assertIn("EXACT SENTENCE", action["command"])
 
     def test_board_url_only_when_the_server_is_up(self):
         self.assertIsNone(next_action(LADDER_STATES["approve"])["url"])
-        # Página gerada, servidor parado: não há porta para prometer.
+        # Page generated, server stopped: there is no port to promise.
         page = dict(LADDER_STATES["approve"], review_page=True)
         action = next_action(page)
         self.assertIsNone(action["url"])
         self.assertIn("serve --background", action["for_human"])
         self.assertNotIn("127.0.0.1", action["for_human"])
-        # Servidor no ar: vale a porta que ele gravou, não a padrão.
+        # Server running: the port it recorded counts, not the default one.
         live = dict(page, board_url="http://127.0.0.1:57114/review.html")
         action = next_action(live)
         self.assertEqual("http://127.0.0.1:57114/review.html", action["url"])
@@ -139,7 +139,7 @@ class Guidance(unittest.TestCase):
         action = next_action(state)
         self.assertEqual("search", action["step"])
         self.assertIn("Formato do brief", action["for_human"])
-        # Com algo já aprovado, o mesmo conflito vira o degrau de formato.
+        # With something already approved, the same conflict becomes the format step.
         decided = dict(state, counts=full(candidates=2, previews=2, approved=2))
         self.assertEqual("format", next_action(decided)["step"])
 
@@ -156,9 +156,9 @@ class Guidance(unittest.TestCase):
         self.assertEqual("inspect", action["step"])
         self.assertIn("inspect --project", action["command"])
         self.assertIn("youtube:abc", action["command"])
-        self.assertIn("--query NARRACAO_OU_ALVO", action["command"])
+        self.assertIn("--query NARRATION_OR_TARGET", action["command"])
         self.assertFalse(action["blocking_human"])
-        # Com a duração conhecida, a escada volta ao degrau da prévia.
+        # Once the duration is known, the ladder returns to the preview step.
         known = dict(LADDER_STATES["inspect"], duration_unknown=0)
         self.assertEqual("preview", next_action(known)["step"])
 
@@ -196,7 +196,7 @@ class Guidance(unittest.TestCase):
 
 
 class SuggestedCommandRuns(unittest.TestCase):
-    """O comando do degrau não pode só parsear: ele tem que rodar de verdade."""
+    """The step's command must not merely parse: it has to really run."""
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
     def test_preview_rung_command_runs_on_a_local_candidate(self):
@@ -224,24 +224,24 @@ class SuggestedCommandRuns(unittest.TestCase):
                 encoding="utf-8",
                 check=False,
             )
-            # TypeError de --start/--end None sairia como INTERNAL_ERROR (saída 3).
+            # A TypeError from --start/--end None would come out as INTERNAL_ERROR (exit 3).
             self.assertEqual(0, done.returncode, done.stdout + done.stderr)
             self.assertNotIn("TypeError", done.stdout + done.stderr)
             self.assertTrue(json.loads(done.stdout)["preview"].get("contact_sheet_path"))
 
 
 class BoardRoute(unittest.TestCase):
-    """#44: com o Storyboard gerado, o degrau da decisão humana abre o board sozinho."""
+    """#44: once the Storyboard exists, the human decision step opens the board by itself."""
 
     def test_the_board_route_lives_in_the_phrase_and_the_command_still_approves(self):
-        """Degrau e comando nomeiam a mesma ação; o board entra pela frase e pela url."""
+        """Step and command name the same action; the board comes in through the sentence and the url."""
         state = dict(LADDER_STATES["approve"], review_page=True)
         action = next_action(state)
         self.assertEqual("approve", action["step"])
         self.assertIn(" approve --project", action["command"])
         self.assertNotIn(" serve ", action["command"])
         self.assertIn("serve --background", action["for_human"])
-        # Sem servidor no ar, o endereço quem imprime é o próprio `serve`.
+        # With no server running, `serve` itself prints the address.
         self.assertIsNone(action["url"])
         self.assertTrue(action["blocking_human"])
         parsed = build_parser().parse_args(shlex.split(action["command"])[2:])
@@ -273,18 +273,18 @@ class DeliveryRung(unittest.TestCase):
         self.assertEqual("done", next_action(LADDER_STATES["done"])["step"])
 
 
-# `summary.next` (escada de `status`) e `summary.do.step` (escada de `guidance`) são
-# duas leituras do mesmo estado: se divergirem, a pessoa ouve dois próximos passos.
+# `summary.next` (the `status` ladder) and `summary.do.step` (the `guidance` ladder) are
+# two readings of the same state: if they diverge, the person hears two next steps.
 LADDER_PHRASES = {
-    "search": "registre fontes",
-    "inspect": "sem quadro",
-    "preview": "sem quadro",
-    "approve": "decisão humana",
+    "search": "register sources",
+    "inspect": "no frame",
+    "preview": "no frame",
+    "approve": "human decision",
     "permit": "permit",
     "fetch": "fetch",
     "verify": "verify",
     "deliver": "deliver",
-    "done": "completo",
+    "done": "complete",
 }
 
 
@@ -294,7 +294,7 @@ class SameLadder(unittest.TestCase):
 
         for step, state in LADDER_STATES.items():
             if step not in LADDER_PHRASES:
-                # Degraus do brief/formato não têm par na escada de contagens.
+                # The brief/format steps have no counterpart in the count ladder.
                 continue
             with self.subTest(step=step):
                 counts = dict(state["counts"])
@@ -314,7 +314,7 @@ class SameLadder(unittest.TestCase):
 
         counts = {**full(candidates=3, previews=3, approved=3, permitted=3, delivered=3, verified=3)}
         counts.update(pending=0, rejected=0)
-        self.assertIn("completo", status_next(counts, 0, pending_preview=0, undelivered=0))
+        self.assertIn("complete", status_next(counts, 0, pending_preview=0, undelivered=0))
 
     def test_verified_files_still_outside_entrega_are_named_by_next_too(self):
         from getbrolls.commands import status_next
@@ -328,11 +328,11 @@ class SameLadder(unittest.TestCase):
 
         counts = {**full(candidates=4, previews=3, approved=3, permitted=3, delivered=3, verified=3)}
         counts.update(pending=0, rejected=1)
-        self.assertIn("completo", status_next(counts, 0, pending_preview=0, undelivered=0))
+        self.assertIn("complete", status_next(counts, 0, pending_preview=0, undelivered=0))
 
 
 class HumanStateWinsOverAgentDraft(unittest.TestCase):
-    """Fricção 1 da rodada 2: com a entrega pronta, o degrau apontava um descarte."""
+    """Friction 1 of round 2: with the delivery ready, the step pointed at a discard."""
 
     def _delivered(self, **extra):
         counts = full(candidates=16, previews=3, approved=2, permitted=2, delivered=2, verified=2)
@@ -341,14 +341,14 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
         return base_state(counts=counts, undelivered=0, **extra)
 
     def test_a_finished_flow_says_so_even_with_candidates_left_without_a_preview(self):
-        # 13 candidatos sem prévia continuam no manifesto; nenhum deles é o próximo passo.
+        # 13 candidates without a preview remain in the manifest; none of them is the next step.
         action = next_action(self._delivered(pending_preview=13, duration_unknown=5, inspect_candidate="youtube:x"))
         self.assertEqual("done", action["step"])
         self.assertIsNone(action["command"])
-        self.assertIn("Fluxo completo", action["for_human"])
-        self.assertIn("13 candidatos sem decisão", action["for_human"])
+        self.assertIn("Flow complete", action["for_human"])
+        self.assertIn("13 candidates are left without a decision", action["for_human"])
         self.assertIn("reject", action["for_human"])
-        self.assertNotIn("prévia dos candidatos", action["for_human"])
+        self.assertNotIn("preview of the candidates", action["for_human"])
         self.assertFalse(action["blocking_human"])
 
     def test_the_same_finished_flow_reads_the_same_in_status_next(self):
@@ -356,20 +356,20 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
 
         counts = self._delivered()["counts"]
         phrase = status_next(counts, 0, pending_preview=13, undelivered=0)
-        self.assertIn("Fluxo completo", phrase)
-        self.assertIn("13 candidatos sem decisão", phrase)
+        self.assertIn("Flow complete", phrase)
+        self.assertIn("13 candidates are left without a decision", phrase)
 
     def test_a_decision_still_pending_is_never_called_a_finished_flow(self):
-        """A parada obrigatória da revisão não pode virar aparte de "sobraram"."""
+        """The mandatory review stop must not become a "left over" aside."""
         counts = full(candidates=5, previews=5, approved=2, permitted=2, delivered=2, verified=2)
         counts["pending"] = 3
         state = base_state(counts=counts, undelivered=0)
         action = next_action(state)
         self.assertEqual("approve", action["step"])
         self.assertTrue(action["blocking_human"])
-        self.assertNotIn("Fluxo completo", action["for_human"])
-        self.assertNotIn("sem decisão", action["for_human"])
-        # E com as três decididas, aí sim o fluxo fecha.
+        self.assertNotIn("Flow complete", action["for_human"])
+        self.assertNotIn("without a decision", action["for_human"])
+        # And with all three decided, the flow does close.
         decided = full(candidates=5, previews=5, approved=5, permitted=5, delivered=5, verified=5)
         decided["pending"] = 0
         self.assertEqual("done", next_action(base_state(counts=decided, undelivered=0))["step"])
@@ -380,11 +380,11 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
         counts = full(candidates=5, previews=5, approved=2, permitted=2, delivered=2, verified=2)
         counts.update(pending=3, rejected=0)
         phrase = status_next(counts, 0, pending_preview=0, undelivered=0)
-        self.assertIn("decisão humana", phrase)
-        self.assertNotIn("Fluxo completo", phrase)
+        self.assertIn("human decision", phrase)
+        self.assertNotIn("Flow complete", phrase)
 
     def test_an_item_with_a_preview_and_no_decision_is_not_a_leftover(self):
-        """ "Sobraram N" conta só candidato sem prévia: com prévia, é decisão pendente."""
+        """ "N left over" counts only candidates without a preview: with one, it is a pending decision."""
         from getbrolls.guidance import leftovers
 
         counts = full(candidates=10, previews=5, approved=2, permitted=2, delivered=2, verified=2)
@@ -411,12 +411,12 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
         counts = full(candidates=8, previews=3)
         counts.update(pending=3, rejected=0)
         phrase = status_next(counts, 0, pending_preview=5, undelivered=0)
-        self.assertIn("decisão humana", phrase)
-        self.assertNotIn("Gere prévias", phrase)
+        self.assertIn("human decision", phrase)
+        self.assertNotIn("Generate previews", phrase)
 
 
 class HumanDecisionOutranksAgentWork(unittest.TestCase):
-    """Prévia esperando decisão ganha de qualquer degrau de trabalho do agente."""
+    """A preview awaiting a decision beats any step of agent work."""
 
     def _pending_with_missing_beats(self):
         return base_state(
@@ -436,7 +436,7 @@ class HumanDecisionOutranksAgentWork(unittest.TestCase):
         action = next_action(self._pending_with_missing_beats())
         self.assertEqual("approve", action["step"])
         self.assertTrue(action["blocking_human"])
-        self.assertIn("5 item(ns)", action["why"])
+        self.assertIn("5 item(s)", action["why"])
         self.assertNotIn("abertura", action["for_human"])
 
     def test_no_search_inspect_or_preview_rung_wins_while_a_human_owes_a_decision(self):
@@ -458,7 +458,7 @@ class HumanDecisionOutranksAgentWork(unittest.TestCase):
         self.assertEqual("brief-search", next_action(state)["step"])
 
     def test_status_ladder_and_status_next_agree_with_the_guidance_rung(self):
-        """`summary.next` e `summary.do` não podem nomear etapas diferentes."""
+        """`summary.next` and `summary.do` must not name different stages."""
         from getbrolls.commands import STATUS_LADDER, status_next
 
         counts = {
@@ -472,9 +472,9 @@ class HumanDecisionOutranksAgentWork(unittest.TestCase):
             "verified": 0,
         }
         line = status_next(counts, 0, pending_preview=1, undelivered=0)
-        self.assertIn("decisão", line)
-        # A escada bruta só é consultada depois da decisão humana: o degrau de busca
-        # dela jamais pode responder por um projeto com prévia na mesa.
+        self.assertIn("decision", line)
+        # The raw ladder is only consulted after the human decision: its search step
+        # may never answer for a project with a preview on the table.
         ladder = next(
             step for matches, step in STATUS_LADDER if matches({**counts, "pending_preview": 1, "undelivered": 0})
         )
@@ -492,10 +492,10 @@ class MissingBeatPhrasing(unittest.TestCase):
                 "conflicts": [],
             }
         )
-        self.assertIn("vou buscar por ele", next_action(state)["for_human"])
+        self.assertIn("I will search for it", next_action(state)["for_human"])
 
     def test_a_beat_with_no_literal_target_asks_the_person_instead_of_promising_footage(self):
-        """A guarda literal proíbe preencher com material aproximado; a frase precisa combinar."""
+        """The literal guard forbids filling in with approximate material; the sentence must agree."""
         state = base_state(
             brief={
                 "beats": 1,
@@ -513,9 +513,9 @@ class MissingBeatPhrasing(unittest.TestCase):
         )
         phrase = next_action(state)["for_human"]
         self.assertIn("sem-palco", phrase)
-        self.assertNotIn("vou buscar por ele", phrase)
-        self.assertIn("seu próprio material", phrase)
-        self.assertIn("sem fonte", phrase)
+        self.assertNotIn("I will search for it", phrase)
+        self.assertIn("your own material", phrase)
+        self.assertIn("no source", phrase)
 
 
 if __name__ == "__main__":

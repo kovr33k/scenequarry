@@ -1,4 +1,4 @@
-"""Issue #32: `gb.py serve` sobe um servidor local só-leitura para brolls/review.html."""
+"""Issue #32: `gb.py serve` starts a local read-only server for brolls/review.html."""
 
 import json
 import sys
@@ -11,9 +11,9 @@ import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
 import _isolation
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import serve
 
@@ -60,7 +60,7 @@ class ServeStartTests(unittest.TestCase):
     def test_get_outside_served_directory_is_404(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project_with_review(Path(tmp))
-            # Um arquivo fora de brolls/ nunca deve ser alcançável pelo servidor.
+            # A file outside brolls/ must never be reachable through the server.
             (root / "secret.txt").write_text("nope", encoding="utf-8")
             server, port = serve.start(root, port=0)
             with self._running(server):
@@ -112,7 +112,7 @@ class ServeMissingStoryboardEnvelopeTests(unittest.TestCase):
 
 
 class SaveEndpointTests(unittest.TestCase):
-    """#44: a página salva as decisões direto no projeto, sem passar pela pasta de Downloads."""
+    """#44: the page saves decisions straight into the project, without the Downloads folder."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -182,7 +182,7 @@ class SaveEndpointTests(unittest.TestCase):
             self.assertFalse((root / "brolls" / "reviews").exists())
 
     def test_an_uninitialised_token_refuses_instead_of_matching_the_empty_string(self):
-        """`save_token=""` fazia `compare_digest("", "")` valer: fail-open, não fail-closed."""
+        """`save_token=""` made `compare_digest("", "")` pass: fail-open, not fail-closed."""
         self.assertIsNone(serve._ExclusiveServer.save_token)
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
@@ -223,7 +223,7 @@ class SaveEndpointTests(unittest.TestCase):
 
 
 def _serve_log(root):
-    """O log do servidor de fundo, para a falha dizer o que o filho reclamou."""
+    """The background server's log, so that the failure says what the child complained about."""
     log = Path(root) / "brolls" / serve.LOG_FILE
     if not log.is_file():
         return f"(sem {log})"
@@ -231,15 +231,15 @@ def _serve_log(root):
 
 
 def _start_background(test, root):
-    """`start_background` com o log do filho anexado quando ele não sobe."""
+    """`start_background` with the child's log attached when it does not come up."""
     try:
         return serve.start_background(root, port=0)
-    except ValueError as exc:  # pragma: no cover - só quando o CI falha
+    except ValueError as exc:  # pragma: no cover - only when CI fails
         raise test.failureException(f"{exc}\n\n{_serve_log(root)}") from exc
 
 
 class BackgroundServeTests(unittest.TestCase):
-    """`serve --background` roda igual no Windows: subprocesso solto + PID em arquivo."""
+    """`serve --background` runs the same on Windows: detached subprocess + PID in a file."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -287,7 +287,7 @@ class BackgroundServeTests(unittest.TestCase):
 
 
 class ServerIdentityTests(unittest.TestCase):
-    """#44 (revisão): PID sozinho não prova nada — o servidor precisa se identificar."""
+    """#44 (review): a PID alone proves nothing; the server has to identify itself."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -301,8 +301,8 @@ class ServerIdentityTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
-            # Um processo vivo qualquer, que não é o nosso servidor: o PID existe,
-            # mas ninguém responde ao ping com a nossa sessão.
+            # Some live process that is not our server: the PID exists,
+            # but nobody answers the ping with our session.
             innocent = _subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
             try:
                 (root / "brolls" / ".serve.pid").write_text(
@@ -364,7 +364,7 @@ class ServerIdentityTests(unittest.TestCase):
 
 
 class RebindingTests(unittest.TestCase):
-    """Um nome que resolve para 127.0.0.1 continua sendo outra origem."""
+    """A name that resolves to 127.0.0.1 is still another origin."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -473,7 +473,7 @@ class SaveWriteHardeningTests(unittest.TestCase):
 
 
 class LogRotationTests(unittest.TestCase):
-    """O log da rodada anterior não pode sumir nem crescer sem teto."""
+    """The previous run's log must neither vanish nor grow without limit."""
 
     def test_the_previous_log_is_kept_in_serve_log_1_on_start(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -494,7 +494,7 @@ class LogRotationTests(unittest.TestCase):
             serve._rotate_log(log)
             kept = (brolls / serve.LOG_ROTATE_FILE).read_bytes()
             self.assertEqual(serve.LOG_KEEP_BYTES, len(kept))
-            # O fim do log é o que interessa: é onde está o erro.
+            # The end of the log is what matters: the error is there.
             self.assertTrue(kept.endswith(b"FIM"))
 
     def test_a_missing_or_empty_log_rotates_to_nothing(self):
@@ -510,11 +510,11 @@ class LogRotationTests(unittest.TestCase):
 
 
 class SlowButAliveServerTests(unittest.TestCase):
-    """Um servidor vivo e lento não pode ser tratado como PID podre e ficar órfão.
+    """A live but slow server must not be treated as a stale PID and left orphaned.
 
-    O teto de 0,25 s existe para o `status`, que só lê. Quem vai agir sobre o
-    processo — `stop()` e `start_background()` — paga 1,0 s: classificar como morto
-    um servidor que estava só ocupado apagaria o PID file sem nunca mandar o SIGTERM.
+    The 0.25 s limit exists for `status`, which only reads. Whoever will act on the
+    process, `stop()` and `start_background()`, pays 1.0 s: classifying a merely busy
+    server as dead would delete the PID file without ever sending the SIGTERM.
     """
 
     def _project(self, root):
@@ -524,12 +524,12 @@ class SlowButAliveServerTests(unittest.TestCase):
         return root
 
     def slow_ping(self, answers_after=0.5):
-        """Ping de um servidor que só responde depois de `answers_after` segundos."""
+        """Ping of a server that only answers after `answers_after` seconds."""
         real = serve._ping
 
         def ping(port, session, timeout=1.0):
             time.sleep(min(timeout, answers_after))
-            # Com o teto abaixo do tempo de resposta, o socket estoura antes: False.
+            # With the limit below the response time, the socket times out first: False.
             return real(port, session, timeout=timeout) if timeout > answers_after else False
 
         return ping
@@ -543,12 +543,12 @@ class SlowButAliveServerTests(unittest.TestCase):
             pid = json.loads((root / "brolls" / ".serve.pid").read_text(encoding="utf-8"))["pid"]
             try:
                 with patch.object(serve, "_ping", self.slow_ping()):
-                    # O `status` desiste aos 0,25 s — e não mexe em nada por isso.
+                    # `status` gives up at 0.25 s, and touches nothing because of it.
                     self.assertFalse(serve.state(root)["running"])
                     self.assertTrue((root / "brolls" / ".serve.pid").is_file())
                     stopped = serve.stop(root)
             finally:
-                if serve._alive(pid):  # pragma: no cover - só quando o teste falha
+                if serve._alive(pid):  # pragma: no cover - only when the test fails
                     serve.stop(root)
             self.assertTrue(stopped["stopped"], stopped)
             self.assertIsNone(stopped["reason"])
@@ -599,7 +599,7 @@ class WindowsProcessLivenessTests(unittest.TestCase):
 
 
 class DeadPidCostsNothingTests(unittest.TestCase):
-    """`status` é leitura barata: com o PID morto não se abre socket nenhum."""
+    """`status` is a cheap read: with a dead PID no socket is opened."""
 
     def dead_pid(self):
         import subprocess as _subprocess
@@ -618,8 +618,8 @@ class DeadPidCostsNothingTests(unittest.TestCase):
             (brolls / ".serve.pid").write_text(
                 _json.dumps(
                     {
-                        # Porta que ninguém escuta e que, num firewall calado, seguraria
-                        # o ping até o timeout.
+                        # A port nobody listens on and which, behind a silent firewall, would hold
+                        # the ping until the timeout.
                         "pid": self.dead_pid(),
                         "port": 9,
                         "session": "sessao-de-um-processo-morto",

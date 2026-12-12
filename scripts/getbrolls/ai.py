@@ -23,6 +23,8 @@ from .ai_state import (
     FULL_HD_WIDTH,
     IN_FLIGHT,
     MAX_PROMPT,
+    RETIRED_MESSAGE,
+    RETIRED_ROUTES,
     _agreed_style,
     _image_route,
     _native_image_output,
@@ -60,13 +62,14 @@ WORKER_ENV = (
     "GETBROLLS_AI_TIMEOUT",
     "GETBROLLS_AI_FAIL_IF_PROMPT_CONTAINS",
     "GETBROLLS_AI_UNKNOWN_IF_PROMPT_CONTAINS",
-    "GETBROLLS_GROK_BIN",
-    "GETBROLLS_GROK_ACCOUNT",
-    "GETBROLLS_GROK_FIXTURE",
-    "GETBROLLS_GROK_SESSION_ROOT",
-    "XAI_API_KEY",
-    "GROK_API_KEY",
+    "GETBROLLS_AGY_BIN",
+    "GETBROLLS_AGY_HOME",
 )
+
+
+# Background workers wait for long foreground commands (downloads, previews) instead of
+# abandoning a finished generation; a waiting worker holds nothing.
+WORKER_LOCK_S = 900
 
 
 class _WorkerInterruptedError(Exception):
@@ -674,7 +677,7 @@ def generate_video_command(ledger, args):
         "version": args.version,
         "model": args.model,
         "tool": getattr(args, "tool", None) or "reference_to_video",
-        "resolution": getattr(args, "resolution", None) or "480p",
+        "resolution": getattr(args, "resolution", None) or "720p",
         "speech": bool(getattr(args, "speech", False)),
         "music": bool(getattr(args, "music", False)),
         "atmosphere": bool(getattr(args, "atmosphere", False)),
@@ -728,7 +731,7 @@ def resume_command(ledger, args):
         return {"job": public_job(job), "resubmitted": False}
     if (
         (_recorded_artifact(job) and (job.get("remote") or {}).get("artifact_sha256"))
-        or _grok_retrievable(job)
+        or _flow_retrievable(job)
         or _gpt_retrievable(job)
         or _openrouter_retrievable(job)
     ) and job.get("state") in {"remote_pending", "downloading", "unknown", "failed"}:
@@ -1072,8 +1075,10 @@ def _launch_apply(ledger, data, nonce, operation):
     target = _apply_target(ledger, beat, data.get("still"))
     _reject_apply_conflict(ledger, beat, target, nonce)
     route, model = _image_route(data, allow_openrouter=False, setup=(ledger.data.get("ai") or {}).get("still_provider"))
-    if route == "grok-subscription" and operation == "inspect":
-        raise ValueError("Grok has no verified analysis-only image route. No generation was submitted.")
+    if route == "antigravity-subscription":
+        raise ValueError(
+            "Reference-guided stills use the GPT subscription route; Antigravity takes text-only stills. Nothing was submitted."
+        )
     summaries = _freeze_apply_references(ledger, beat, nonce, target, route)
     if "reference" in data and (
         not isinstance(data["reference"], str) or data["reference"] not in {ref.get("context_id") for ref in summaries}
@@ -1137,7 +1142,9 @@ def handle_apply(project, data):
     operation = data.get("operation", "apply")
     if not isinstance(operation, str) or operation not in {"apply", "inspect"}:
         raise ValueError("Apply inspects or generates. It does not take an edit or regenerate selector.")
-    if data.get("route") not in (None, "gpt-subscription", "grok-subscription"):
+    if data.get("route") in RETIRED_ROUTES:
+        raise ValueError(RETIRED_MESSAGE)
+    if data.get("route") not in (None, "gpt-subscription", "antigravity-subscription"):
         raise ValueError("Apply requires a supported subscription image route. No paid route was submitted.")
     nonce = text(data.get("requestId") or data.get("request_id") or data.get("nonce"), "Request identity", 160)
     with project_lock(project):
@@ -1268,7 +1275,9 @@ def reference_preview_bytes(project, context_id, part, index=None):
 
 def handle_generate(project, data):
     nonce = data.get("requestId") or data.get("request_id") or data.get("nonce")
-    if data.get("route") not in (None, "gpt-subscription", "grok-subscription"):
+    if data.get("route") in RETIRED_ROUTES:
+        raise ValueError(RETIRED_MESSAGE)
+    if data.get("route") not in (None, "gpt-subscription", "antigravity-subscription"):
         raise ValueError("This launch does not accept a paid API route.")
     outputs = data.get("outputs", None)
     with project_lock(project):
@@ -1620,7 +1629,7 @@ def _video_markup(video, *, context_current=True):
     approval = _mapping(video.get("approval"))
     comment = approval.get("comment") if isinstance(approval.get("comment"), str) else ""
     short = " Duration is shorter than the recorded interval." if video.get("coverage") == "short" else ""
-    native = "Native 480p/720p is not native Full HD." if video.get("native_full_hd") is False else ""
+    native = "A 720p clip is not native Full HD." if video.get("native_full_hd") is False else ""
     stale = (
         " This retained clip is not verified against the current narration and approved input."
         if not context_current
@@ -1716,7 +1725,9 @@ def _beat_card(beat, job, version, board):
         review_hidden = ""
     native = _native_video_status(ledger.data.get("ai") if ledger is not None else None)
     provider = ((ledger.data.get("ai") or {}).get("still_provider") or {}) if ledger is not None else {}
-    provider_label = "Grok subscription" if provider.get("route") == "grok-subscription" else "GPT subscription"
+    provider_label = (
+        "Antigravity subscription" if provider.get("route") == "antigravity-subscription" else "GPT subscription"
+    )
     if provider.get("route") == "gpt-subscription" and provider.get("session_model"):
         provider_label += " · session " + provider["session_model"]
     details = _details(beat, job, version, native)
@@ -1749,7 +1760,7 @@ def _beat_card(beat, job, version, board):
         f"<span data-ai-still-provider>Stills: {_esc(provider_label)}</span>"
         '<button type="button" data-ai-video' + ("" if video_ready else " disabled") + ">Generate video</button>"
         f"<p data-ai-video-setup>{_esc(native.get('message'))} "
-        "480p and 720p are not native Full HD. A short clip does not cover the recorded interval. "
+        "720p is not Full HD; a 1080p download is measured, not assumed. A short clip does not cover the recorded interval. "
         "Motion follows the selected treatment. The approved still is the first frame. "
         "Speech and music stay off unless requested. Narration stays a separate recording.</p>"
         f"<p data-ai-progress>{_esc(progress)}</p>"
@@ -1827,7 +1838,7 @@ def _details(beat, job, version, native=None):
         lines.append(f"<p>GPT session {_esc(public['session_model'])}</p>")
     lines.append(
         "<p>Native video route "
-        f"{_esc(setup.get('route') or 'grok-subscription')} · model {_esc(setup.get('model') or 'not recorded')} · "
+        f"{_esc(setup.get('route') or 'flow-handoff')} · model {_esc(setup.get('model') or 'not recorded')} · "
         f"tool {_esc(setup.get('tool') or 'not recorded')} · capability unverified.</p>"
     )
     if version:
@@ -2024,7 +2035,7 @@ def _merge_remote(job, remote):
 
 
 def _claim(project, job_id):
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         job = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not job:
@@ -2308,7 +2319,7 @@ def _stage_video_reference(ledger, workdir, ref, source):
 def _stage_apply_rows(project, job, workdir):
     request = job.get("request") if isinstance(job.get("request"), dict) else {}
     rows = []
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project, recover=False)
         target = request.get("target") if isinstance(request.get("target"), dict) else None
         if target is not None:
@@ -2443,7 +2454,7 @@ def _bind_inspection(project, job_id, request, inspection):
         context = obs.get("context_id")
         if isinstance(context, str) and context:
             by_context.setdefault(context, []).append(obs)
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         current = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not current or current.get("state") == "complete":
@@ -2570,7 +2581,7 @@ def _produce_visual(project, job, workdir, timeout, on_submitted):  # noqa: PLR0
     )
 
 
-def _produce_worker(project, job_id):  # noqa: C901 - Dispatch retains separate no-transport, staging, submission and recovery failure outcomes.
+def _produce_worker(project, job_id):  # noqa: C901, PLR0912 - Dispatch retains separate no-transport, route-kind, staging, submission and recovery failure outcomes.
     job, _ledger = _claim(project, job_id)
     if job is None:
         return
@@ -2581,7 +2592,10 @@ def _produce_worker(project, job_id):  # noqa: C901 - Dispatch retains separate 
     request = job.get("request") or {}
     route = request.get("route")
     kind = request.get("kind")
-    if route not in {"gpt-subscription", "grok-subscription", "openrouter"} or kind not in {"image", "video"}:
+    if route not in {"gpt-subscription", "antigravity-subscription", "flow-handoff", "openrouter"} or kind not in {
+        "image",
+        "video",
+    }:
         _store_terminal(
             project,
             job_id,
@@ -2592,14 +2606,31 @@ def _produce_worker(project, job_id):  # noqa: C901 - Dispatch retains separate 
             },
         )
         return
-    if route == "gpt-subscription" and kind != "image":
+    if (route in {"gpt-subscription", "antigravity-subscription"} and kind != "image") or (
+        route == "flow-handoff" and kind != "video"
+    ):
         _store_terminal(
             project,
             job_id,
-            {"state": "failed", "message": "The GPT subscription route launches stills only.", "code": "unsupported"},
+            {
+                "state": "failed",
+                "message": "Subscription routes launch stills; the Flow handoff prepares videos only.",
+                "code": "unsupported",
+            },
         )
         return
-    if route in {"grok-subscription", "openrouter"}:
+    if route == "antigravity-subscription" and _visual_request(request):
+        _store_terminal(
+            project,
+            job_id,
+            {
+                "state": "failed",
+                "message": "Reference-guided stills use the GPT subscription route; nothing was submitted.",
+                "code": "unsupported",
+            },
+        )
+        return
+    if route in {"flow-handoff", "openrouter"}:
         try:
             beat_for(_ledger, request.get("beat"), request.get("inputs"))
         except ValueError as exc:
@@ -2609,7 +2640,7 @@ def _produce_worker(project, job_id):  # noqa: C901 - Dispatch retains separate 
     workdir.mkdir(parents=True, exist_ok=True)
 
     def on_submitted(remote):
-        with project_lock(project, timeout=10):
+        with project_lock(project, timeout=WORKER_LOCK_S):
             ledger = Ledger(project)
             current = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
             if not current:
@@ -2628,39 +2659,40 @@ def _produce_worker(project, job_id):  # noqa: C901 - Dispatch retains separate 
         outcome = generate_still(
             request.get("prompt") or "", workdir, timeout=timeout, on_submitted=on_submitted, **session_options
         )
+    elif route == "antigravity-subscription":
+        from .ai_antigravity import generate_still as antigravity_still
+
+        outcome = antigravity_still(request.get("prompt") or "", workdir, timeout=timeout, on_submitted=on_submitted)
     elif route == "openrouter":
         from .ai_openrouter import produce
 
         outcome = produce(project, job, workdir, timeout=timeout, on_submitted=on_submitted)
     else:
-        from .ai_grok import produce
+        from .ai_flow import produce
 
         outcome = produce(project, job, workdir, timeout=timeout, on_submitted=on_submitted)
     _finish_outcome(project, job, outcome)
 
 
-def _grok_retrievable(job):
-    remote = job.get("remote") or {}
-    request = job.get("request") or {}
-    return (
-        request.get("route") == "grok-subscription"
-        and request.get("kind") == "video"
-        and remote.get("transport") == "oauth-imagine"
-        and bool(remote.get("requestId"))
-    )
+def _flow_retrievable(job):
+    """A local handoff to collect: a Flow take in the inbox or an interrupted Antigravity turn's retained image."""
+    from .ai_antigravity import retrievable as antigravity_retrievable
+    from .ai_flow import retrievable
+
+    return retrievable(job) or antigravity_retrievable(job)
 
 
 def _retrieve_job(project, job_id):
     from .ai_recovery import check_inputs
 
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         job = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not job or job.get("state") == "complete":
             return None
         check_inputs(ledger, job)
         if (
-            not _grok_retrievable(job)
+            not _flow_retrievable(job)
             and not _gpt_retrievable(job)
             and not _openrouter_retrievable(job)
             and (not _recorded_artifact(job) or not (job.get("remote") or {}).get("artifact_sha256"))
@@ -2679,13 +2711,15 @@ def _retrieve_worker(project, job_id):
         found = checked_artifact(Ledger(project, recover=False), job)
     except (ValueError, OSError):
         found = None
-    if (_gpt_retrievable(job) or _grok_retrievable(job) or _openrouter_retrievable(job)) and found is None:
+    if (_gpt_retrievable(job) or _flow_retrievable(job) or _openrouter_retrievable(job)) and found is None:
         if _openrouter_retrievable(job):
             from .ai_openrouter import retrieve
         elif _gpt_retrievable(job):
             from .ai_provider import retrieve_still as retrieve
+        elif (job.get("request") or {}).get("route") == "antigravity-subscription":
+            from .ai_antigravity import retrieve
         else:
-            from .ai_grok import retrieve
+            from .ai_flow import retrieve
 
         workdir = _job_dir(_brolls_root(project), job_id)
         workdir.mkdir(parents=True, exist_ok=True)
@@ -2707,7 +2741,7 @@ def _retrieve_worker(project, job_id):
 
 
 def _commit_result(project, job_id, version, remote=None):
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         current = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not current or current.get("state") == "complete":
@@ -2726,7 +2760,7 @@ def _commit_result(project, job_id, version, remote=None):
 
 def _finish_outcome(project, job, outcome):  # noqa: C901, PLR0911 - Terminal inspection/media/unknown outcomes keep separate durable transitions.
     job_id = job["id"]
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         current = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not current or current.get("state") == "complete":
@@ -2745,7 +2779,7 @@ def _finish_outcome(project, job, outcome):  # noqa: C901, PLR0911 - Terminal in
             workdir = _job_dir(brolls, job_id)
             original = _native_still_original(job, workdir, outcome)
             original_hash = digest(original)
-            with project_lock(project, timeout=10):
+            with project_lock(project, timeout=WORKER_LOCK_S):
                 ledger = Ledger(project)
                 current = ledger.data["ai"]["jobs"][job_id]
                 if current.get("state") == "complete":
@@ -2804,7 +2838,7 @@ def _finish_outcome(project, job, outcome):  # noqa: C901, PLR0911 - Terminal in
 
 
 def _store_terminal(project, job_id, fields):
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         job = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not job or job.get("state") == "complete":
@@ -2813,7 +2847,7 @@ def _store_terminal(project, job_id, fields):
         job["state"] = state_name
         job["submit_outcome"] = (
             "unknown"
-            if state_name == "unknown" and not _grok_retrievable(job) and not _openrouter_retrievable(job)
+            if state_name == "unknown" and not _flow_retrievable(job) and not _openrouter_retrievable(job)
             else job.get("submit_outcome") or "accepted"
         )
         if fields.get("submit_outcome") == "rejected":
@@ -2871,7 +2905,7 @@ def _retain_unexpected_media(project, job_id, outcome):
 
 
 def _store_inspected(project, job_id, outcome):
-    with project_lock(project, timeout=10):
+    with project_lock(project, timeout=WORKER_LOCK_S):
         ledger = Ledger(project)
         job = (ledger.data.get("ai") or {}).get("jobs", {}).get(job_id)
         if not job or job.get("state") == "complete":
@@ -3077,7 +3111,7 @@ def _video_coverage(request, info):
 
 
 def _native_full_hd(request, info):
-    if request.get("resolution") in {"480p", "720p"}:
+    if request.get("resolution") in {"480p", "720p"}:  # 480p only on retained historical jobs
         return False
     # This model's advertised 1080p is rendered at 720p and upscaled (OpenRouter model card).
     if request.get("model") == "x-ai/grok-imagine-video-1.5-lite":

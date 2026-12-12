@@ -323,21 +323,34 @@ class NormalizeAndValidateTests(unittest.TestCase):
                 normalize_facts(root, payload)
             self.assertIn("unknown source", str(missing.exception))
 
-    def test_credential_and_non_https_urls_are_rejected(self):
+    def test_credential_private_and_non_web_urls_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _brolls(tmp)
             digest = _write(root, "graphics-data/reserves.csv", DATA_BYTES)
             cases = (
-                "http://data.worldbank.org/indicator",
+                "ftp://data.worldbank.org/indicator",
                 "https://user:pass@data.worldbank.org/indicator",
+                "http://user:pass@data.worldbank.org/indicator",
                 "https://data.worldbank.org/indicator?api_key=secret",
                 "https://127.0.0.1/indicator",
+                "http://localhost/indicator",
             )
             for url in cases:
                 payload = _payload("graphics-data/reserves.csv", digest, url=url)
                 with self.assertRaises(ValueError) as ctx:
                     normalize_facts(root, payload)
-                self.assertIn("public HTTPS", str(ctx.exception))
+                self.assertIn("public HTTP(S) URL", str(ctx.exception))
+
+    def test_http_only_official_source_is_accepted_as_a_citation(self):
+        # Official sites such as kremlin.ru publish texts over http only; the source URL is a
+        # citation that is never fetched, and the saved copy's sha256 carries the integrity.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _brolls(tmp)
+            digest = _write(root, "graphics-data/reserves.csv", DATA_BYTES)
+            url = "http://kremlin.ru/acts/bank/50898"
+            record = normalize_facts(root, _payload("graphics-data/reserves.csv", digest, url=url))
+            self.assertEqual(url, record["sources"][0]["url"])
+            self.assertIs(record, validate_facts(record))
 
     def test_validate_facts_does_not_read_files(self):
         with tempfile.TemporaryDirectory() as tmp:

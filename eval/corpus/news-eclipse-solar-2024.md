@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, noticia]
 
 # Eclipse solar total de 2024
 
-## Roteiro
+## Script
 
 Em 8 de abril de 2024, a sombra da Lua atravessou o México, os Estados Unidos e o Canadá. Cidades inteiras pararam. Em Mazatlán, no litoral mexicano, o céu escureceu no meio da tarde e a multidão na praia gritou junto. No Texas, quem viajou atrás da faixa de totalidade encontrou nuvem. E a NASA transmitiu tudo ao vivo, com telescópio apontado pro Sol e cientista narrando cada segundo da coroa solar aparecendo.
 
-## Gabarito
+## Answer key
 
 Categoria: notícia factual. Beats: 4.
 

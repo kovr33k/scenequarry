@@ -83,8 +83,7 @@ class NativeSessionModelTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     import_plan(self.ledger, self.plan)
         self.plan["still_provider"] = {
-            "route": "grok-subscription",
-            "model": "grok-imagine-image-quality",
+            "route": "antigravity-subscription",
             "session_model": "fixture-session-model",
         }
         with self.assertRaises(ValueError):

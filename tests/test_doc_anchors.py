@@ -1,5 +1,5 @@
-"""Garante que toda âncora `GUIDE.md#...` citada nos docs do plugin resolve
-para um heading real de `docs/GUIDE.md` (contrato de docs, não de código)."""
+"""Ensures every `GUIDE.md#...` anchor cited in the plugin docs resolves
+to a real heading in `docs/GUIDE.md` (a docs contract, not a code one)."""
 
 import unittest
 from pathlib import Path

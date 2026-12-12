@@ -1,12 +1,12 @@
-"""Declaração de responsabilidade dita no chat, sem edição manual de RULES.md."""
+"""Responsibility declaration given in chat, without a manual edit of RULES.md."""
 
 import tempfile
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, set_segment
@@ -59,7 +59,7 @@ class PermitDeclarationTests(unittest.TestCase):
                 TEXT,
                 expect=2,
             )
-            self.assertIn("nome", error["error"].lower())
+            self.assertIn("name", error["error"].lower())
             short = run_cli(
                 *base,
                 "--declared-by",
@@ -79,7 +79,7 @@ class PermitDeclarationTests(unittest.TestCase):
             for generic in ("eu", "user", "cliente", "usuário", "usuario", "me", "admin", "Admin"):
                 refused = run_cli(*base, "--declared-by", generic, expect=2)
                 self.assertIn("--declared-by", refused["error"])
-                self.assertIn("não identifica ninguém", refused["error"])
+                self.assertIn("identifies nobody", refused["error"])
 
     def test_one_word_is_refused_even_when_it_is_a_real_name(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -96,7 +96,7 @@ class PermitDeclarationTests(unittest.TestCase):
                 "Bruno",
                 expect=2,
             )
-            self.assertIn("duas palavras", refused["error"])
+            self.assertIn("two words", refused["error"])
 
     def test_name_plus_surname_or_initial_is_accepted_and_teste_still_passes(self):
         for name in ("Bruno Moreira", "Bruno M.", "Ana Teste"):

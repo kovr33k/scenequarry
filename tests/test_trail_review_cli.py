@@ -17,10 +17,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _cli import run_cli
-from _paths import CLI, ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import CLI, ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, set_segment
@@ -34,7 +34,7 @@ def _review_payload(page):
 
 
 def project_with(folder, *names):
-    """Um candidato por nome, com intervalo definido e sem prévia."""
+    """One candidate per name, with a defined interval and no preview."""
     ledger = Ledger(folder)
     for name in names:
         c = candidate("local", name, "Synthetic")
@@ -45,7 +45,7 @@ def project_with(folder, *names):
 
 
 def exported(ledger, state="approved"):
-    """Payload que a página do Storyboard exportaria, com todo item marcado `state`."""
+    """Payload the Storyboard page would export, with every item marked `state`."""
     page = Path(render(ledger)).read_text(encoding="utf-8")
     payload = json.loads(_review_payload(page))
     for item in payload["items"]:
@@ -104,7 +104,7 @@ class ImportReviewRejectionTests(unittest.TestCase):
             path = save_review(ledger, payload)
             before = ledger.path.read_bytes()
             error = run_cli("import-review", "--file", str(path), "--by", "Ana", project=tmp, expect=2)
-            self.assertEqual("Candidato não encontrado neste projeto.", error["error"])
+            self.assertEqual("Candidate not found in this project.", error["error"])
             self.assertEqual("INVALID_DATA", error["error_code"])
             self.assertEqual(before, ledger.path.read_bytes())
 
@@ -243,9 +243,9 @@ class ApproveAllMixedBatchTests(unittest.TestCase):
             skipped = {s["id"]: s["reason"] for s in result["skipped"]}
             self.assertEqual(
                 {
-                    "local:b": "sem prévia gerada; rode preview antes",
-                    "local:c": "rejeitado por decisão humana",
-                    "local:d": "já tem aprovação válida para este intervalo",
+                    "local:b": "no preview generated; run preview first",
+                    "local:c": "rejected by human decision",
+                    "local:d": "already has a valid approval for this range",
                 },
                 skipped,
             )

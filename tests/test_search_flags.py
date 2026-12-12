@@ -1,8 +1,8 @@
-"""`search --shot` e `search --dry-run`: ligar ao beat, e diagnosticar sem sujar o projeto.
+"""`search --shot` and `search --dry-run`: link to the beat, and diagnose without soiling the project.
 
-Quatro dos cinco executores da rodada cega bateram em `search --shot` recusado embora
-SKILL.md, `references/` e `brief --beat` prometessem a flag; três poluíram as contagens
-de `status` com buscas que eram só diagnóstico.
+Four of the five blind-round executors ran into a refused `search --shot` even though
+SKILL.md, `references/` and `brief --beat` promised the flag; three polluted the `status`
+counts with searches that were only diagnostic.
 """
 
 import json
@@ -12,9 +12,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import library, providers
 from getbrolls.commands import execute
@@ -46,7 +46,7 @@ def args(project, **extra):
 
 
 def manifest(project):
-    """Manifesto como está no disco; `{"items": []}` quando o projeto nem foi criado."""
+    """Manifest as it is on disk; `{"items": []}` when the project was not even created."""
     path = Path(project) / "brolls" / "manifest.json"
     if not path.is_file():
         return {"items": []}
@@ -77,7 +77,7 @@ class ShotFlag(unittest.TestCase):
                 with self.subTest(bad=bad):
                     with patch.object(providers, "search", return_value=found(1)):
                         if bad == "":
-                            # Vazio é "não informado", não erro: o comportamento antigo.
+                            # Empty means "not provided", not an error: the old behavior.
                             audited(args(tmp + "/vazio", shot=bad), execute)
                             continue
                         with self.assertRaises(Exception) as caught:
@@ -96,8 +96,8 @@ class DryRun(unittest.TestCase):
                 result = audited(args(tmp, dry_run=True), execute)
             self.assertTrue(result["dry_run"])
             self.assertEqual(3, len(result["items"]))
-            self.assertIn("nada foi registrado", result["note"])
-            # Byte por byte: a busca de diagnóstico não pode mexer no projeto.
+            self.assertIn("nothing was registered", result["note"])
+            # Byte for byte: the diagnostic search must not touch the project.
             self.assertEqual(before, manifest(tmp))
             self.assertEqual(len(first["items"]), len(before["items"]))
 
@@ -116,7 +116,7 @@ class DryRun(unittest.TestCase):
             self.assertEqual([], manifest(tmp)["items"])
 
     def test_dry_run_does_not_learn_the_automatic_miss(self):
-        """Diagnóstico não vira memória editorial: a fonte que falhou no teste não fica marcada."""
+        """A diagnosis does not become editorial memory: a source that failed in the test is not marked."""
         boom = providers.ProviderError("chave ausente")
         query = "consulta exclusiva do teste de dry-run"
 
@@ -127,7 +127,7 @@ class DryRun(unittest.TestCase):
             with patch.object(providers, "search", side_effect=boom), self.assertRaises(OperationError):
                 audited(args(tmp, dry_run=True, query=query), execute)
             self.assertEqual([], learned())
-            # Sem `--dry-run`, a mesma falha continua sendo aprendida.
+            # Without `--dry-run`, the same failure is still learned.
             with patch.object(providers, "search", side_effect=boom), self.assertRaises(OperationError):
                 audited(args(tmp, query=query), execute)
             rows = learned()
@@ -140,7 +140,26 @@ class DryRun(unittest.TestCase):
             with patch.object(providers, "search", return_value=found(1)):
                 result = audited(args(tmp), execute)
             self.assertFalse(result["dry_run"])
-            self.assertNotIn("nada foi registrado", result.get("note") or "")
+            self.assertNotIn("nothing was registered", result.get("note") or "")
+
+
+class KnownCandidates(unittest.TestCase):
+    """A hit whose id was registered earlier (by resolve or a previous search) must not abort the search."""
+
+    def test_a_known_id_with_other_metadata_keeps_the_registered_record_and_the_rest_are_added(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(providers, "search", return_value=found(1)):
+                audited(args(tmp, shot="abertura"), execute)
+            registered = manifest(tmp)["items"][0]
+            renamed = found(2)
+            renamed[0]["title"] = "Same video, title as the provider returns it now"
+            with patch.object(providers, "search", return_value=renamed):
+                result = audited(args(tmp, shot="abertura"), execute)
+            saved = {c["id"]: c for c in manifest(tmp)["items"]}
+            self.assertEqual(2, len(saved))
+            self.assertEqual(registered["title"], saved[registered["id"]]["title"])
+            self.assertEqual([registered["id"]], result["already_registered"])
+            self.assertEqual(2, len(result["items"]))
 
 
 YTDLP_FLAT = {
@@ -166,7 +185,7 @@ YTDLP_FLAT = {
 
 
 class ProviderFactsInTheListing(unittest.TestCase):
-    """O que o YouTube já responde na busca: canal e duração, sem outra chamada."""
+    """What YouTube already answers in the search: channel and duration, with no extra call."""
 
     def stub(self, tmp, **extra):
         from getbrolls import social
@@ -182,9 +201,9 @@ class ProviderFactsInTheListing(unittest.TestCase):
             self.assertEqual("NASA", first["channel"])
             self.assertEqual("NASA", first["uploader"])
             self.assertEqual(95, first["duration_s"])
-            # `uploader` vale quando a fonte não manda `channel`.
+            # `uploader` counts when the source does not send `channel`.
             self.assertEqual("Canal do Espaço", rows["youtube:BV8Rv74TPGF"]["channel"])
-            # Sem canal nenhum, a chave não é inventada.
+            # Without any channel, the key is not invented.
             self.assertNotIn("channel", rows["youtube:CV8Rv74TPGH"])
 
     def test_the_atalhos_do_not_leak_into_the_manifest(self):
@@ -197,17 +216,17 @@ class ProviderFactsInTheListing(unittest.TestCase):
                 self.assertNotIn("channel", item)
                 self.assertNotIn("uploader", item)
                 self.assertNotIn("duration_s", item)
-                # A duração continua no lugar de sempre, com o valor literal do stub.
+                # The duration stays in its usual place, with the stub's literal value.
                 self.assertEqual(expected[item["id"]], item["media"]["duration_s"])
 
     def test_summary_line_counts_and_names_the_first_three(self):
         with tempfile.TemporaryDirectory() as tmp:
             line = self.stub(tmp)["summary"]["line"]
-            self.assertIn("4 candidatos", line)
+            self.assertIn("4 candidates", line)
             self.assertIn("Decolagem do SLS", line)
             self.assertIn("Separação dos boosters", line)
             self.assertIn("Vista da órbita", line)
-            # O quarto vira contagem, não título.
+            # The fourth becomes a count, not a title.
             self.assertNotIn("Retorno da cápsula", line)
             self.assertIn("+1", line)
 
@@ -215,15 +234,15 @@ class ProviderFactsInTheListing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(providers, "search", return_value=[]):
                 empty = audited(args(tmp), execute)
-            self.assertIn("Nenhum candidato", empty["summary"]["line"])
+            self.assertIn("No candidates", empty["summary"]["line"])
             with patch.object(providers, "search", return_value=found(1)):
                 dry = audited(args(tmp, dry_run=True), execute)
-            self.assertIn("1 candidato", dry["summary"]["line"])
-            self.assertIn("Diagnóstico", dry["summary"]["line"])
+            self.assertIn("1 candidate", dry["summary"]["line"])
+            self.assertIn("Diagnostic", dry["summary"]["line"])
 
 
 class LongQueryRetry(unittest.TestCase):
-    """Frase inteira volta vazia; a busca encurta uma vez e conta que encurtou."""
+    """A whole sentence comes back empty; the search shortens it once and says so."""
 
     LONG = "print da página de preços do concorrente com o valor em destaque"
 
@@ -241,7 +260,7 @@ class LongQueryRetry(unittest.TestCase):
         self.assertEqual(self.LONG, result["query"])
         self.assertEqual("print página preços concorrente valor destaque", result["query_used"])
         self.assertEqual(self.LONG, result["retry"]["from"])
-        self.assertIn("repeti uma vez", result["summary"]["line"])
+        self.assertIn("retried once", result["summary"]["line"])
 
     def test_a_short_query_is_never_retried(self):
         seen = []
@@ -260,7 +279,7 @@ class LongQueryRetry(unittest.TestCase):
             result = audited(args(tmp, query="foguete SLS decolando"), execute)
         line = result["summary"]["line"]
         self.assertEqual([], result["items"])
-        self.assertIn("Nenhum candidato", line)
+        self.assertIn("No candidates", line)
         self.assertIn("foguete SLS decolando", line)
         self.assertIn("resolve --url", line)
 
@@ -268,12 +287,12 @@ class LongQueryRetry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(providers, "search", return_value=[]):
             result = audited(args(tmp, query=self.LONG), execute)
         self.assertEqual([], result["items"])
-        self.assertIn("repeti uma vez", result["summary"]["line"])
+        self.assertIn("retried once", result["summary"]["line"])
         self.assertEqual("print página preços concorrente valor destaque", result["query_used"])
 
 
 class BeatQueryIsEntityAndAction(unittest.TestCase):
-    """`brief --beat` manda entidade + ação, não a frase de leitura humana."""
+    """`brief --beat` sends entity + action, not the human-readable sentence."""
 
     def beat(self, target, queries=None):
         return {

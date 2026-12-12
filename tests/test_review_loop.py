@@ -1,4 +1,4 @@
-"""#44: importar decisões sem fricção — sem `--file` e sem perder o lote inteiro por um item."""
+"""#44: importing decisions without friction: no `--file`, and one item does not lose the whole batch."""
 
 import json
 import re
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, set_segment
@@ -64,7 +64,7 @@ class AutoDiscoveryTests(unittest.TestCase):
     def test_import_without_file_and_without_reviews_explains_what_to_do(self):
         with tempfile.TemporaryDirectory() as folder:
             ledger = project_with(folder, "one")
-            with self.assertRaisesRegex(ValueError, "Salvar decisões"):
+            with self.assertRaisesRegex(ValueError, "Save decisions"):
                 import_review(ledger, None, "Human")
 
 
@@ -96,17 +96,17 @@ class PartialImportTests(unittest.TestCase):
             self.assertEqual("signature_mismatch", result["skipped"][0]["reason"])
 
     def test_a_legacy_epoch_export_is_refused_once_the_item_moved_on(self):
-        """A compatibilidade com a época 2.3.x não pode virar replay de decisão velha.
+        """Compatibility with the 2.3.x epoch must not become a replay of an old decision.
 
-        Aceitar `legacy_review_epoch` existe para não jogar fora decisão humana já
-        tomada. Mas o board antigo continua sendo um retrato de um estado que passou:
-        se o item mudou depois do export, a decisão dele não vale mais. Aqui são os
-        dois jeitos de o item mudar, e nenhum dos dois é aplicado.
+        Accepting `legacy_review_epoch` exists so that a human decision already made is
+        not thrown away. But the old board is still a picture of a state that has passed:
+        if the item changed after the export, its decision no longer counts. These are the
+        two ways an item can change, and neither one is applied.
         """
         from getbrolls.models import approve, signature
         from getbrolls.review import legacy_review_epoch
 
-        # 1) Mudou a aprovação (mesmo intervalo): a assinatura ainda bate, a época não.
+        # 1) The approval changed (same interval): the signature still matches, the epoch does not.
         with tempfile.TemporaryDirectory() as folder:
             ledger = project_with(folder, "one", "two")
             target = ledger.data["items"][0]
@@ -118,12 +118,12 @@ class PartialImportTests(unittest.TestCase):
             skipped = {s["id"]: s["reason"] for s in result["skipped"]}
             self.assertEqual("stale_epoch", skipped[payload["items"][0]["id"]])
             self.assertEqual(signature(target), payload["items"][0]["signature"])
-            # Nada de replay: quem assina continua sendo a decisão mais nova.
+            # No replay: the newest decision is still the one that signs.
             fresh = Ledger(folder).get(payload["items"][0]["id"])
             self.assertEqual("Outra Pessoa", fresh["approval"]["by"])
             self.assertNotIn("review", fresh)
 
-        # 2) Mudou o intervalo: aí nem a assinatura bate, e a recusa vem antes.
+        # 2) The interval changed: not even the signature matches, and the refusal comes earlier.
         with tempfile.TemporaryDirectory() as folder:
             ledger = project_with(folder, "one", "two")
             target = ledger.data["items"][0]

@@ -1,8 +1,8 @@
-"""Caminhos comuns aos testes: raiz do repositório, CLI e o par SKILL.md.
+"""Paths shared by the tests: repository root, CLI and the SKILL.md pair.
 
-Importar este módulo tem o efeito colateral de inserir `scripts/` em
-`sys.path`, exatamente como cada arquivo de teste faz hoje na própria
-abertura — aqui isso acontece uma vez só, no import.
+Importing this module has the side effect of adding `scripts/` to `sys.path`,
+exactly as each test file does today at its own top; here it happens only once,
+on import.
 """
 
 import sys

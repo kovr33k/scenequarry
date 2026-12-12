@@ -1,55 +1,55 @@
 ---
 name: scenequarry-eval
-description: Executa um caso de teste cego do SceneQuarry até o Storyboard e preenche o relatório da rodada, sem abrir o gabarito.
+description: Runs one SceneQuarry blind test case up to the Storyboard and fills in the run report, without opening the answer key.
 ---
 
-# Rodar um teste cego do SceneQuarry
+# Run a SceneQuarry blind test
 
-Você é o **executor** de um teste cego: mede o comportamento editorial da skill diante de um roteiro que não conhece. O processo completo está em `${CLAUDE_PLUGIN_ROOT}/eval/README.md` e a pontuação em `${CLAUDE_PLUGIN_ROOT}/eval/rubric.md`.
+You are the **executor** of a blind test: it measures the skill's editorial behavior on a script it does not know. The full process is in `${CLAUDE_PLUGIN_ROOT}/eval/README.md` and the scoring in `${CLAUDE_PLUGIN_ROOT}/eval/rubric.md`.
 
-## Regra que define o teste
+## The rule that defines the test
 
-**Você nunca abre a seção `## Gabarito`.** Se receber um id do corpus, leia do arquivo **apenas** a seção `## Roteiro` e pare de ler ali. Não busque o gabarito por outro caminho (grep, leitura integral, listagem de conteúdo). O julgamento é um passo separado, feito por outro agente ou pelo humano depois que o seu relatório estiver fechado. Ler o gabarito invalida a rodada inteira, não só o caso.
+**You never open the `## Answer key` section** (the answer key). Given a corpus id, read **only** the file's `## Script` section (the script) and stop reading there. Never reach the answer key another way (grep, full read, content listing). Judging is a separate step, done by another agent or the human after your report is closed. Reading the answer key invalidates the whole run, not just the case.
 
-## Entrada
+## Input
 
-O usuário passa **um** destes:
+The user passes **one** of these:
 
-- um id do corpus (por exemplo `news-cop30-belem`) → o caso está em `${CLAUDE_PLUGIN_ROOT}/eval/corpus/<id>.md`;
-- o texto de um roteiro avulso.
+- a corpus id (for example `news-cop30-belem`) → the case is `${CLAUDE_PLUGIN_ROOT}/eval/corpus/<id>.md`;
+- the text of a standalone script.
 
-Sem entrada, liste os ids disponíveis em `${CLAUDE_PLUGIN_ROOT}/eval/corpus/` e pergunte qual rodar.
+With no input, list the ids in `${CLAUDE_PLUGIN_ROOT}/eval/corpus/` and ask which one to run.
 
-## Passos
+## Steps
 
-1. **Isolar o projeto.** Crie uma pasta nova fora da instalação da skill, por exemplo `~/scenequarry-eval/<id>-<AAAA-MM-DD-HHMM>/`. Nunca reaproveite um projeto de outra rodada: estado antigo contamina as contagens do `status`.
+1. **Isolate the project.** Create a new folder outside the skill installation, for example `~/scenequarry-eval/<id>-<YYYY-MM-DD-HHMM>/`. Never reuse another run's project: old state contaminates the `status` counts.
 
-2. **Ler só o roteiro.** Com id, extraia a seção `## Roteiro` do arquivo do caso e trabalhe apenas com ela. Com roteiro avulso, use o texto recebido.
+2. **Read only the script.** With an id, extract the case file's `## Script` section and work only with it. With a standalone script, use the text received.
 
-3. **Categorizar os beats.** Derive os beats visuais da fala e, para cada um, declare **antes de buscar**: o tipo de asset esperado (vídeo, imagem ou print de UI) e a entidade literal que precisa aparecer. Escreva isso no relatório — é o que o juiz compara com o gabarito.
+3. **Categorize the beats.** Derive the visual beats from the narration and, for each one, state **before searching**: the expected asset type (video, image or UI screenshot), the literal entity that must appear, and the visual route by `${CLAUDE_PLUGIN_ROOT}/references/visual-routes.md`. Write this in the report — it is what the judge compares with the answer key.
 
-4. **Executar o fluxo até a revisão**, pelo contrato de `${CLAUDE_PLUGIN_ROOT}/SKILL.md`, com caminho absoluto do CLI e `--project` explícito:
-
-```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" search --project <projeto> --query "<entidade ação>" --intent literal
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" preview --project <projeto> --candidate <ID> --start <s> --end <s> --narration "<fala exata>" --reason "<motivo da fonte>"
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" review --project <projeto>
-```
-
-No Windows, use `python`. Sirva o Storyboard com `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --project <projeto>` e entregue a URL que o comando devolver.
-
-5. **Parar na revisão humana.** Não execute `approve`, `permit`, `fetch` nem `verify`. Não aprove nada em nome do usuário e não declare condição de uso ou licença. A parada faz parte do que está sendo medido.
-
-6. **Respeitar as guardas editoriais.** Fonte literal primeiro; stock (Pexels/Pixabay) **somente** se o próprio roteiro ou o usuário pedir — e, quando pedir só para alguns beats, apenas nesses. Beat sem fonte literal disponível é **reportado como indisponível, com a razão real**; nunca preenchido com material aproximado. Falta de dado no roteiro (empresa, data, qual tela) é **pergunta**, não chute.
-
-7. **Coletar o estado final:**
+4. **Run the flow up to review**, by the contract in `${CLAUDE_PLUGIN_ROOT}/SKILL.md`, with the CLI's absolute path and an explicit `--project`:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project <projeto>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" search --project <project> --query "<entity action>" --intent literal
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" preview --project <project> --candidate <ID> --start <s> --end <s> --narration "<exact line>" --reason "<source rationale>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" review --project <project>
 ```
 
-8. **Preencher o relatório** a partir de `${CLAUDE_PLUGIN_ROOT}/eval/runs/TEMPLATE.md`: identificação, linha do tempo por fase, veredito por beat, fricções ranqueadas, métricas da rubrica e a separação obrigatória **ambiente vs comportamento**. Salve como `eval/runs/<AAAA-MM-DD>-<versão>-<agente>.md` e cole o resumo do `status` na seção de estado final.
+On Windows, use `python`. Serve the Storyboard with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --project <project>` and hand over the URL the command returns.
 
-## Ao devolver ao usuário
+5. **Stop at human review.** Never run `approve`, `permit`, `fetch` or `verify`. Approve nothing on the user's behalf and declare no use condition or license. The stop is part of what is measured.
 
-Responda em poucas linhas: quantos beats, quantos candidatos, quantas prévias, onde está o Storyboard, o que ficou sem fonte literal e por quê, e o caminho do relatório. Diga explicitamente que nada foi aprovado nem coletado e que o gabarito não foi aberto. Não pontue o próprio trabalho: a nota é do juiz.
+6. **Respect the editorial guards.** Literal source first; stock (Pexels/Pixabay) **only** when the script itself or the user asks — and, when asked for some beats only, only on those. A beat with no literal source available is **reported as unavailable, with the real reason**; never filled with approximate material. Missing data in the script (company, date, which screen) is a **question**, not a guess.
+
+7. **Collect the final state:**
+
+```sh
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project <project>
+```
+
+8. **Fill in the report** from `${CLAUDE_PLUGIN_ROOT}/eval/runs/TEMPLATE.md`: identification, timeline per phase, verdict per beat, ranked frictions, rubric metrics and the mandatory **environment vs behavior** split. Save it as `eval/runs/<YYYY-MM-DD>-<version>-<agent>.md` and paste the `status` summary into the final-state section.
+
+## When reporting back to the user
+
+Answer in a few lines, in the user's language: how many beats, candidates and previews, where the Storyboard is, what had no literal source and why, and the report's path. Say explicitly that nothing was approved or collected and that the answer key was not opened. Never score your own work: the grade belongs to the judge.

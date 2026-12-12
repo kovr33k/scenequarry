@@ -1452,7 +1452,7 @@ async function drain() {
         audio: true,
         coverage: "short",
         native_full_hd: false,
-        resolution: "480p",
+        resolution: "720p",
       },
     }],
     versions: [{ id: "still-v", signature: "sig-v", approval: "approved", kind: "image", path: "previews/still-v.png" }],
@@ -1478,11 +1478,11 @@ async function drain() {
   assert.equal(posted(narration.world, "video").length, 0, "Video waits for recorded project setup");
   assert.match(narrationCard.querySelector("[data-ai-video-note]").textContent, /unverified|No model was guessed|not recorded/i);
   narration.world.state.native_video = {
-    route: "grok-subscription",
-    model: "grok-video",
+    route: "flow-handoff",
+    model: "veo-fixture",
     tool: "reference_to_video",
     capability: "unverified",
-    message: "Native Grok video is unverified for this installation. Generate video freezes this model and tool, then fails closed.",
+    message: "Launching prepares a Flow handoff folder with the exact approved first frame and the motion prompt.",
   };
   narration.advance(1000);
   await drain();
@@ -1493,9 +1493,9 @@ async function drain() {
   const videoBody = posted(narration.world, "video")[0].body;
   assert.equal(videoBody.version, "still-v");
   assert.equal(videoBody.signature, "sig-v");
-  assert.equal(videoBody.model, "grok-video");
+  assert.equal(videoBody.model, "veo-fixture");
   assert.equal(videoBody.tool, "reference_to_video");
-  assert.equal(videoBody.resolution, "480p");
+  assert.equal(videoBody.resolution, "720p");
   assert.equal(videoBody.speech, false);
   assert.equal(videoBody.music, false);
   assert.equal(videoBody.atmosphere, false);
@@ -1560,7 +1560,7 @@ async function drain() {
         audio: false,
         coverage: "short",
         native_full_hd: false,
-        resolution: "480p",
+        resolution: "720p",
       },
     }],
     versions: [{ id: "still-v", signature: "sig-v", approval: "approved", kind: "image", path: "previews/still-v.png" }],
@@ -1585,7 +1585,7 @@ async function drain() {
     audio: true,
     coverage: "short",
     native_full_hd: false,
-    resolution: "480p",
+    resolution: "720p",
   };
   narration.advance(1000);
   await drain();
@@ -1621,7 +1621,7 @@ async function drain() {
         audio: true,
         coverage: "short",
         native_full_hd: false,
-        resolution: "480p",
+        resolution: "720p",
       },
     }],
     versions: [],
@@ -1907,12 +1907,12 @@ async function drain() {
 
   const ordered = run({ live: true, boardCards: [aiCard({ withStill: true, approval: "approved", version: "still-v", signature: "sig-v" })] });
   ordered.world.state = {
-    native_video: { model: "grok-imagine-video-1.5", tool: "reference_to_video" },
+    native_video: { model: "veo-fixture", tool: "reference_to_video" },
     versions: [{ id: "still-v", signature: "sig-v", approval: "approved", kind: "image", beat: "beat-1" }],
     jobs: [],
     beats: [{ id: "beat-1", fingerprint: "fp-1", active: true, video_ready: true,
       timing: { resolved: true, start_s: 0, end_s: 8, still: "still-v" },
-      sequence: { id: "seq-1", signature: "seq-fp", state: "planned", fps: 30, frames: 240, route: "grok-subscription", reasons: [],
+      sequence: { id: "seq-1", signature: "seq-fp", state: "planned", fps: 30, frames: 240, route: "flow-handoff", reasons: [],
         clips: [{ start_frame: 0, end_frame: 180, still: { id: "still-v" }, job: { id: "clip-a", state: "awaiting_confirmation" } },
           { start_frame: 180, end_frame: 240, still: { id: "still-v" }, job: { id: "clip-b", state: "awaiting_confirmation" } }], version: null } }],
   };
@@ -2124,8 +2124,8 @@ async function drain() {
     assert.notEqual(nextSession.nonce, oldSession.nonce, mode + " uses a new identity after the session model changes");
     const reopened = await providerLaunch({ route: "gpt-subscription", session_model: "fixture-next" }, nextSession.store);
     assert.equal(reopened.nonce, nextSession.nonce, mode + " preserves replay identity on reopen");
-    const grok = await providerLaunch({ route: "grok-subscription", model: "fixture-image" }, nextSession.store);
-    assert.notEqual(grok.nonce, nextSession.nonce, mode + " distinguishes a changed subscription route");
+    const antigravity = await providerLaunch({ route: "antigravity-subscription" }, nextSession.store);
+    assert.notEqual(antigravity.nonce, nextSession.nonce, mode + " distinguishes a changed subscription route");
     const defaultSetup = await providerLaunch({ route: "gpt-subscription", model: null }, legacy.store);
     assert.equal(defaultSetup.nonce, legacy.nonce, mode + " preserves old default identities");
   }

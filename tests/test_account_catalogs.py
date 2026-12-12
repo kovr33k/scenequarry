@@ -4,7 +4,7 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -340,7 +340,7 @@ class AccountContracts(unittest.TestCase):
             audited(SimpleNamespace(command="telegram-login"), lambda args: accounts.telegram_login())
         self.assertEqual("INTERRUPTED", ctx.exception.payload["error_code"])
         self.assertIn("telegram-login again locally", ctx.exception.payload["message"])
-        self.assertNotIn("gravação", ctx.exception.payload["message"])
+        self.assertNotIn("pending write", ctx.exception.payload["message"])
         fake.disconnect.assert_awaited_once()
 
     def test_whitelist_message_identity_and_public_channel_boundary(self):
@@ -442,54 +442,14 @@ class AccountContracts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "from_date"):
             providers.search("telegram", "bench")
 
-    def test_x_diagnostics_never_use_keys_or_claim_tool_access(self):
-        path = self.project / "auth.json"
-        record = {
-            "auth_mode": "oidc",
-            "oidc_issuer": "https://auth.x.ai",
-            "key": SECRET,
-            "refresh_token": SECRET,
-            "expires_at": (datetime.now(UTC) - timedelta(hours=1)).isoformat(),
-            "email": SECRET,
-        }
-        path.write_text(json.dumps({"issuer::client": record}))
-        with patch.dict(os.environ, {"XAI_API_KEY": SECRET}), patch.object(accounts, "get_json") as transport:
-            result = accounts.x_access(path, "retained-fixture-model")
-            self.assertEqual("expired", result["oauth"])
-            self.assertTrue(result["refresh_available"])
-            self.assertFalse(result["api_key_used"])
-            self.assertFalse(result["billing_fallback"])
-            self.assertEqual("unverified", result["search"])
-            self.assertNotIn(SECRET, json.dumps(result))
-            record["expires_at"] = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
-            path.write_text(json.dumps({"issuer::client": record}))
-            self.assertEqual("present_unverified", accounts.x_access(path)["oauth"])
-            self.assertEqual("missing", accounts.x_access(self.project / "missing")["oauth"])
-            self.assertFalse(transport.called)
-
-    def test_x_diagnostics_read_the_retained_clients_selected_default_model(self):
-        root = self.project / ".grok"
-        root.mkdir()
-        config = root / "config.toml"
-        config.write_text('[models]\ndefault = "retained-fixture-model"\n', encoding="utf-8")
-        with patch.object(Path, "home", return_value=self.project), patch.object(accounts, "get_json") as transport:
-            result = accounts.x_access()
-            self.assertEqual("retained-fixture-model", result["model"])
-            self.assertEqual("explicit-fixture-model", accounts.x_access(model="explicit-fixture-model")["model"])
-            self.assertEqual("unverified", result["search"])
-            self.assertFalse(result["model_tool_verified"])
-            config.write_text('model = "legacy-fixture-model"\n[models]\ndefault = "other"\n', encoding="utf-8")
-            self.assertEqual("legacy-fixture-model", accounts.x_access()["model"])
-            self.assertFalse(transport.called)
-
     def test_catalog_inventory_remains_available_without_a_home_directory(self):
         with (
             patch.object(Path, "home", side_effect=RuntimeError("Could not determine home directory.")),
             patch.object(accounts, "get_json") as transport,
         ):
             inventory = providers.capabilities()
-            self.assertFalse(inventory["x"]["configured"])
-            self.assertEqual("invalid_private_auth_metadata", accounts.x_access()["oauth"])
+            self.assertFalse(inventory["x"]["search"])
+            self.assertTrue(inventory["x"]["manual"])
             self.assertIn("europeana", inventory)
             self.assertFalse(transport.called)
 
@@ -579,7 +539,7 @@ class AccountContracts(unittest.TestCase):
             )
             self.assertEqual(1, progress_row(self.project)["suitable_count"])
             self.assertIn("Original scenario narration", storyboard(self.project))
-            with self.assertRaisesRegex(OperationError, "Aprovação humana ausente"):
+            with self.assertRaisesRegex(OperationError, "Human approval missing"):
                 call(self.project, "fetch", "--candidate", row["id"])
             call(
                 self.project,

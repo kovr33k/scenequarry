@@ -131,12 +131,12 @@ def empty_output():
 
 
 def invalidate_approval(c, bump_revision=False):
-    """Núcleo comum de invalidação: aprovação volta a pendente, review sai,
-    output zera e o estado vira awaiting_approval. `bump_revision=True`
-    incrementa `segment.revision` in place, sem tocar em start_s/end_s nem em
-    `preview` — é o que `sync_formats` (rules.py) precisa. `set_segment`
-    (abaixo) reconstrói `preview` e reescreve `segment` inteiro por conta
-    própria, então chama isto com `bump_revision=False`.
+    """Common invalidation core: approval goes back to pending, review leaves,
+    output is cleared and the state becomes awaiting_approval. `bump_revision=True`
+    increments `segment.revision` in place, without touching start_s/end_s nor
+    `preview` — that is what `sync_formats` (rules.py) needs. `set_segment`
+    (below) rebuilds `preview` and rewrites the whole `segment` on its
+    own, so it calls this with `bump_revision=False`.
     """
     c["approval"] = {"status": "pending", "by": None, "at": None, "revision": None}
     c.pop("review", None)
@@ -149,10 +149,10 @@ def invalidate_approval(c, bump_revision=False):
 
 def set_segment(c, start, end):
     if not all(math.isfinite(x) for x in (start, end)) or start < 0 or end <= start:
-        raise ValueError("Intervalo inválido: use segundos finitos, 0 <= início < fim.")
+        raise ValueError("Invalid range: use finite seconds, 0 <= start < end.")
     duration = c["media"].get("duration_s")
     if duration and end > duration + 0.1:
-        raise ValueError("Intervalo excede a duração do vídeo.")
+        raise ValueError("Range exceeds the video's duration.")
     if (start, end) != (c["segment"]["start_s"], c["segment"]["end_s"]):
         c["preview"] = {k: v for k, v in c["preview"].items() if k in ("poster_url", "embed_url", "seek_mode")}
         invalidate_approval(c, bump_revision=False)
@@ -165,17 +165,17 @@ def set_segment(c, start, end):
 
 
 def approve(c, by, channel="storyboard", statement=None):
-    """Registra a decisão humana já recebida, dizendo por onde ela chegou."""
+    """Records the human decision already received, saying how it arrived."""
     if c["segment"]["start_s"] is None and c.get("media", {}).get("kind") != "image":
-        raise ValueError("Mostre e selecione um intervalo antes de aprovar.")
+        raise ValueError("Show and select a range before approving.")
     if not by.strip():
-        raise ValueError("Informe quem aprovou.")
+        raise ValueError("Say who approved.")
     if channel not in ("chat", "storyboard"):
-        raise ValueError("Canal de aprovação inválido: use chat ou storyboard.")
+        raise ValueError("Invalid approval channel: use chat or storyboard.")
     if statement is not None and not isinstance(statement, str):
-        raise ValueError("Frase de aprovação inválida.")
+        raise ValueError("Invalid approval sentence.")
     if channel == "chat" and not (statement or "").strip():
-        raise ValueError("Aprovação pelo chat exige --statement com a frase exata dita pela pessoa.")
+        raise ValueError("Approval through the chat requires --statement with the exact sentence the person said.")
     c["approval"] = {
         "status": "approved",
         "by": by,
@@ -194,8 +194,8 @@ def approve(c, by, channel="storyboard", statement=None):
 
 def require_fetch(c):
     if c["approval"]["status"] != "approved" or c["approval"].get("signature") != signature(c):
-        raise ValueError("Aprovação humana ausente ou inválida para esta fonte e intervalo.")
+        raise ValueError("Human approval missing or invalid for this source and range.")
     if c["rights"]["status"] != "permitted" or not c["rights"]["evidence"]:
-        raise ValueError("Registre a autorização/condições de uso com permit --evidence antes de obter mídia.")
+        raise ValueError("Record the authorization/usage conditions with permit --evidence before obtaining media.")
     if c["acquisition"]["status"] != "available":
-        raise ValueError("Esta fonte é somente referência; forneça um original local autorizado.")
+        raise ValueError("This source is reference only; provide an authorized local original.")

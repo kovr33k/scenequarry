@@ -20,8 +20,8 @@ def safe_preview_url(value):
     return None
 
 
-# Três botões: "outra fonte" virou opção dentro de "Request changes" — o valor exportado
-# (`alternative`) continua o mesmo, só o caminho até ele ficou mais curto.
+# Three buttons: "other source" became an option inside "Request changes". The exported value
+# (`alternative`) is unchanged; only the way to reach it got shorter.
 REVIEW_PANEL = (
     '<section class="review-panel"><h2>Does this clip work?</h2>'
     '<div class="review-actions">'
@@ -32,6 +32,7 @@ REVIEW_PANEL = (
     '<button data-decision="rejected" aria-pressed="false"'
     ' title="Reject this clip and exclude it from the final download.">Reject</button>'
     "</div>"
+    '<label class="primary-toggle" hidden><input type="checkbox" data-primary> Primary clip for this beat</label>'
     '<button class="comment-toggle" type="button" aria-expanded="false">Comment</button>'
     '<div class="review-fields" hidden>'
     '<label class="want-other" hidden><input type="checkbox" data-alternative>'
@@ -94,7 +95,7 @@ def source_card(c, source, sheet, poster, esc):
         "permitted": "permission recorded",
         "restricted": "restricted use",
     }.get(c["rights"]["status"], c["rights"]["status"])
-    # O id é um hash: fica no title, fora do lugar nobre do card.
+    # The id is a hash: it goes in the title attribute, not in the card's prime spot.
     details = [
         f"<strong>{esc(c['title'])}</strong>",
         f'<code title="Internal clip ID">{esc(c["id"])}</code>',
@@ -256,6 +257,15 @@ def _esc(value):
     return html.escape(str(value if value is not None else ""), quote=True)
 
 
+def _rights_text(record):
+    """Rights status, with the licence the source declares; recording permission stays the editor's `permit`."""
+    status = _esc(record.get("rights"))
+    licence = record.get("licence")
+    if licence and record.get("rights") != "permitted":
+        return f"{status} (source licence: {_esc(licence)}; record it with permit)"
+    return status
+
+
 def _raw_hit_items(row):
     if not row["raw_hits"]:
         return ["<li>No raw hits recorded.</li>"]
@@ -263,7 +273,7 @@ def _raw_hit_items(row):
         (
             f'<li class="raw-hit">{_esc(hit.get("title"))} '
             f"<code>{_esc(hit.get('candidate'))}</code> "
-            f"approval {_esc(hit.get('approval'))}, rights {_esc(hit.get('rights'))}</li>"
+            f"approval {_esc(hit.get('approval'))}, rights {_rights_text(hit)}</li>"
         )
         for hit in row["raw_hits"]
     ]
@@ -345,7 +355,7 @@ def _decision_items(row):
     return [
         (
             f'<li class="pending-decision"><code>{_esc(decision["candidate"])}</code> '
-            f"approval {_esc(decision.get('approval'))}, rights {_esc(decision.get('rights'))}</li>"
+            f"approval {_esc(decision.get('approval'))}, rights {_rights_text(decision)}</li>"
         )
         for decision in row["pending_human_decisions"]
     ]
@@ -374,16 +384,22 @@ def _fragment_article(row):
         parts.append(
             f'<p class="scenario-narration"><span class="script-label">Scenario narration</span> {_esc(narration)}</p>'
         )
-    parts.append("<h4>Raw hits</h4><ul>")
-    parts.extend(_raw_hit_items(row))
-    parts.append("</ul><h4>Confirmed suitable options</h4>")
+    # Raw hits and the viewing log are reference material: folded, so the options come first.
+    parts.append(_folded("Raw hits", _raw_hit_items(row), "hit(s)"))
+    parts.append("<h4>Confirmed suitable options</h4>")
     parts.extend(_suitable_items(row))
-    parts.append("<h4>Viewing evidence</h4><ul>")
-    parts.extend(_evidence_items(row))
-    parts.append("</ul><h4>Pending human decisions</h4><ul>")
+    parts.append(_folded("Viewing evidence", _evidence_items(row), "record(s)"))
+    parts.append("<h4>Pending human decisions</h4><ul>")
     parts.extend(_decision_items(row))
     parts.append("</ul></article>")
     return parts
+
+
+def _folded(title, items, noun):
+    """A heading over a collapsed list; an empty placeholder stays visible."""
+    if len(items) == 1 and items[0].startswith("<li>No "):
+        return f"<h4>{title}</h4><ul>{items[0]}</ul>"
+    return f"<h4>{title}</h4><details><summary>Show {len(items)} {noun}</summary><ul>{''.join(items)}</ul></details>"
 
 
 def _search_preface(ledger, *, compact=False):
@@ -406,9 +422,26 @@ def _search_preface(ledger, *, compact=False):
     return "".join(parts)
 
 
+def _page(ledger, story_items, index_of, *, ready_only):
+    from .ai import storyboard_section as ai_storyboard_section
+    from .beat_board import beat_board
+    from .graphics import storyboard_section as graphics_storyboard_section
+    from .narration import storyboard_section as narration_storyboard_section
+    from .storyboard import render_page
+
+    boards = graphics_storyboard_section(ledger) + narration_storyboard_section(ledger) + ai_storyboard_section(ledger)
+    by_beat = beat_board(ledger, index_of)
+    if not by_beat:
+        return render_page(story_items, extra_html=_search_preface(ledger, compact=ready_only) + boards)
+    # Beats first; the agent's search log lives inside each beat, the flat gallery folds below.
+    board_html, unassigned = by_beat
+    return render_page(story_items, extra_html=board_html + boards + unassigned, by_beat=True)
+
+
 def render(ledger, *, ready_only=False):
     records = []
     story_items = []
+    index_of = {}
     credits_lines = [
         "---",
         "type: credits",
@@ -469,6 +502,7 @@ def render(ledger, *, ready_only=False):
         records.append(
             {
                 "id": c["id"],
+                "shot": c.get("shot"),
                 "signature": signature(c),
                 "state": "pending",
                 "title": c["title"],
@@ -498,6 +532,7 @@ def render(ledger, *, ready_only=False):
             }
         )
         content += REVIEW_PANEL
+        index_of[c["id"]] = len(story_items)
         story_items.append(
             {
                 "title": c["title"],
@@ -509,30 +544,14 @@ def render(ledger, *, ready_only=False):
                 "poster": None,
                 "time": segment_label(c),
                 "status": c["state"],
-                # A fala já está no painel de material como balão; nada a repetir.
+                # The narration is already a bubble in the material panel; nothing to repeat.
                 "narration": None,
             }
         )
-    from .ai import storyboard_section as ai_storyboard_section
-    from .graphics import storyboard_section as graphics_storyboard_section
     from .ledger import atomic_write
-    from .narration import storyboard_section as narration_storyboard_section
     from .review import enhance
-    from .storyboard import render_page
 
-    atomic_write(
-        ledger.root / "review.html",
-        enhance(
-            render_page(
-                story_items,
-                extra_html=_search_preface(ledger, compact=ready_only)
-                + graphics_storyboard_section(ledger)
-                + narration_storyboard_section(ledger)
-                + ai_storyboard_section(ledger),
-            ),
-            ledger,
-            records,
-        ),
-    )
+    page = _page(ledger, story_items, index_of, ready_only=ready_only)
+    atomic_write(ledger.root / "review.html", enhance(page, ledger, records))
     atomic_write(ledger.root / "credits.md", "\n".join(credits_lines))
     return str(ledger.root / "review.html")

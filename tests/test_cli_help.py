@@ -1,4 +1,4 @@
-"""Contrato de autoexplicação da CLI: help, versão, veredito do doctor e erros úteis."""
+"""The CLI's self-explanation contract: help, version, doctor verdict and useful errors."""
 
 import argparse
 import json
@@ -6,9 +6,9 @@ import subprocess
 import sys
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-from _paths import CLI, ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+from _paths import CLI, ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import __version__
 from getbrolls.cli import FORMAT_GATE_SUBCOMMANDS, SUMMARIES, build_parser
@@ -90,13 +90,22 @@ class DoctorVerdictTests(unittest.TestCase):
             self.assertTrue(entry["note"])
         self.assertEqual(set(), set(summary["ok"]) & {entry["item"] for entry in summary["missing"]})
 
+    def test_doctor_flags_a_yt_dlp_older_than_the_tested_pin(self):
+        from getbrolls import social
+
+        self.assertRegex(social.pinned_ytdlp() or "", r"^\d{4}\.\d{2}\.\d{2}")
+        self.assertTrue(social.ytdlp_outdated("2026.10.21", "2026.10.26"))
+        self.assertFalse(social.ytdlp_outdated("2026.10.26", "2026.10.26"))
+        self.assertFalse(social.ytdlp_outdated("2026.11.02", "2026.10.26"))
+        self.assertFalse(social.ytdlp_outdated("nightly", "2026.10.26"))
+
     def test_missing_playwright_names_installer_and_impact(self):
         summary = doctor_summary({"playwright-cli": False, "ffmpeg": True})
         entry = next(e for e in summary["missing"] if e["item"] == "playwright-cli")
         self.assertIn("install.sh", entry["fix"])
-        self.assertIn("Playwright CLI ausente", entry["note"])
-        self.assertIn("sessão autorizada do agente", entry["note"])
-        self.assertNotIn("Instagram indisponível", entry["note"])
+        self.assertIn("Playwright CLI missing", entry["note"])
+        self.assertIn("agent's tools and authorized session", entry["note"])
+        self.assertNotIn("Instagram unavailable", entry["note"])
         self.assertIn("ffmpeg", summary["ok"])
 
     def test_unset_provider_keys_are_optional_not_missing(self):
@@ -139,25 +148,25 @@ class ActionableErrorTests(unittest.TestCase):
 
         with self.assertRaises(ValueError) as absent:
             media.run(["ffmpeg-inexistente-getbrolls", "-version"])
-        self.assertIn("não encontrado", str(absent.exception))
+        self.assertIn("not found", str(absent.exception))
         self.assertIn("doctor", str(absent.exception))
 
         with self.assertRaises(ValueError) as failed:
             media.run([sys.executable, "-c", "raise SystemExit(3)"])
-        self.assertNotIn("não encontrado", str(failed.exception))
+        self.assertNotIn("not found", str(failed.exception))
         self.assertIn("doctor", str(failed.exception))
 
 
-# `--confirm-format-change` só aparece em `--help` onde tem efeito.
+# `--confirm-format-change` only appears in `--help` where it has an effect.
 #
-# `execute()` (commands.py) só chega a `sync_formats` depois de passar pelos retornos
-# antecipados de `serve`, `queue`, `init-rules`, `init-brief`, `brief`, `learn`,
-# `library` e `rules`, e por cima de `READ_ONLY_CONSULTS` (`references`, `inspect`).
-# Nesses, a flag continua aceita — scripts e agentes já a passam para eles hoje — mas
-# some do texto de ajuda porque nunca teve efeito ali.
+# `execute()` (commands.py) only reaches `sync_formats` after the early returns
+# of `serve`, `queue`, `init-rules`, `init-brief`, `brief`, `learn`, `library` and
+# `rules`, and past `READ_ONLY_CONSULTS` (`references`, `inspect`). Those still
+# accept the flag, since scripts and agents already pass it to them today, but it
+# is gone from their help text because it never had an effect there.
 
-# Subcomandos que aceitam `--project` mas retornam antes de `sync_formats` (ou estão em
-# `READ_ONLY_CONSULTS`): a flag continua aceita por compatibilidade, mas escondida.
+# Subcommands that accept `--project` but return before `sync_formats` (or are in
+# `READ_ONLY_CONSULTS`): the flag is still accepted for compatibility, but hidden.
 NO_OP_SUBCOMMANDS = (
     "serve",
     "queue",

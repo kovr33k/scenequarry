@@ -362,9 +362,9 @@ def freeze_ordinary_guidance(ledger, beat, nonce, route, *, allow_paid=False):
     if active.get("beat") != beat.get("id") or active.get("fingerprint") != beat.get("fingerprint"):
         raise ValueError(_STALE_GUIDANCE)
     if route not in (
-        {"gpt-subscription", "grok-subscription", "openrouter"}
+        {"gpt-subscription", "antigravity-subscription", "openrouter"}
         if allow_paid
-        else {"gpt-subscription", "grok-subscription"}
+        else {"gpt-subscription", "antigravity-subscription"}
     ):
         raise ValueError(_UNSUPPORTED_ROUTE)
     _require_launch_video(store, active)
@@ -397,9 +397,9 @@ def freeze_shared_guidance(ledger, beat, nonce, route, *, exclude=(), allow_paid
     beat_for(ledger, beat.get("id"), beat.get("fingerprint"))
     rows = shared_guidance(ledger, exclude=exclude)
     if rows and route not in (
-        {"gpt-subscription", "grok-subscription", "openrouter"}
+        {"gpt-subscription", "antigravity-subscription", "openrouter"}
         if allow_paid
-        else {"gpt-subscription", "grok-subscription"}
+        else {"gpt-subscription", "antigravity-subscription"}
     ):
         raise ValueError(_UNSUPPORTED_ROUTE)
     result = []
@@ -2076,7 +2076,7 @@ def _media(args, label):
         return media_run(args, op=label)
     except ValueError as exc:
         message = str(exc)
-        if "180s" in message or "excedeu" in message:
+        if "180s" in message or "exceeded" in message:
             raise ValueError(
                 "The requested reference could not be processed within the technical time limit. " + _UNTRUNCATED
             ) from exc
