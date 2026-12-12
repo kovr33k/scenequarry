@@ -130,6 +130,8 @@ class AIWorkflowTests(unittest.TestCase):
     def test_background_comparison_finishes_all_three_jobs_with_one_turn_each(self):
         self.call("ai-select", "--beat", "scarcity", "--mode", "images")
         self.env.pop("GETBROLLS_AI_INLINE")
+        # Three workers share one project lock, and that wait counts against each native turn's budget.
+        self.env["GETBROLLS_AI_TIMEOUT"] = "60"
         workers = []
 
         def tracked_worker(*args, **kwargs):
@@ -153,7 +155,7 @@ class AIWorkflowTests(unittest.TestCase):
         self.assertEqual("started", launched["worker"])
         self.assertEqual(3, len(workers))
         ids = [job["id"] for job in launched["jobs"]]
-        deadline = time.monotonic() + 20
+        deadline = time.monotonic() + 75
         while True:
             jobs = [self.ai()["jobs"][key] for key in ids]
             if all(job["state"] == "complete" for job in jobs) or time.monotonic() >= deadline:

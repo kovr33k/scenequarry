@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import _isolation  # noqa: F401
@@ -24,6 +25,9 @@ from getbrolls import ai_antigravity, ai_flow
 from getbrolls.ai import _brolls_root, _job_dir, _probe_clip, handle_reference_upload, run_worker
 from getbrolls.ai_state import version_signature
 from getbrolls.ledger import Ledger
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 FLOW_MODEL = "veo-fixture"
 
@@ -163,7 +167,7 @@ class FlowPublicTests(unittest.TestCase):
         self.clip_bytes = clip.read_bytes()
         self.requests = []
         self.responses = []
-        self.retrieve_hook = None
+        self.retrieve_hook: Callable[[], None] | None = None
         self.addCleanup(patch.stopall)
         patch.dict(
             os.environ, {"GETBROLLS_AI_INLINE": "1", "GETBROLLS_AI_TIMEOUT": timing_helpers.FIXTURE_TIMEOUT_S}

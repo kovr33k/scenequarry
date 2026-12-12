@@ -99,7 +99,7 @@ class SocialErrorClassificationTests(unittest.TestCase):
         self.assertIn("42", str(ctx.exception))
         self.assertIn("exceeded", str(ctx.exception).lower())
         # A time limit is a transport condition, not bad input data.
-        self.assertEqual("IO_ERROR", ctx.exception.error_code)
+        self.assertEqual("IO_ERROR", getattr(ctx.exception, "error_code", None))
 
     def test_file_not_found_names_executable(self):
         with (

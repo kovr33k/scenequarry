@@ -110,7 +110,7 @@ class BeatBoardTest(unittest.TestCase):
     def test_voice_take_is_copied_into_previews_and_played_from_there(self):
         page = _page(self.project, self.ledger)
         match = re.search(r'<audio[^>]+src="(previews/voice/[^"]+\.wav)"', _beat(_board(page), "intro"))
-        self.assertIsNotNone(match)
+        assert match is not None
         self.assertEqual(b"RIFF fixture take", (self.ledger.root / match.group(1)).read_bytes())
 
     def test_only_three_picks_show_and_raw_hits_are_folded(self):
@@ -144,7 +144,9 @@ class BeatBoardTest(unittest.TestCase):
         _clip(self.ledger, "intro", "aaa", "Summit footage", proposed=True)
         page = _page(self.project, self.ledger)
         self.assertIn('<dialog class="shot-dialog" id="shot-dialog"', page)
-        index = re.search(r'class="shot beat-pick" data-index="(\d+)"', page).group(1)
+        match = re.search(r'class="shot beat-pick" data-index="(\d+)"', page)
+        assert match is not None
+        index = match.group(1)
         self.assertIn(f'<template data-shot id="shot-{index}"', page)
 
     def test_project_without_beats_keeps_the_flat_storyboard(self):

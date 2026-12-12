@@ -80,8 +80,10 @@ class AntigravityAdapterTests(unittest.TestCase):
         saved = Path(outcome["path"])
         self.assertEqual(self.workdir.resolve(), saved.parent.resolve())
         self.assertEqual(PNG, saved.read_bytes())
-        self.assertEqual("scene_1.png", outcome["remote"]["artifact_name"])
-        self.assertEqual("c-image", outcome["remote"]["conversationId"])
+        remote = outcome["remote"]
+        assert isinstance(remote, dict)
+        self.assertEqual("scene_1.png", remote["artifact_name"])
+        self.assertEqual("c-image", remote["conversationId"])
         self.assertEqual([{"transport": ai_antigravity.TRANSPORT, "phase": "running"}], submitted)
         call = json.loads(self.log.read_text(encoding="utf-8"))
         # Only paid keys are stripped; catalog keys a loaded .env may hold are not billing keys.

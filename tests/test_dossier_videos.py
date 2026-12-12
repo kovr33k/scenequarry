@@ -93,8 +93,11 @@ class DossierVideoTests(unittest.TestCase):
         return run_cli("dossier-videos", "--beats", self.beats, *extra, project=self.project, env=env, **kwargs)
 
     def test_urls_are_classified_without_guessing(self):
-        self.assertEqual(("youtube", "youtube:" + CITED), classify_url(f"https://youtu.be/{CITED}?t=3")[:2])
-        self.assertEqual("media", classify_url("https://media.example.org/a.mp4")[0])
+        youtube = classify_url(f"https://youtu.be/{CITED}?t=3")
+        media = classify_url("https://media.example.org/a.mp4")
+        assert youtube is not None and media is not None
+        self.assertEqual(("youtube", "youtube:" + CITED), youtube[:2])
+        self.assertEqual("media", media[0])
         self.assertIsNone(classify_url("https://example.org/article"))
 
     def test_timecodes_attach_to_the_video_mentioned_before_them(self):

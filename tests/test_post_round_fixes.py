@@ -243,8 +243,9 @@ class FormatConflictIsActionable(unittest.TestCase):
     """O conflito de formato é um default desalinhado, não um brief inválido."""
 
     def conflict(self):
+        from test_brief import VALID
+
         from getbrolls.brief import validate_brief
-        from tests.test_brief import VALID
 
         data = json.loads(json.dumps(VALID))
         data["video"]["delivery"]["format"] = "reels"
@@ -260,8 +261,9 @@ class FormatConflictIsActionable(unittest.TestCase):
         self.assertIn("It is not a brief error", self.conflict())
 
     def test_validate_still_calls_the_brief_valid(self):
+        from test_brief import VALID, write_brief
+
         from getbrolls.brief import load_brief, validate_brief
-        from tests.test_brief import VALID, write_brief
 
         data = json.loads(json.dumps(VALID))
         data["video"]["delivery"]["format"] = "reels"
@@ -443,8 +445,9 @@ class BriefAndStatusNameTheSameNextStep(unittest.TestCase):
     """Dois comandos, um projeto, um próximo passo: `brief` não pode discordar do `status`."""
 
     def project(self, tmp, brief_data):
+        from test_brief import write_brief
+
         from getbrolls.models import candidate, set_segment
-        from tests.test_brief import write_brief
 
         ledger = Ledger(tmp)
         # Um item com prévia e sem decisão: é ele que trava o fluxo nos dois comandos.
@@ -466,7 +469,7 @@ class BriefAndStatusNameTheSameNextStep(unittest.TestCase):
         return report["summary"]["next"], do
 
     def pending_with_a_missing_beat(self):
-        from tests.test_brief import VALID
+        from test_brief import VALID
 
         return json.loads(json.dumps(VALID))
 
@@ -497,7 +500,7 @@ class BlockedBriefNeverSaysGoAhead(unittest.TestCase):
     """Brief com todos os beats travados não é um brief pronto para buscar."""
 
     def all_blocked(self, count=3):
-        from tests.test_brief import VALID
+        from test_brief import VALID
 
         data = json.loads(json.dumps(VALID))
         base = data["beats"][0]
@@ -510,8 +513,9 @@ class BlockedBriefNeverSaysGoAhead(unittest.TestCase):
         return data
 
     def validate(self, tmp, data):
+        from test_brief import write_brief
+
         from getbrolls.commands import brief_report
-        from tests.test_brief import write_brief
 
         write_brief(tmp, data)
         return brief_report(types.SimpleNamespace(project=tmp, validate=True, beat=None))
@@ -539,7 +543,7 @@ class BlockedBriefNeverSaysGoAhead(unittest.TestCase):
         self.assertEqual(do["for_human"], payload["summary"]["next"])
 
     def test_a_brief_with_nothing_blocked_still_clears_the_search(self):
-        from tests.test_brief import VALID
+        from test_brief import VALID
 
         with tempfile.TemporaryDirectory() as tmp:
             payload = self.validate(tmp, json.loads(json.dumps(VALID)))

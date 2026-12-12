@@ -156,7 +156,7 @@ class StatusCommandTests(unittest.TestCase):
             self.assertIsNone(summary["brief"])
 
     def test_status_counts_brief_coverage_without_writing(self):
-        from tests.test_brief import VALID, write_brief
+        from test_brief import VALID, write_brief
 
         with tempfile.TemporaryDirectory() as tmp:
             fixture(tmp)
@@ -173,7 +173,7 @@ class StatusCommandTests(unittest.TestCase):
             self.assertEqual(before, sorted(p.name for p in Path(tmp).iterdir()))
 
     def test_brief_search_comes_back_once_nobody_owes_a_decision(self):
-        from tests.test_brief import VALID, write_brief
+        from test_brief import VALID, write_brief
 
         with tempfile.TemporaryDirectory() as tmp:
             ledger = fixture(tmp)
@@ -189,7 +189,7 @@ class StatusCommandTests(unittest.TestCase):
             self.assertIn("search --project", summary["do"]["command"])
 
     def test_status_tells_a_broken_brief_apart_from_a_missing_one(self):
-        from tests.test_brief import VALID, write_brief
+        from test_brief import VALID, write_brief
 
         with tempfile.TemporaryDirectory() as tmp:
             fixture(tmp)

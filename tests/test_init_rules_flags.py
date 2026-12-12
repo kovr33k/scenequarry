@@ -54,8 +54,9 @@ class VideoFormatFlagTests(unittest.TestCase):
             self.assertEqual(prose, Path(tmp, "RULES.md").read_text(encoding="utf-8").split("```json")[0])
 
     def test_the_brief_conflict_points_at_a_command_that_can_fix_it(self):
+        from test_brief import VALID
+
         from getbrolls.brief import validate_brief
-        from tests.test_brief import VALID
 
         payload = json.loads(json.dumps(VALID))
         payload["video"]["delivery"]["format"] = "reels"
