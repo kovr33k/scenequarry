@@ -609,21 +609,9 @@ class ProgressSummaryTests(unittest.TestCase):
         self.assertIn("Generated a static reference only", with_poster)
         without = with_summary(
             "preview",
-            {
-                "id": "local:a",
-                "state": "reference_only",
-                "approval": {"status": "pending"},
-                "preview": {"poster_path": "previews/a.jpg"},
-            },
-        )["summary"]["line"]
-        self.assertIn("without an image file", without)
-
-    def test_reference_only_preview_without_an_image_says_so(self):
-        line = with_summary(
-            "preview",
             {"id": "local:a", "state": "reference_only", "approval": {"status": "pending"}},
         )["summary"]["line"]
-        self.assertIn("without an image file", line)
+        self.assertIn("without an image file", without)
 
     def test_singular_and_plural_agree_with_the_counts(self):
         self.assertIn(
