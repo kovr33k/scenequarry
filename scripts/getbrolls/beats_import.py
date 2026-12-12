@@ -7,7 +7,7 @@ A changed source hash marks the beat for visual re-check; a beat that disappeare
 beat file is blocked instead of deleted, so its candidates and decisions stay on record.
 """
 
-import datetime
+import datetime as dt
 import hashlib
 import json
 import re
@@ -132,7 +132,7 @@ def _read_existing(path):
 
 
 def _document(brief, title):
-    today = datetime.datetime.now(datetime.UTC).date().isoformat()
+    today = dt.datetime.now(dt.UTC).date().isoformat()
     return (
         "---\n"
         "type: brief\n"
@@ -218,7 +218,7 @@ def import_beats(  # noqa: PLR0913 - explicit selection controls mirror the CLI 
         "episode": episode.get("slug"),
         "language": episode.get("language"),
         "approved_at": episode.get("approved_at"),
-        "imported_at": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
+        "imported_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "range": {"from": chosen[0]["id"], "to": chosen[-1]["id"], "beats": len(chosen)},
         "estimate": {"words_per_minute": wpm, "pause_s": DEFAULT_PAUSE_S, "end_s": estimate[-1]["end_s"]},
     }
