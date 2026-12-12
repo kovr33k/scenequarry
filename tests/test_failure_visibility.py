@@ -146,7 +146,7 @@ class LiveChecksClassificationTests(unittest.TestCase):
         self.assertIn("KeyError", entry["detail"])
         self.assertIn("bug", entry["detail"].lower())
         # Must not read like the network/provider branch's wording (config/connectivity check).
-        self.assertNotIn("Consulte configuração, conectividade", entry["detail"])
+        self.assertNotIn("configuration, connectivity", entry["detail"])
 
     def test_missing_key_is_not_tested_and_never_calls_search(self):
         with patch.object(health.providers, "search", return_value=[]) as search_mock:

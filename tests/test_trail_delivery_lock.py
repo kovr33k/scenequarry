@@ -67,6 +67,10 @@ def deliverable_project(tmp):
     return ledger
 
 
+# Fail at once instead of waiting the default 600 s for the lock this test holds.
+NO_LOCK_WAIT = {"GB_LOCK_WAIT_S": "0"}
+
+
 class DeliveryDestinationConflictTests(unittest.TestCase):
     """entrega/<beat>/... already holds a different file someone else put there.
 
@@ -154,9 +158,11 @@ class ConcurrentWriteCommandTests(unittest.TestCase):
                     "https://www.instagram.com/reel/ABC123xyz/",
                     project=tmp,
                     expect=2,
+                    env=NO_LOCK_WAIT,
                 )
-            self.assertEqual("INVALID_DATA", error["error_code"])
-            self.assertEqual("ValueError", error["type"])
+            # A busy lock is an environment condition, not invalid data.
+            self.assertEqual("IO_ERROR", error["error_code"])
+            self.assertEqual("LockTimeoutError", error["type"])
             # Nothing got queued: the write never reached queue.json.
             queue_file = Path(tmp) / "work" / "queue.json"
             self.assertFalse(queue_file.exists())
@@ -224,7 +230,7 @@ class FailureEnvelopeClassesTests(unittest.TestCase):
     """One real example per failure class that `runtime.audited()` distinguishes
     in its except clauses, produced through the real CLI where feasible offline.
     Pins `error_code`/`type` (the exception class name) and the exit code —
-    not the PT-BR message text.
+    not the message text.
 
     Not reproduced here (already covered elsewhere, or not feasible offline):
     - KeyError/TypeError/AttributeError -> INTERNAL_ERROR: covered directly
@@ -266,13 +272,15 @@ class FailureEnvelopeClassesTests(unittest.TestCase):
         self.assertEqual("INVALID_DATA", error["error_code"])
         self.assertEqual("ValueError", error["type"])
 
-    def test_lock_held_is_invalid_data(self):
+    def test_lock_held_is_io_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             Ledger(tmp)
             with project_lock(tmp):
-                error = run_cli("permit", "--candidate", "x", "--evidence", "y", project=tmp, expect=2)
-        self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertEqual("ValueError", error["type"])
+                error = run_cli(
+                    "permit", "--candidate", "x", "--evidence", "y", project=tmp, expect=2, env=NO_LOCK_WAIT
+                )
+        self.assertEqual("IO_ERROR", error["error_code"])
+        self.assertEqual("LockTimeoutError", error["type"])
 
     def test_io_error_from_a_project_path_that_cannot_hold_a_folder(self):
         """A regular file where the project directory should be: the project

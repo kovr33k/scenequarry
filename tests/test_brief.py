@@ -593,7 +593,7 @@ class BriefCommandTests(unittest.TestCase):
             write_brief(tmp, data)
             result = run_cli("brief", "--project", tmp, "--validate")
             self.assertTrue(result["summary"]["problems"])
-            self.assertNotIn("válido", result["summary"]["line"])
+            self.assertNotIn("valid:", result["summary"]["line"])
             self.assertIn("brief --validate", result["summary"]["next"])
 
     def test_init_brief_writes_the_file_that_brief_will_read(self):

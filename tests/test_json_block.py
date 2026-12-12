@@ -19,24 +19,21 @@ from getbrolls import brief as brief_module
 from getbrolls import rules as rules_module
 
 BRIEF_MISSING = (
-    "O BRIEF.md precisa de exatamente um bloco ```json — apague os blocos extras "
-    "ou rode `init-brief` numa pasta limpa para começar de um modelo."
+    "BRIEF.md needs exactly one ```json block — delete the extra blocks "
+    "or run `init-brief` in a clean folder to start from a template."
 )
 BRIEF_SYNTAX = (
-    "O bloco json do BRIEF.md está com erro de digitação (vírgula ou aspas "
-    "sobrando). Conserte essa linha e rode `brief --validate` de novo."
+    "The BRIEF.md json block has a typo (a stray comma or quote). Fix that line and run `brief --validate` again."
 )
 RULES_MISSING = (
-    "O RULES.md precisa de exatamente um bloco ```json — apague os blocos "
-    "extras ou rode `init-rules --force` para gerar um arquivo limpo."
+    "RULES.md needs exactly one ```json block — delete the extra "
+    "blocks or run `init-rules --force` to generate a clean file."
 )
 RULES_SYNTAX = (
-    "O bloco json do RULES.md está com erro de digitação (vírgula ou aspas "
-    "sobrando). Rode `init-rules --force` para gerar um arquivo limpo."
+    "The RULES.md json block has a typo (a stray comma or quote). Run `init-rules --force` to generate a clean file."
 )
 RULES_NOT_OBJECT = (
-    "O bloco json do RULES.md tem que ser um objeto entre chaves. Rode "
-    "`init-rules --force` para gerar um arquivo limpo."
+    "The RULES.md json block has to be an object in braces. Run `init-rules --force` to generate a clean file."
 )
 
 

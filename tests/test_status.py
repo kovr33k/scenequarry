@@ -332,7 +332,7 @@ class StatusCommandTests(unittest.TestCase):
             # O descarte vira aparte com a saída dita, nunca o próximo passo.
             self.assertIn("1 candidate is left without a decision", payload["summary"]["next"])
             self.assertIn("reject", payload["summary"]["next"])
-            self.assertNotIn("prévia", payload["summary"]["next"])
+            self.assertNotIn("preview", payload["summary"]["next"])
 
     def test_a_partial_approval_does_not_close_the_flow(self):
         """Aprovar 2 de 5 e entregar não é "acabou": 3 prévias seguem sem decisão."""
@@ -376,7 +376,7 @@ class StatusCommandTests(unittest.TestCase):
             ledger.save_many("fixture", [ledger.add(waiting), ledger.add(leftover)])
             payload = self.call("status", "--project", tmp)
             self.assertIn("human decision", payload["summary"]["next"])
-            self.assertNotIn("Gere prévias", payload["summary"]["next"])
+            self.assertNotIn("Generate previews", payload["summary"]["next"])
 
     def test_status_never_writes_to_the_project(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -596,8 +596,8 @@ class ProgressSummaryTests(unittest.TestCase):
         self.assertIn("0 registered", enriched["summary"]["line"])
         self.assertIn("Current APIs search videos.", enriched["summary"]["line"])
 
-    def test_reference_only_preview_says_it_generated_static_reference(self):
-        line = with_summary(
+    def test_reference_only_preview_says_whether_an_image_was_made(self):
+        with_poster = with_summary(
             "preview",
             {
                 "id": "local:a",
@@ -606,7 +606,17 @@ class ProgressSummaryTests(unittest.TestCase):
                 "preview": {"poster_path": "previews/a.jpg"},
             },
         )["summary"]["line"]
-        self.assertIn("Generated a static reference only", line)
+        self.assertIn("Generated a static reference only", with_poster)
+        without = with_summary(
+            "preview",
+            {
+                "id": "local:a",
+                "state": "reference_only",
+                "approval": {"status": "pending"},
+                "preview": {"poster_path": "previews/a.jpg"},
+            },
+        )["summary"]["line"]
+        self.assertIn("without an image file", without)
 
     def test_reference_only_preview_without_an_image_says_so(self):
         line = with_summary(

@@ -232,7 +232,7 @@ class FragmentSearch(unittest.TestCase):
         plan(self.project)
         with (
             patch.object(providers, "search", side_effect=KeyboardInterrupt),
-            self.assertRaisesRegex(OperationError, "interrompida"),
+            self.assertRaisesRegex(OperationError, "interrupted"),
         ):
             search(self.project)
         with patch.object(providers, "search") as provider:
@@ -1061,7 +1061,7 @@ class SuitableOptions(unittest.TestCase):
             self._assert_requested_original_is_deferred(held)
 
     def _assert_fetch_stays_closed(self, ident):
-        with patch("getbrolls.http.download") as blocked, self.assertRaisesRegex(OperationError, "Aprovação"):
+        with patch("getbrolls.http.download") as blocked, self.assertRaisesRegex(OperationError, "approval"):
             call(self.project, "fetch", "--candidate", ident)
         blocked.assert_not_called()
         call(
@@ -1142,7 +1142,7 @@ class SuitableOptions(unittest.TestCase):
             "--evidence",
             "Synthetic fixture created by this automated test",
         )
-        with patch("getbrolls.http.download") as blocked, self.assertRaisesRegex(OperationError, "somente referência"):
+        with patch("getbrolls.http.download") as blocked, self.assertRaisesRegex(OperationError, "reference only"):
             call(self.project, "fetch", "--candidate", held)
         blocked.assert_not_called()
         page = (self.project / "brolls/review.html").read_text(encoding="utf-8")

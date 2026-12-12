@@ -72,7 +72,7 @@ class InitRulesFlagTests(unittest.TestCase):
             self.assertEqual("per_item_evidence", rules["copyright"]["mode"])
             self.assertIsNone(rules["copyright"]["responsible_person"])
             again = run_cli("init-rules", "--project", tmp, expect=2)
-            self.assertIn("já existe", again["error"])
+            self.assertIn("already exists", again["error"])
 
     def test_flags_fill_the_json_block_and_keep_the_prose(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -88,8 +88,8 @@ class InitRulesFlagTests(unittest.TestCase):
                 tmp,
             )
             raw = (Path(tmp) / "RULES.md").read_text(encoding="utf-8")
-            self.assertIn("# Regras do usuário", raw)
-            self.assertIn("## O que você decide", raw)
+            self.assertIn("# User rules", raw)
+            self.assertIn("## What you decide", raw)
             self.assertEqual(1, raw.count("```json"))
             rules = load_rules(tmp)
             self.assertEqual("user_declaration", rules["copyright"]["mode"])

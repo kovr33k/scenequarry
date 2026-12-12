@@ -108,7 +108,7 @@ class SymlinkedDeliveryRoot(unittest.TestCase):
             try:
                 with self.assertRaises(ValueError) as caught:
                     delivery.build_delivery(tmp)
-                self.assertIn("link simbólico", str(caught.exception))
+                self.assertIn("symbolic link", str(caught.exception))
                 # Nada na pasta-alvo foi tocado: a recusa acontece antes de qualquer escrita.
                 self.assertEqual(
                     {"ORIGEM.md", "arquivo-da-vitima.txt"},
