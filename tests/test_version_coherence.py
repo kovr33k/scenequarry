@@ -76,7 +76,7 @@ class VersionCoherenceTest(unittest.TestCase):
 
     def test_quality_md_title(self):
         text = _text("docs/QUALITY.md")
-        match = re.search(r"^# Qualidade e evidências — SceneQuarry (\d+\.\d+\.\d+)$", text, re.MULTILINE)
+        match = re.search(r"^# Quality and evidence — SceneQuarry (\d+\.\d+\.\d+)$", text, re.MULTILINE)
         self.assertIsNotNone(match, "título de versão não encontrado em docs/QUALITY.md")
         assert match is not None
         self.assertEqual(match.group(1), __version__)

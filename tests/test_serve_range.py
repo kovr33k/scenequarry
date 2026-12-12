@@ -320,7 +320,7 @@ class RangeAdmissionTests(unittest.TestCase):
                         self.assertNotIn(b"outside-secret", body)
                         self.assertNotIn(b"ledger", body)
                         payload = json.loads(body.decode("utf-8"))
-                        self.assertEqual({"error": "Não encontrado."}, payload)
+                        self.assertEqual({"error": "Not found."}, payload)
 
     def test_security_admission_precedes_opening_the_private_original(self):
         with tempfile.TemporaryDirectory() as tmp:

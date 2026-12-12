@@ -219,7 +219,7 @@ class GraphicsApprovalImportTests(unittest.TestCase):
                 expect=2,
             )
             dumped = json.dumps(refused, ensure_ascii=False)
-            self.assertIn("preservado", dumped.lower())
+            self.assertIn("preserved", dumped.lower())
             ledger = Ledger(tmp, recover=False)
             self.assertEqual("approved", ledger.data["graphics"]["versions"]["v1"]["approval"]["status"])
             self.assertEqual(
@@ -334,7 +334,7 @@ class GraphicsRequestSelectTests(unittest.TestCase):
             conflict["graphics"][0]["requestId"] = request_id
             other = _write_review(tmp, conflict, "20261010-120001.json")
             failed = run_cli("import-review", "--file", str(other), "--by", "Human", project=tmp, expect=2)
-            self.assertIn("outro texto, alvo ou escopo", json.dumps(failed, ensure_ascii=False))
+            self.assertIn("another text, target or scope", json.dumps(failed, ensure_ascii=False))
             self.assertEqual(
                 "Synthetic specialist produced v2 after chat instruction.",
                 Ledger(tmp, recover=False).data["graphics"]["requests"][0]["processing"]["outcome"],
@@ -363,7 +363,7 @@ class GraphicsRequestSelectTests(unittest.TestCase):
             stale["graphics"][0]["id"] = "graphics:stat-01:v9"
             stale_path = _write_review(tmp, stale, "20261010-130000.json")
             skipped = run_cli("import-review", "--file", str(stale_path), "--by", "Human", project=tmp, expect=2)
-            self.assertIn("ausente ou incompleta", json.dumps(skipped, ensure_ascii=False))
+            self.assertIn("missing or incomplete", json.dumps(skipped, ensure_ascii=False))
             _assign(tmp, occurrence="stat-02", scene="units-count", narration="Independent second scene.")
             other = _render(tmp, "stat-02")
             refused = run_cli(
@@ -577,7 +577,7 @@ class GraphicsReviewRegressionTests(unittest.TestCase):
                 project=tmp,
                 expect=2,
             )
-            self.assertIn("preservado", json.dumps(refused_job, ensure_ascii=False).lower())
+            self.assertIn("preserved", json.dumps(refused_job, ensure_ascii=False).lower())
             ledger = Ledger(tmp, recover=False)
             self.assertEqual(
                 "Synthetic job mutation probe.", ledger.data["graphics"]["versions"]["v1"]["approval"]["statement"]
@@ -599,7 +599,7 @@ class GraphicsReviewRegressionTests(unittest.TestCase):
                 project=tmp,
                 expect=2,
             )
-            self.assertIn("preservado", json.dumps(refused_preview, ensure_ascii=False).lower())
+            self.assertIn("preserved", json.dumps(refused_preview, ensure_ascii=False).lower())
             self.assertEqual(
                 "Synthetic job mutation probe.",
                 Ledger(tmp, recover=False).data["graphics"]["versions"]["v1"]["approval"]["statement"],
@@ -619,7 +619,7 @@ class GraphicsReviewRegressionTests(unittest.TestCase):
                 project=tmp,
                 expect=2,
             )
-            self.assertIn("preservado", json.dumps(refused_missing, ensure_ascii=False).lower())
+            self.assertIn("preserved", json.dumps(refused_missing, ensure_ascii=False).lower())
             preview.write_bytes(preview_before)
             self.assertEqual(
                 "Synthetic job mutation probe.",
@@ -650,7 +650,7 @@ class GraphicsReviewRegressionTests(unittest.TestCase):
                 project=tmp,
                 expect=2,
             )
-            self.assertIn("estado anterior", json.dumps(stale_epoch, ensure_ascii=False).lower())
+            self.assertIn("earlier state", json.dumps(stale_epoch, ensure_ascii=False).lower())
             self.assertEqual(1, len(run_cli("status", project=tmp)["graphics"]["requests"]))
             older = _review_payload(tmp)
             older["graphics"][0]["state"] = "changes"
@@ -700,7 +700,7 @@ class GraphicsReviewRegressionTests(unittest.TestCase):
                 project=tmp,
                 expect=2,
             )
-            self.assertIn("descendente", json.dumps(refused, ensure_ascii=False).lower())
+            self.assertIn("descendant", json.dumps(refused, ensure_ascii=False).lower())
             self.assertEqual("stale", run_cli("status", project=tmp)["graphics"]["requests"][1]["state"])
 
     def test_storyboard_approval_history_retains_unique_statement(self):
@@ -870,7 +870,7 @@ class GraphicsStoryboardUiTests(unittest.TestCase):
             page = (Path(tmp) / "brolls" / "review.html").read_text(encoding="utf-8")
             self.assertTrue("<select data-graphics-display" in page, "single-version card keeps the uniform selector")
             self.assertIn("<select data-graphics-compare disabled", page)
-            self.assertIn('class="graphics-vo-status">Без озвучки', page)
+            self.assertIn('class="graphics-vo-status">No voice-over', page)
             self.assertNotIn("Does this graphics version work?", page)
             self.assertIn("Needs changes</button>", page)
             self.assertEqual(1, page.count('<details class="graphics-details">'))

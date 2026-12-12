@@ -104,7 +104,7 @@ class ImportReviewRejectionTests(unittest.TestCase):
             path = save_review(ledger, payload)
             before = ledger.path.read_bytes()
             error = run_cli("import-review", "--file", str(path), "--by", "Ana", project=tmp, expect=2)
-            self.assertEqual("Candidato não encontrado neste projeto.", error["error"])
+            self.assertEqual("Candidate not found in this project.", error["error"])
             self.assertEqual("INVALID_DATA", error["error_code"])
             self.assertEqual(before, ledger.path.read_bytes())
 
@@ -243,9 +243,9 @@ class ApproveAllMixedBatchTests(unittest.TestCase):
             skipped = {s["id"]: s["reason"] for s in result["skipped"]}
             self.assertEqual(
                 {
-                    "local:b": "sem prévia gerada; rode preview antes",
-                    "local:c": "rejeitado por decisão humana",
-                    "local:d": "já tem aprovação válida para este intervalo",
+                    "local:b": "no preview generated; run preview first",
+                    "local:c": "rejected by human decision",
+                    "local:d": "already has a valid approval for this range",
                 },
                 skipped,
             )

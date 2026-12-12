@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""Gera `skills/scenequarry/SKILL.md` a partir do `SKILL.md` da raiz.
+"""Generates `skills/scenequarry/SKILL.md` from the root `SKILL.md`.
 
-O `SKILL.md` da raiz é a fonte canônica do fluxo clone-como-skill. O espelho
-em `skills/scenequarry/` é o que o plugin do Claude Code descobre; o diff real
-entre os dois arquivos é fechado em três regras:
+The root `SKILL.md` is the canonical source of the clone-as-skill flow. The mirror
+in `skills/scenequarry/` is what the Claude Code plugin discovers; the real diff
+between the two files is closed under three rules:
 
-1. o frontmatter é copiado literalmente;
-2. a única linha `<!-- ... -->` do corpo é trocada pela linha fixa do
-   espelho, que aponta de volta para a raiz;
-3. todo caminho relativo do corpo que exista como arquivo no repositório
-   recebe o prefixo `${CLAUDE_PLUGIN_ROOT}/`, com guarda de idempotência
-   para não prefixar duas vezes. É o `exists()` contra a raiz do repositório
-   que impede `BRIEF.md`/`RULES.md` — citados como nome de arquivo, não como
-   caminho — de serem prefixados: nenhum dos dois existe na raiz do repo.
+1. the frontmatter is copied literally;
+2. the only `<!-- ... -->` line of the body is replaced by the mirror's fixed
+   line, which points back to the root;
+3. every relative path of the body that exists as a file in the repository
+   receives the `${CLAUDE_PLUGIN_ROOT}/` prefix, with an idempotence guard
+   so it is not prefixed twice. It is the `exists()` against the repository root
+   that keeps `BRIEF.md`/`RULES.md` — cited as file names, not as
+   paths — from being prefixed: neither exists at the repo root.
 
-Sem dependências externas (stdlib). Uso:
+No external dependencies (stdlib). Usage:
 
-    python3 scripts/gen_skill_mirror.py            # escreve o espelho
-    python3 scripts/gen_skill_mirror.py --check     # só compara, sai 1 se divergir
+    python3 scripts/gen_skill_mirror.py            # writes the mirror
+    python3 scripts/gen_skill_mirror.py --check     # only compares, exits 1 if it diverges
 
-`--check` não escreve nada; imprime um diff unificado e sai com código 1
-quando o espelho versionado está fora de sincronia com o que o gerador
-produziria.
+`--check` writes nothing; it prints a unified diff and exits with code 1
+when the versioned mirror is out of sync with what the generator
+would produce.
 """
 
 from __future__ import annotations
@@ -39,25 +39,25 @@ MIRROR_SKILL = ROOT / "skills" / "scenequarry" / "SKILL.md"
 
 FRONTMATTER_RE = re.compile(r"\A(---\n.*?\n---\n)(.*)\Z", re.DOTALL)
 
-# A única linha de comentário HTML do corpo: no arquivo canônico ela descreve
-# o espelho; no espelho ela aponta de volta para a raiz.
+# The only HTML comment line of the body: in the canonical file it describes
+# the mirror; in the mirror it points back to the root.
 SYNC_COMMENT_RE = re.compile(r"^<!--.*-->$", re.MULTILINE)
 MIRROR_SYNC_COMMENT = (
     "<!-- Generated from the root SKILL.md (canonical source of the "
     "clone-as-skill flow) by scripts/gen_skill_mirror.py. Edit the root, then regenerate. -->"
 )
 
-# Caminho relativo citado no corpo: começa em letra/dígito/`_`, segue com
-# esses caracteres mais `.`, `/` e `-`, e termina em `.extensão`. A guarda de
-# idempotência (lookbehind negativo) evita prefixar de novo um caminho que já
-# viesse com `${CLAUDE_PLUGIN_ROOT}/` no arquivo de origem.
+# Relative path cited in the body: starts with a letter/digit/`_`, continues with
+# those characters plus `.`, `/` and `-`, and ends in `.extension`. The idempotence
+# guard (negative lookbehind) avoids prefixing again a path that already
+# came with `${CLAUDE_PLUGIN_ROOT}/` in the source file.
 PLUGIN_PREFIX = "${CLAUDE_PLUGIN_ROOT}/"
 RELATIVE_PATH_RE = re.compile(r"(?<!\$\{CLAUDE_PLUGIN_ROOT\}/)([\w][\w./\-]*\.[A-Za-z0-9]+)")
 
-# Pastas de topo conhecidas do repositório: um candidato que comece com uma
-# delas parece um caminho real do repo (não um nome de arquivo solto como
-# `BRIEF.md`), então precisa existir — senão é um caminho quebrado escrito no
-# SKILL.md da raiz, e mascará-lo deixando sem prefixo seria pior que falhar.
+# Known top-level folders of the repository: a candidate starting with one
+# of them looks like a real repo path (not a loose file name like
+# `BRIEF.md`), so it must exist — otherwise it is a broken path written in the
+# root SKILL.md, and masking it by leaving it unprefixed would be worse than failing.
 KNOWN_TOP_LEVEL_DIRS = (
     "scripts/",
     "references/",
@@ -72,22 +72,20 @@ KNOWN_TOP_LEVEL_DIRS = (
 def split_frontmatter(text: str) -> tuple[str, str]:
     match = FRONTMATTER_RE.match(text)
     if not match:
-        raise ValueError(f"{ROOT_SKILL}: sem frontmatter reconhecível")
+        raise ValueError(f"{ROOT_SKILL}: no recognizable frontmatter")
     return match.group(1), match.group(2)
 
 
 def replace_sync_comment(body: str) -> str:
     matches = SYNC_COMMENT_RE.findall(body)
     if len(matches) != 1:
-        raise ValueError(
-            f"{ROOT_SKILL}: esperava exatamente 1 linha de comentário de sincronia no corpo, achou {len(matches)}"
-        )
+        raise ValueError(f"{ROOT_SKILL}: expected exactly 1 sync comment line in the body, found {len(matches)}")
     return SYNC_COMMENT_RE.sub(MIRROR_SYNC_COMMENT, body, count=1)
 
 
 class BrokenRepoPathError(ValueError):
-    """Um candidato parece caminho do repositório (começa com pasta de topo
-    conhecida) mas não existe nem como arquivo nem como pasta."""
+    """A candidate looks like a repository path (starts with a known top-level
+    folder) but exists neither as a file nor as a folder."""
 
 
 def add_plugin_prefix(body: str) -> str:
@@ -98,8 +96,8 @@ def add_plugin_prefix(body: str) -> str:
             return PLUGIN_PREFIX + candidate
         if candidate.startswith(KNOWN_TOP_LEVEL_DIRS) and not target.exists():
             raise BrokenRepoPathError(
-                f'{display(ROOT_SKILL)}: caminho "{candidate}" parece apontar para o '
-                "repositório mas não existe (nem arquivo, nem pasta)."
+                f'{display(ROOT_SKILL)}: path "{candidate}" seems to point into the '
+                "repository but does not exist (neither file nor folder)."
             )
         return candidate
 
@@ -108,17 +106,17 @@ def add_plugin_prefix(body: str) -> str:
 
 def render_mirror(root_text: str) -> str:
     frontmatter, body = split_frontmatter(root_text)
-    # Prefixa antes de trocar o comentário: a linha original de sincronia
-    # também cita `SKILL.md` e não deve ganhar prefixo — só a linha fixa do
-    # espelho, que substitui a original inteira depois.
+    # Prefix before replacing the comment: the original sync line
+    # also cites `SKILL.md` and must not get a prefix — only the mirror's fixed
+    # line, which replaces the whole original afterwards.
     body = add_plugin_prefix(body)
     body = replace_sync_comment(body)
     return frontmatter + body
 
 
 def display(path: Path) -> str:
-    """Caminho relativo à raiz do repositório para mensagens; cai no caminho
-    absoluto quando `path` está fora dela (ex.: testes com destino em `tmp`)."""
+    """Path relative to the repository root for messages; falls back to the
+    absolute path when `path` is outside it (e.g.: tests with a target in `tmp`)."""
     try:
         return str(path.relative_to(ROOT))
     except ValueError:
@@ -130,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="só compara o espelho versionado com o gerado; não escreve nada",
+        help="only compares the versioned mirror with the generated one; writes nothing",
     )
     args = parser.parse_args(argv)
 
@@ -144,25 +142,25 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         current = MIRROR_SKILL.read_text(encoding="utf-8") if MIRROR_SKILL.exists() else ""
         if current == mirror_text:
-            print(f"{display(MIRROR_SKILL)} está em sincronia com {display(ROOT_SKILL)}.")
+            print(f"{display(MIRROR_SKILL)} is in sync with {display(ROOT_SKILL)}.")
             return 0
         diff = difflib.unified_diff(
             current.splitlines(keepends=True),
             mirror_text.splitlines(keepends=True),
             fromfile=display(MIRROR_SKILL),
-            tofile=f"{display(MIRROR_SKILL)} (gerado)",
+            tofile=f"{display(MIRROR_SKILL)} (generated)",
         )
         sys.stdout.writelines(diff)
         return 1
 
     MIRROR_SKILL.parent.mkdir(parents=True, exist_ok=True)
     MIRROR_SKILL.write_text(mirror_text, encoding="utf-8")
-    print(f"{display(MIRROR_SKILL)} gerado a partir de {display(ROOT_SKILL)}.")
+    print(f"{display(MIRROR_SKILL)} generated from {display(ROOT_SKILL)}.")
     return 0
 
 
 def _utf8_output() -> None:
-    """Print Portuguese text as UTF-8 even where the console default is a legacy code page."""
+    """Print non-ASCII text as UTF-8 even where the console default is a legacy code page."""
     for stream in (sys.stdout, sys.stderr):
         # TextIO does not declare `reconfigure`; streams without it fall into the except.
         with contextlib.suppress(AttributeError, OSError):

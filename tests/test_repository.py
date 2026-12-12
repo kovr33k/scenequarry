@@ -262,15 +262,15 @@ class RepositoryDocumentationTests(unittest.TestCase):
             "PyPI",
             "npm ci --ignore-scripts",
             "yt-dlp/curl",
-            "Sem telemetria",
+            "No telemetry",
         ):
             self.assertIn(marker, security, marker)
 
     def test_installers_name_the_validated_python_range(self):
         shell = (ROOT / "scripts/install.sh").read_text(encoding="utf-8")
         powershell = (ROOT / "scripts/install.ps1").read_text(encoding="utf-8")
-        self.assertIn("validado em Python 3.11–3.13", shell)
-        self.assertIn("validado em Python 3.11-3.13", powershell)
+        self.assertIn("validated on Python 3.11–3.13", shell)
+        self.assertIn("validated on Python 3.11-3.13", powershell)
         self.assertIn("exit 1", shell)
         self.assertIn("throw", powershell)
 
@@ -311,7 +311,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
         for path in (bug, config, pull_request):
             self.assertTrue(path.is_file(), str(path))
         report = bug.read_text(encoding="utf-8")
-        for marker in ("Sistema operacional", "python3 --version", "gb.py doctor"):
+        for marker in ("Operating system", "python3 --version", "gb.py doctor"):
             self.assertIn(marker, report, marker)
         self.assertIn("brolls/getbrolls.log", report)
         settings = config.read_text(encoding="utf-8")

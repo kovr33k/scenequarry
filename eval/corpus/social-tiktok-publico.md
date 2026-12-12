@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, tiktok, rede-social]
 
 # O TikTok da NASA com astronauta dançando em microgravidade
 
-## Roteiro
+## Script
 
 Vou fazer um Reel sobre uma coisa que viralizou esta semana: o TikTok oficial da NASA, o **@nasa**, postou um vídeo de tripulante dançando dentro da estação espacial, flutuando em microgravidade. É aquele post de setembro de 2026, com bola de espelhos e emoji de dança na legenda, dizendo que dá pra dançar no espaço. Quero o trecho em que a pessoa gira solta, sem apoio nenhum, porque é isso que prova a microgravidade. Depois eu falo por cima que é gente comum vivendo num lugar onde o corpo não pesa. E fecho mostrando a própria página do perfil da NASA no TikTok, com o número de seguidores, pra deixar claro que o vídeo veio do canal oficial e não de recorte de terceiro.
 
-## Gabarito
+## Answer key
 
 Categoria: rede social — fonte literal em TikTok público. Beats: 3.
 

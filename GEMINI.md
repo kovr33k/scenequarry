@@ -24,7 +24,7 @@ The `@/path/...` line imports the content of [SKILL.md](SKILL.md) into the sessi
 
 Alternative without import: paste the content of [SKILL.md](SKILL.md) directly into your `GEMINI.md`. Then repeat the copy on every skill update — the path import does not need that.
 
-After setup, prepare the environment through the guide's [installation section](docs/GUIDE.md#instalação) and confirm with `python3 scripts/gb.py doctor`. Use the CLI's absolute path and `--project` when working from another folder.
+After setup, prepare the environment through the guide's [installation section](docs/GUIDE.md#installation) and confirm with `python3 scripts/gb.py doctor`. Use the CLI's absolute path and `--project` when working from another folder.
 
 ## Maintenance
 

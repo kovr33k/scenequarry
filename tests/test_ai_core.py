@@ -121,12 +121,26 @@ class AICoreTests(unittest.TestCase):
 
     def test_project_lock_remains_fail_fast_by_default_and_bounds_opt_in_wait(self):
         with runtime.project_lock(self.project):
-            with self.assertRaisesRegex(ValueError, "Outro comando"), runtime.project_lock(self.project):
+            with self.assertRaisesRegex(ValueError, "Another command"), runtime.project_lock(self.project):
                 self.fail("A competing writer must never enter")
-            with self.assertRaisesRegex(ValueError, "Outro comando"), runtime.project_lock(self.project, timeout=0.05):
+            with (
+                self.assertRaisesRegex(ValueError, "Another command"),
+                runtime.project_lock(self.project, timeout=0.05),
+            ):
                 self.fail("A lock timeout must never enter the critical section")
         with runtime.project_lock(self.project, timeout=0.05):
             self.assertEqual("queued", self.stored()["jobs"][self.job["id"]]["state"])
+
+    def test_a_lock_timeout_is_reported_as_io_error_not_invalid_data(self):
+        args = __import__("argparse").Namespace(command="ai", project=str(self.project))
+        with (
+            patch.dict("os.environ", {"GB_LOCK_WAIT_S": "0"}),
+            runtime.project_lock(self.project),
+            self.assertRaises(runtime.OperationError) as ctx,
+        ):
+            runtime.audited(args, lambda _args: self.fail("A competing writer must never enter"))
+        self.assertEqual("IO_ERROR", ctx.exception.payload["error_code"])
+        self.assertIn("Another command", ctx.exception.payload["message"])
 
     def test_a_waiting_command_says_once_that_it_is_waiting(self):
         import contextlib
@@ -136,7 +150,7 @@ class AICoreTests(unittest.TestCase):
         with (
             runtime.project_lock(self.project),
             contextlib.redirect_stderr(err),
-            self.assertRaisesRegex(ValueError, "Outro comando"),
+            self.assertRaisesRegex(ValueError, "Another command"),
             runtime.project_lock(self.project, timeout=0.2, announce=True),
         ):
             self.fail("A competing writer must never enter")
@@ -145,7 +159,7 @@ class AICoreTests(unittest.TestCase):
         with (
             runtime.project_lock(self.project),
             contextlib.redirect_stderr(quiet),
-            self.assertRaisesRegex(ValueError, "Outro comando"),
+            self.assertRaisesRegex(ValueError, "Another command"),
             runtime.project_lock(self.project, timeout=0.05),
         ):
             self.fail("A competing writer must never enter")

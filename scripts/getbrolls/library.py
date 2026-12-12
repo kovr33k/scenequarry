@@ -1,9 +1,9 @@
-"""Biblioteca global de aprendizados: ponteiro editorial, nunca licença nem aprovação.
+"""Global library of learnings: an editorial pointer, never a license or an approval.
 
-O que mora aqui atravessa projetos porque é memória de trabalho — que busca
-acertou, que fonte falhou, que trecho já serviu e por quê. Direito de uso e
-aprovação humana **não** atravessam: continuam por projeto, por revisão e por
-intervalo, e toda resposta daqui repete isso em `rights_not_transferable`.
+What lives here crosses projects because it is working memory — which search
+hit, which source failed, which clip already served and why. Usage rights and
+human approval do **not** cross: they stay per project, per review and per
+range, and every answer from here repeats that in `rights_not_transferable`.
 """
 
 import contextlib
@@ -30,8 +30,8 @@ EMPTY = {
     "preferences": [],
 }
 OFF_NOTE = (
-    "Biblioteca desligada por GB_LIBRARY=off: nada foi lido nem gravado em "
-    "~/.getbrolls/library. Apague a variável para voltar a usá-la."
+    "Library turned off by GB_LIBRARY=off: nothing was read from or written to "
+    "~/.getbrolls/library. Delete the variable to use it again."
 )
 
 
@@ -48,7 +48,7 @@ def index_path():
 
 
 def answer(**extra):
-    """Toda resposta da biblioteca diz, na cara, que direito não viaja com ela."""
+    """Every library answer says, plainly, that rights do not travel with it."""
     return {"rights_not_transferable": True, "enabled": enabled(), **extra}
 
 
@@ -64,13 +64,13 @@ def load_index():
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         raise ValueError(
-            f"{path} está com JSON inválido. Preserve o arquivo e conserte-o, ou "
-            "apague-o para começar uma biblioteca nova; nenhum projeto depende dele."
+            f"{path} has invalid JSON. Preserve the file and fix it, or "
+            "delete it to start a new library; no project depends on it."
         ) from None
     if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
         raise ValueError(
-            f"{path} não é uma biblioteca da versão {SCHEMA_VERSION}. Preserve o "
-            "arquivo e conserte-o, ou apague-o para começar uma biblioteca nova."
+            f"{path} is not a version {SCHEMA_VERSION} library. Preserve the "
+            "file and fix it, or delete it to start a new library."
         )
     for key, value in EMPTY.items():
         data.setdefault(key, json.loads(json.dumps(value)))
@@ -78,10 +78,10 @@ def load_index():
 
 
 def _write_private(path, text):
-    """Escrita atômica com 0600: a biblioteca é pessoal e nunca fica meio gravada.
+    """Atomic write with 0600: the library is personal and is never half written.
 
-    O temporário leva pid e um sufixo aleatório: duas escritas simultâneas nunca
-    disputam o mesmo arquivo nem apagam o `.tmp` uma da outra.
+    The temporary file carries the pid and a random suffix: two simultaneous writes never
+    compete for the same file nor delete each other's `.tmp`.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
@@ -104,7 +104,7 @@ def save_index(data):
     _write_private(index_path(), json.dumps(data, ensure_ascii=False, indent=2))
 
 
-# Trava de diretório: um arquivo criado com O_EXCL, que funciona igual no Windows.
+# Directory lock: a file created with O_EXCL, which works the same on Windows.
 LOCK_TIMEOUT_S = 10.0
 STALE_LOCK_S = 60.0
 MAX_QUERIES = 500
@@ -112,7 +112,7 @@ MAX_QUERIES = 500
 
 @contextlib.contextmanager
 def _locked():
-    """Serializa ler → mudar → gravar; sem isso duas escritas perdem uma entrada."""
+    """Serializes read → change → write; without it two writes lose an entry."""
     path = library_dir() / "index.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
@@ -127,7 +127,7 @@ def _locked():
             except OSError:
                 stale = False
             if stale:
-                # Sobrou de um processo que morreu no meio: ninguém a renova.
+                # Left over from a process that died midway: nobody renews it.
                 with contextlib.suppress(OSError):
                     path.unlink()
                 continue
@@ -140,8 +140,8 @@ def _locked():
                     timeout=True,
                 )
                 raise ValueError(
-                    f"{path} está travado há tempo demais por outro scenequarry. "
-                    "Espere a outra execução terminar ou apague esse arquivo."
+                    f"{path} has been locked too long by another scenequarry. "
+                    "Wait for the other run to finish or delete that file."
                 ) from None
             time.sleep(0.02)
     logs.event(
@@ -159,7 +159,7 @@ def _locked():
 
 
 def _update(mutate):
-    """Aplica uma mudança no índice inteiro sob trava, e devolve o que ela retornar."""
+    """Applies a change to the whole index under the lock, and returns what it returns."""
     with _locked():
         data = load_index()
         result = mutate(data)
@@ -168,7 +168,7 @@ def _update(mutate):
 
 
 def _write_note(text):
-    """Nota longa vira arquivo; o índice guarda só o caminho relativo."""
+    """A long note becomes a file; the index keeps only the relative path."""
     digest = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
     relative = f"notes/{digest}.md"
     _write_private(library_dir() / relative, text.strip() + "\n")
@@ -186,15 +186,15 @@ def _tokens(text):
 
 
 def learn_query(query, provider, outcome, note=None, auto=False):
-    """Registra que uma busca acertou ou não numa fonte."""
+    """Records whether a search hit or not at a source."""
     query = (query or "").strip()
     if not query:
-        raise ValueError("Informe a busca real em --query.")
+        raise ValueError("Give the real search in --query.")
     if outcome not in ("hit", "miss"):
-        raise ValueError("--outcome aceita hit ou miss.")
+        raise ValueError("--outcome accepts hit or miss.")
     provider = (provider or "").strip()
     if not provider:
-        raise ValueError("Informe a fonte em --provider.")
+        raise ValueError("Give the source in --provider.")
     if not enabled():
         result = _off(entry=None)
         logs.event(_log, logging.INFO, "library", action="learn", entries=0, disabled=True)
@@ -213,8 +213,8 @@ def learn_query(query, provider, outcome, note=None, auto=False):
             None,
         )
         if same is not None:
-            # A mesma busca repetida é um contador, não uma linha nova: senão a
-            # biblioteca cresce sem parar e cada `search` reescreve o índice inteiro.
+            # The same repeated search is a counter, not a new row: otherwise the
+            # library grows without end and every `search` rewrites the whole index.
             same["count"] = same.get("count", 1) + 1
             same["at"] = at
             same["note"] = note_path or same.get("note")
@@ -229,11 +229,11 @@ def learn_query(query, provider, outcome, note=None, auto=False):
                 "note": note_path,
             }
             if auto:
-                # Marcado porque ninguém digitou: veio de uma falha real de provedor.
+                # Marked because nobody typed it: it came from a real provider failure.
                 entry["auto"] = True
             data["queries"].append(entry)
         if len(data["queries"]) > MAX_QUERIES:
-            # Teto: o que ninguém digitou sai primeiro, do mais antigo para o mais novo.
+            # Ceiling: what nobody typed goes first, from the oldest to the newest.
             order = sorted(
                 range(len(data["queries"])),
                 key=lambda i: (
@@ -254,10 +254,10 @@ def learn_query(query, provider, outcome, note=None, auto=False):
 
 
 def learn_preference(text, by=None):
-    """Guarda uma preferência editorial dita por uma pessoa."""
+    """Keeps an editorial preference said by a person."""
     text = (text or "").strip()
-    if len(text) < 5:  # noqa: PLR2004 - matches the "pelo menos 5 caracteres" message below
-        raise ValueError("Escreva a preferência como ela foi dita, com pelo menos 5 caracteres.")
+    if len(text) < 5:  # noqa: PLR2004 - matches the "at least 5 characters" message below
+        raise ValueError("Write the preference as it was said, with at least 5 characters.")
     if not enabled():
         result = _off(entry=None)
         logs.event(_log, logging.INFO, "library", action="learn", entries=0, disabled=True)
@@ -278,11 +278,11 @@ def asset_id(source_url, clip_signature):
 
 
 def learn_from_candidate(project, ident, shot=None):
-    """Copia o ponteiro editorial de um candidato já memorizado no projeto.
+    """Copies the editorial pointer of a candidate already memorized in the project.
 
-    A fonte é `references.json` (a decisão humana já registrada por `remember`)
-    mais o candidato do ledger. Nada de `rights.evidence`, nada de `approval`:
-    o que vai para a biblioteca não permite coletar nada em lugar nenhum.
+    The source is `references.json` (the human decision already recorded by `remember`)
+    plus the ledger's candidate. No `rights.evidence`, no `approval`:
+    what goes to the library allows collecting nothing anywhere.
     """
     from .ledger import Ledger
     from .review import project_id
@@ -294,9 +294,9 @@ def learn_from_candidate(project, ident, shot=None):
     references = [r for r in items if r.get("id") == ident]
     if not references:
         raise ValueError(
-            "Este candidato ainda não tem decisão registrada na memória do projeto. "
-            "Rode `remember --candidate " + ident + " --decision approved|rejected "
-            '--reason "..." --by NOME --project ...` antes de guardá-lo na biblioteca.'
+            "This candidate has no decision recorded in the project memory yet. "
+            "Run `remember --candidate " + ident + " --decision approved|rejected "
+            '--reason "..." --by NAME --project ...` before keeping it in the library.'
         )
     reference = references[-1]
     if not enabled():
@@ -313,8 +313,8 @@ def learn_from_candidate(project, ident, shot=None):
         "creator": c.get("creator", {}).get("name"),
         "license_name": c.get("rights", {}).get("license_name"),
         "license_url": c.get("rights", {}).get("license_url"),
-        # Só o nome da base declarada no projeto: é pista de onde procurar a
-        # condição de uso, nunca a prova dela.
+        # Only the name of the base declared in the project: it is a hint of where to look for the
+        # usage condition, never its proof.
         "rights_basis": c.get("rights", {}).get("basis"),
         "clip": {
             "start_s": c["segment"]["start_s"],
@@ -354,10 +354,10 @@ def _score(term_tokens, text):
 
 
 def search(term, limit=5):
-    """Procura assets, buscas e preferências que já falaram desse assunto."""
+    """Looks for assets, searches and preferences that already talked about this subject."""
     term = (term or "").strip()
     if not term:
-        raise ValueError("Informe o que procurar em --search.")
+        raise ValueError("Give what to look for in --search.")
     if not enabled():
         result = _off(assets=[], queries=[], providers={}, preferences=[])
         logs.event(_log, logging.INFO, "library", action="search", entries=0, disabled=True)
@@ -413,10 +413,10 @@ def search(term, limit=5):
 
 
 def hints(query, limit=5):
-    """Pistas curtas para anexar a `search`; silenciosas quando não há biblioteca.
+    """Short hints to attach to `search`; silent when there is no library.
 
-    Sem `reason` e sem `by`: esses textos foram escritos noutro projeto, às vezes
-    sobre outro cliente. Quem quiser lê-los pede de propósito, em `library --search`.
+    No `reason` and no `by`: those texts were written in another project, sometimes
+    about another client. Whoever wants to read them asks on purpose, in `library --search`.
     """
     if not enabled():
         logs.event(_log, logging.INFO, "library", action="hints", entries=0, disabled=True)
@@ -431,7 +431,7 @@ def hints(query, limit=5):
 
         record_warning(
             "LIBRARY_INDEX_UNREADABLE",
-            f"Biblioteca de aprendizados ({index_path()}) não pôde ser lida; pistas ignoradas nesta busca: {error}",
+            f"Library of learnings ({index_path()}) could not be read; hints ignored in this search: {error}",
         )
         return []
     out = [

@@ -43,7 +43,7 @@ python3 scripts/gb.py search --provider youtube --query "entity action" --intent
 python3 scripts/gb.py resolve --url <URL> --shot <beat.id> --project <project>
 ```
 
-Operational detail in the guide's [YouTube](../docs/GUIDE.md#provedor--youtube) section.
+Operational detail in the guide's [YouTube](../docs/GUIDE.md#provider--youtube) section.
 
 `--shot <beat.id>` also works on `search`: it links each candidate to the BRIEF.md beat right away, with no re-registration by URL. `--dry-run` lists what the source returned **without writing anything** to the project — use it to probe a query before polluting the `status` counts with material you will not use.
 
@@ -57,7 +57,7 @@ Find the full URL in the browser and register it with `resolve --url` — the re
 
 The public grid at `tiktok.com/@user` **breaks for a signed-out visitor**: it loads by JavaScript behind a session check and returns an empty page or a challenge. To list a profile's recent posts without a session, open `https://www.tiktok.com/embed/@user`: that embed page carries the recent posts with their ids in the HTML. Take the ids, build `https://www.tiktok.com/@user/video/<id>` and pass each to `resolve --url`. Finding the address is not permission: the post's conditions go through `permit`.
 
-See [TikTok](../docs/GUIDE.md#provedor--tiktok).
+See [TikTok](../docs/GUIDE.md#provider--tiktok).
 
 ## Generic stock libraries (on request only)
 
@@ -66,7 +66,7 @@ python3 scripts/gb.py search --provider pexels --query "..." --project <project>
 python3 scripts/gb.py search --provider pixabay --query "..." --project <project>
 ```
 
-Pexels/Pixabay keys are optional and live in the environment or in a `.env` passed with `--env-file`. See [stock libraries](../docs/GUIDE.md#bancos--busca-prévia-e-coleta).
+Pexels/Pixabay keys are optional and live in the environment or in a `.env` passed with `--env-file`. See [stock libraries](../docs/GUIDE.md#stock-libraries--search-preview-and-collection).
 
 ## Public domain and archives
 
@@ -76,7 +76,7 @@ For a photo beat, ask the source for images: `search --provider commons --media 
 
 Pexels and Pixabay records saved by search are `illustrative` and `stock: true`; that neither confirms the visual nor authorizes use. A Commons thumbnail with `time=` is not a cut, and a Pexels/Pixabay poster frame index is not a second of the video. Commons timed-text tracks keep language and address, without downloading the VTT or inventing subtitle times. On NASA, center, date and third-party authorship stay on the candidate; rights stay unknown until `permit`. A local file enters with `resolve --file --source-url --creator --shot`.
 
-Full overview in [sources and transports](../docs/GUIDE.md#fontes-e-transportes). Dated catalog samples are in [QUALITY.md](../docs/QUALITY.md).
+Full overview in [sources and transports](../docs/GUIDE.md#sources-and-transports). Dated catalog samples are in [QUALITY.md](../docs/QUALITY.md).
 
 ## Planned search chain
 

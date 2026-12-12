@@ -307,7 +307,7 @@ class MixedCandidateGraphicsTests(unittest.TestCase):
             first.write_bytes(b"foreign candidate edit")
             refused = run_cli("deliver", project=tmp, expect=2)
             dumped = json.dumps(refused, ensure_ascii=False)
-            self.assertIn("parece edição sua", dumped)
+            self.assertIn("it looks like your edit", dumped)
             ledger = Ledger(tmp, recover=False)
             self.assertEqual("v1", ledger.data["graphics"]["versions"]["v1"]["delivery"]["version_id"])
             self.assertTrue(_package(tmp).is_dir())
@@ -571,7 +571,7 @@ class DestinationGuardTests(unittest.TestCase):
             foreign = pkg / "PACKAGE.md"
             foreign.write_text("pessoa editou", encoding="utf-8")
             refused = run_cli("deliver", project=tmp, expect=2)
-            self.assertIn("parece edição sua", json.dumps(refused, ensure_ascii=False))
+            self.assertIn("it looks like your edit", json.dumps(refused, ensure_ascii=False))
             self.assertEqual("pessoa editou", foreign.read_text(encoding="utf-8"))
             self.assertFalse((pkg / "numeric-stat-stat-01-v1.mp4").exists())
             self.assertFalse((pkg / "timing.json").exists())
@@ -593,7 +593,7 @@ class DestinationGuardTests(unittest.TestCase):
             note = pkg / "minhas-notas.txt"
             note.write_text("keep me", encoding="utf-8")
             refused = run_cli("deliver", project=tmp, expect=2)
-            self.assertIn("parece edição sua", json.dumps(refused, ensure_ascii=False))
+            self.assertIn("it looks like your edit", json.dumps(refused, ensure_ascii=False))
             self.assertTrue(note.is_file())
             self.assertEqual(original, frozen.read_bytes())
             self.assertIn(b"hand edit", delivered.read_bytes())

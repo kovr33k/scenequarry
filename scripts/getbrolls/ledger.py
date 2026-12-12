@@ -98,7 +98,7 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
                     raise ValueError
     except (ValueError, TypeError, KeyError):
         raise ValueError(
-            "manifest.json inválido ou incompatível. Preserve o arquivo e restaure uma cópia válida; nenhum dado foi reiniciado."
+            "Invalid or incompatible manifest.json. Preserve the file and restore a valid copy; no data was reset."
         ) from None
     from .ai_state import validate_ai
     from .fragment_search import validate_plans
@@ -114,7 +114,7 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
 
 class Ledger:
     def __init__(self, project, recover=True):
-        """recover=False abre o manifesto sem criar pastas nem concluir pendências."""
+        """recover=False opens the manifest without creating folders or finishing pending writes."""
         self.root = Path(project).resolve() / "brolls"
         if recover:
             for directory in ("candidates", "previews", "clips"):
@@ -130,7 +130,7 @@ class Ledger:
 
             record_warning(
                 "RECOVERED_WRITE",
-                "Gravação interrompida recuperada; manifesto, candidatos e eventos sincronizados.",
+                "Interrupted write recovered; manifest, candidates and events synchronized.",
             )
         try:
             self.data = (
@@ -140,14 +140,14 @@ class Ledger:
             )
         except json.JSONDecodeError:
             raise ValueError(
-                "manifest.json contém JSON inválido. Preserve o arquivo e restaure uma cópia válida."
+                "manifest.json contains invalid JSON. Preserve the file and restore a valid copy."
             ) from None
 
     def get(self, ident):
         for c in self.data["items"]:
             if c["id"] == ident:
                 return c
-        raise ValueError("Candidato não encontrado neste projeto." + self._other_beat_hint(ident))
+        raise ValueError("Candidate not found in this project." + self._other_beat_hint(ident))
 
     def _other_beat_hint(self, ident):
         """The same video registered for another beat: say how to reuse it for this one."""
@@ -180,7 +180,7 @@ class Ledger:
             ):
                 if c.get(field) != old.get(field):
                     raise ValueError(
-                        "Este insert já existe com metadados diferentes. Use outro --shot para registrar a nova origem/contexto."
+                        "This insert already exists with different metadata. Use another --shot to register the new origin/context."
                     )
             return old
         self.data["items"].append(c)
@@ -233,7 +233,7 @@ class Ledger:
                 raise ValueError
         except (KeyError, ValueError, TypeError):
             raise ValueError(
-                "Journal de recuperação inválido. Preserve .pending-transaction.json e restaure o projeto antes de continuar."
+                "Invalid recovery journal. Preserve .pending-transaction.json and restore the project before continuing."
             ) from None
         event_path = self.root / "events.jsonl"
         prior = event_path.read_text(encoding="utf-8") if event_path.exists() else ""
@@ -241,7 +241,7 @@ class Ledger:
             known = {json.loads(line).get("transaction") for line in prior.splitlines() if line.strip()}
         except (ValueError, AttributeError):
             raise ValueError(
-                "events.jsonl inválido. Histórico preservado; restaure o log para concluir a recuperação."
+                "Invalid events.jsonl. History preserved; restore the log to finish the recovery."
             ) from None
         # Validate all retained history before changing the manifest or snapshots.
         atomic_write(self.path, json.dumps(data, ensure_ascii=False, indent=2))

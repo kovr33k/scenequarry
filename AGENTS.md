@@ -30,7 +30,7 @@ In the GeoSpoiler project this repository lives at `tools/scenequarry`; the shar
 | Manual and tutorial for newcomers (commands explained, output JSON, automation) | [MANUAL.md](docs/MANUAL.md) |
 | Quality, real evidence and known limits | [QUALITY.md](docs/QUALITY.md) |
 | Measure editorial quality (blind tests) | [eval/README.md](eval/README.md) — process, rubric, corpus and runs; run one case with [`/scenequarry-eval`](commands/scenequarry-eval.md). |
-| Decide on a new branch/worktree or contribute (change, review and PR) | [CONTRIBUTING.md](CONTRIBUTING.md#desenvolvimento-e-verificação) |
+| Decide on a new branch/worktree or contribute (change, review and PR) | [CONTRIBUTING.md](CONTRIBUTING.md#development-and-verification) |
 | Security, egress and private data | [SECURITY.md](docs/SECURITY.md) |
 | What changed in each version | [CHANGELOG.md](CHANGELOG.md) |
 | Product overview and first use | [README.md](README.md) |
@@ -40,14 +40,14 @@ The per-agent routers ([CLAUDE.md](CLAUDE.md) and [GEMINI.md](GEMINI.md)) point 
 
 ## Scope and entry
 
-This folder holds the **SceneQuarry** product: skill, CLI, utilities, review interface and documentation. Read [SKILL](SKILL.md) to run a collection and [GUIDE](docs/GUIDE.md#instalação) to prepare the environment. No other repository is needed.
+This folder holds the **SceneQuarry** product: skill, CLI, utilities, review interface and documentation. Read [SKILL](SKILL.md) to run a collection and [GUIDE](docs/GUIDE.md#installation) to prepare the environment. No other repository is needed.
 
 Use the skill folder as the base for scripts and an explicit `--project` for the collection. Outside this folder, run the CLI by its absolute path. Keep projects and media out of the skill source. Keep this delivery isolated from the author's other installations.
 
 ## Product contracts
 
 - YouTube searches and downloads with yt-dlp/FFmpeg, **without a YouTube API key**. Pexels/Pixabay use only their own optional keys.
-- Instagram keeps the flow browser/Playwright → video and audio of the same Reel → temporary configs → own collector → FFmpeg/ffprobe. Read the [Instagram](docs/GUIDE.md#instagram--navegadorplaywright-dois-streams-e-mp4) section. Use the signed-in browser the user points to when available. The script does not capture the browser by itself.
+- Instagram keeps the flow browser/Playwright → video and audio of the same Reel → temporary configs → own collector → FFmpeg/ffprobe. Read the [Instagram](docs/GUIDE.md#instagram--browserplaywright-two-streams-and-mp4) section. Use the signed-in browser the user points to when available. The script does not capture the browser by itself.
 - TikTok uses a full URL found in the browser and yt-dlp. Never claim global keyword search is implemented in the CLI.
 - X has no search route: a post found in the browser is imported by URL, and its media or screenshot enters as a locally supplied original.
 - A named literal source wins when the line names a person, product or fact. Prefer 1080p when available; confirm real dimensions, never upscale to fake quality.
@@ -59,7 +59,7 @@ Use the skill folder as the base for scripts and an explicit `--project` for the
 
 ## Dependencies and private files
 
-Distribute instructions, commands and own code. The recipient installs official libraries per [GUIDE](docs/GUIDE.md#instalação). Never copy `.venv/`, `.tools/`, `node_modules/`, libraries, external executables or browser profiles into the distribution source.
+Distribute instructions, commands and own code. The recipient installs official libraries per [GUIDE](docs/GUIDE.md#installation). Never copy `.venv/`, `.tools/`, `node_modules/`, libraries, external executables or browser profiles into the distribution source.
 
 Never write keys, cookies, signed URLs, CDN configs, originals or client projects into examples, public logs or documentation. Keep Instagram pairs in a private project folder; reports show the public source and the technical result, without CDN signatures. Pexels/Pixabay credentials belong to the user's environment or private `.env`.
 
@@ -83,7 +83,7 @@ Run commands on the same project serially. Preserve originals, events and journa
 
 ## Verification
 
-During development and before integration, follow [Development and verification](CONTRIBUTING.md#desenvolvimento-e-verificação) to choose the scope of checks and reuse valid evidence. The commands below describe the full battery, not an obligation to repeat it after every edit.
+During development and before integration, follow [Development and verification](CONTRIBUTING.md#development-and-verification) to choose the scope of checks and reuse valid evidence. The commands below describe the full battery, not an obligation to repeat it after every edit.
 
 ```sh
 bash scripts/install.sh --check
