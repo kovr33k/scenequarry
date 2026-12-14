@@ -1,23 +1,23 @@
 ---
-name: Tirar uma dúvida de uso
-about: Instalação, configuração do .env, fluxo de aprovação ou algo que a documentação não deixou claro
+name: Ask a usage question
+about: Installation, .env configuration, the approval flow or something the documentation did not make clear
 title: ''
 labels: question
 assignees: ''
 ---
 
-## Dúvida
+## Question
 
-O que você quer fazer e onde travou.
+What you want to do and where you got stuck.
 
-## O que já tentou
+## What you already tried
 
-Comandos que rodou e o trecho da documentação que consultou (`README.md`, `docs/GUIDE.md`, `docs/RULES.md`, `docs/BRIEF.md`).
+The commands you ran and the part of the documentation you consulted (`README.md`, `docs/GUIDE.md`, `docs/RULES.md`, `docs/BRIEF.md`).
 
-## Ambiente
+## Environment
 
-- Sistema operacional e versão:
-- Instalação: clone como skill (Codex) ou plugin do Claude Code:
-- `summary` do `python3 scripts/gb.py doctor` (no Windows, `python scripts/gb.py doctor`):
+- Operating system and version:
+- Installation: clone as a skill (Codex) or Claude Code plugin:
+- `summary` of `python3 scripts/gb.py doctor` (on Windows, `python scripts/gb.py doctor`):
 
-Não cole chaves, URLs assinadas, cookies ou dados de clientes.
+Do not paste keys, signed URLs, cookies or client data.

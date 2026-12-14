@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, noticia, brasil]
 
 # COP30 em Belém
 
-## Roteiro
+## Script
 
 Belém foi a cidade escolhida para sediar a COP30, a conferência do clima da ONU. Pela primeira vez a reunião aconteceu na porta da Amazônia, e não num centro de convenções qualquer do outro lado do mundo. A cidade virou canteiro de obra: hotel, avenida, porto, tudo correndo contra o calendário. Chefes de Estado desembarcaram num aeroporto que tinha acabado de ser reformado. E enquanto isso, a floresta seguia ali, a poucos minutos de barco do centro da cidade.
 
-## Gabarito
+## Answer key
 
 Categoria: notícia factual (brasileiro). Beats: 5.
 

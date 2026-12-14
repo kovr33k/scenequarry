@@ -2,26 +2,26 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-11-12
+updated: 2026-12-12
 tags: [scenequarry]
 ---
 
-# Segurança e privacidade
+# Security and privacy
 
-Não comite `.env`, originais, manifestos privados ou exports de revisão de clientes. Revise a árvore antes de publicar. O servidor de exemplo escuta apenas localhost. Não distribua `.venv/`, `.tools/`, perfis de navegador, cookies ou pares CDN assinados. Os instaladores obtêm as dependências nos registros oficiais.
+Do not commit `.env`, originals, private manifests or client review exports. Review the tree before publishing. The example server listens on localhost only. Do not distribute `.venv/`, `.tools/`, browser profiles, cookies or signed CDN pairs. The installers fetch dependencies from the official registries.
 
-Projetos/JSON são dados locais confiáveis. Não execute a skill como serviço público aceitando URLs, caminhos ou manifests arbitrários. O transporte HTTP interno de APIs/downloads resolve e valida todos os IPs antes da conexão, conecta aos IPs validados sem uma segunda resolução, mantém certificado/hostname HTTPS e bloqueia redirects. Ele não usa proxies automáticos do ambiente/sistema. Essa proteção não é um isolamento de rede de processos externos como yt-dlp, FFmpeg ou navegador.
+Projects/JSON are trusted local data. Do not run the skill as a public service accepting arbitrary URLs, paths or manifests. The internal HTTP transport for APIs/downloads resolves and validates every IP before connecting, connects to the validated IPs without a second resolution, keeps the HTTPS certificate/hostname and blocks redirects. It does not use the environment's/system's automatic proxies. This protection is not network isolation for external processes such as yt-dlp, FFmpeg or the browser.
 
-A revisão não autentica quem clicou: importação exige atribuição humana com `--by`. O importador confere assinatura do conteúdo e versão da decisão (`reviewEpoch`) para impedir que exports antigos substituam decisões posteriores. Arquivos sem versão da decisão devem ser regenerados pelo Storyboard; não edite o JSON para contornar uma recusa.
+The review does not authenticate who clicked: import requires human attribution with `--by`. The importer checks the content signature and the decision version (`reviewEpoch`) to prevent old exports from replacing later decisions. Files without a decision version must be regenerated through the Storyboard; do not edit the JSON to get around a refusal.
 
-## Para onde os dados vão
+## Where the data goes
 
-| Momento | Destinos | O que trafega |
+| Moment | Destinations | What travels |
 |---|---|---|
-| Instalação | PyPI (conjunto fixado em `requirements.txt`), registro npm (`package-lock.json`), Chrome/navegador opcional em passo separado | Apenas download das dependências. `npm ci --ignore-scripts` não baixa navegador nem executa scripts de pacote. |
-| Execução | CDNs de YouTube, TikTok e Instagram via yt-dlp/curl; APIs de Pexels, Pixabay, Wikimedia Commons e NASA | URL solicitada, termos de busca e, quando existir, a chave do banco escolhido. |
-| Nunca sai | Projetos, originais importados, JSON de revisão, chaves, `.env`, sessões e pares CDN assinados | Permanecem no disco local; nenhuma dessas informações é enviada a terceiros pela skill. |
+| Installation | PyPI (the set pinned in `requirements.txt`), the npm registry (`package-lock.json`), an optional Chrome/browser in a separate step | Only the dependency downloads. `npm ci --ignore-scripts` downloads no browser and runs no package scripts. |
+| Execution | YouTube, TikTok and Instagram CDNs through yt-dlp/curl; the Pexels, Pixabay, Wikimedia Commons and NASA APIs | The requested URL, the search terms and, when there is one, the key of the chosen library. |
+| Never leaves | Projects, imported originals, review JSON, keys, `.env`, sessions and signed CDN pairs | They stay on the local disk; the skill sends none of this information to third parties. |
 
-Sem telemetria: a skill não envia dados a nenhum serviço próprio. Não há endpoint do autor, coleta de uso ou relatório automático de erro; todo tráfego sai para a fonte que você escolheu ou para os registros oficiais de dependências.
+No telemetry: the skill sends data to no service of its own. There is no author endpoint, usage collection or automatic error report; all traffic goes to the source you chose or to the official dependency registries.
 
-Para reportar vulnerabilidades, use o relatório privado do GitHub em **Security → Report a vulnerability**, habilitado neste repositório. Não publique segredos ou dados de clientes em issues públicas. Nenhum endereço de contato é presumido neste pacote.
+To report vulnerabilities, use GitHub's private report under **Security → Report a vulnerability**, enabled in this repository. Do not publish secrets or client data in public issues. No contact address is assumed in this package.

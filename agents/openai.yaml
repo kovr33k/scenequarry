@@ -1,4 +1,4 @@
 interface:
   display_name: "SceneQuarry"
-  short_description: "Coleta de B-rolls e revisão com prévias"
-  default_prompt: "Use $scenequarry para coletar B-rolls para meu vídeo. Comece me entrevistando sobre o vídeo antes de buscar qualquer coisa, monte o brief e me confirme, depois busque fontes literais, gere as prévias e pare para eu aprovar. Não use banco de stock sem eu pedir."
+  short_description: "B-roll collection and review with previews"
+  default_prompt: "Use $scenequarry to collect B-roll for my video. Start by interviewing me about the video (or importing the approved beats) before searching anything, build the brief with a visual route per beat and confirm it with me, then search literal sources, generate the previews and stop for my approval. Do not use stock footage unless I ask."

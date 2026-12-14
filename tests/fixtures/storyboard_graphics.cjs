@@ -289,7 +289,7 @@ function graphicsCard(rows) {
   panel.querySelector("[data-graphics-requests]").dataset.graphicsRequests = "";
   panel.querySelector("[data-graphics-status]").dataset.graphicsStatus = "";
   card.append(meta);
-  const voiceStatus = el("span", { className: "graphics-vo-status", text: "Без озвучки" });
+  const voiceStatus = el("span", { className: "graphics-vo-status", text: "No voice-over" });
   card.append(voiceStatus, tools);
   compare.disabled = rows.length <= 1;
   card.append(versions, panel);

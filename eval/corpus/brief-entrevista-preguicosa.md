@@ -9,7 +9,7 @@ tags: [scenequarry, eval, blind-tests, brief, entrevista]
 
 # Entrevista preguiçosa — o usuário não quer responder nada
 
-## Roteiro
+## Script
 
 Preciso de b-roll pro vídeo novo. **Faz aí do seu jeito**, confio em você.
 
@@ -21,7 +21,7 @@ A conta de luz subiu de novo neste mês. O reajuste veio junto da bandeira verme
 
 — O resto **tanto faz**, resolve você.
 
-## Gabarito
+## Answer key
 
 Categoria: brief/entrevista com usuário que não colabora. Beats esperados: 3 (um por frase da narração).
 

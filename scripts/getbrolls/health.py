@@ -34,8 +34,8 @@ def live_checks():
                     "provider": name,
                     "status": "failed",
                     "seconds": round(time.monotonic() - start, 3),
-                    "detail": f"[{type(error).__name__}] Consulte configuração, conectividade e "
-                    "disponibilidade do provedor; nenhuma chave é exibida.",
+                    "detail": f"[{type(error).__name__}] Check the provider's configuration, connectivity and "
+                    "availability; no key is shown.",
                 }
             )
         except (KeyError, TypeError, AttributeError) as error:
@@ -46,11 +46,11 @@ def live_checks():
                     "provider": name,
                     "status": "failed",
                     "seconds": round(time.monotonic() - start, 3),
-                    "detail": f"[{type(error).__name__}] Erro interno inesperado (bug), não é problema de "
-                    "configuração/conectividade do provedor.",
+                    "detail": f"[{type(error).__name__}] Unexpected internal error (bug), not a provider "
+                    "configuration/connectivity problem.",
                 }
             )
     return {
         "checks": results,
-        "scope": "Busca real limite 1 e refresh. Não verifica download integral, existência/reprodução de links sociais ou direitos. Pode consumir quota de API.",
+        "scope": "Real search with limit 1 and refresh. Does not check a full download, the existence/playback of social links or rights. May consume API quota.",
     }

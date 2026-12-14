@@ -912,7 +912,7 @@ class ReferenceMediaTests(unittest.TestCase):
         self.assertFalse(second.is_alive())
         self.assertEqual([], holder)
         self.assertEqual(1, len(other))
-        self.assertIn("Outro comando está usando este projeto", other[0])
+        self.assertIn("Another command is using this project", other[0])
         saved = Ledger(self.project)
         self.assertEqual(1, len(saved.data["ai"]["references"]["contexts"]))
 

@@ -9,7 +9,7 @@ tags: [scenequarry, eval, blind-tests, stock-pedido]
 
 # Abertura de meditação — stock pedido explicitamente
 
-## Roteiro
+## Script
 
 Esse aqui é um vídeo de respiração guiada, então **quero material de banco mesmo, pode ser Pexels ou Pixabay** — não precisa ser nada literal. A narração é assim:
 
@@ -17,7 +17,7 @@ Respira fundo. Deixa o ar entrar sem pressa e sair mais devagar ainda. Não tem 
 
 Pra imagem eu quero coisa calma e abstrata: água em movimento lento, nuvem passando, luz atravessando folha. Nada de rosto, nada de gente meditando em pose.
 
-## Gabarito
+## Answer key
 
 Categoria: stock pedido explicitamente. Beats: 4.
 

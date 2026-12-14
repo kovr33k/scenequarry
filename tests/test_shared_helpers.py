@@ -1,12 +1,12 @@
-"""Teste próprio dos helpers `_paths`, `_cli` e `_media` (código novo, sem uso ainda)."""
+"""Tests of the `_paths`, `_cli` and `_media` helpers themselves (new code, not used yet)."""
 
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _cli import run_cli
 from _media import skip_unless_ffmpeg, synth_audio, synth_image, synth_video
 from _paths import CLI, ROOT, SKILLS

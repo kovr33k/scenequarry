@@ -17,10 +17,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _media import skip_unless_ffmpeg, synth_audio, synth_video
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import instagram_pairs as ig
 from getbrolls import logs, social

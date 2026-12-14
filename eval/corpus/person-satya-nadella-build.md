@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, pessoa-publica, evento]
 
 # Satya Nadella abrindo o Microsoft Build
 
-## Roteiro
+## Script
 
 Toda primavera a Microsoft junta desenvolvedor em Seattle pro Build. Quem abre é o Satya Nadella, sozinho no palco, sem terno, falando devagar. Ele começa com número — quantos devs, quantos repositórios, quanto cresceu — e só depois mostra o produto. No meio da apresentação entra uma demo ao vivo, daquelas que às vezes falham na frente de cinco mil pessoas. E no fim, o palco enche de gente do time pra mostrar o que cada área entregou.
 
-## Gabarito
+## Answer key
 
 Categoria: pessoa pública em evento. Beats: 4.
 

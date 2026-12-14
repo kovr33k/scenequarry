@@ -1,4 +1,4 @@
-"""Ritmo de lote: instagram_pairs não martela a CDN, yt-dlp dorme entre pedidos, 429 respeita Retry-After."""
+"""Batch pacing: instagram_pairs does not hammer the CDN, yt-dlp sleeps between requests, 429 honors Retry-After."""
 
 import contextlib
 import io
@@ -12,7 +12,7 @@ import urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import http, queue, social
 from getbrolls import instagram_pairs as ig
@@ -55,7 +55,7 @@ class PairsBatchTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(ig, "ensure_tool"))
         self.sleep = self.enterContext(patch.object(ig.time, "sleep"))
-        # O script fala no terminal; a suíte não precisa desse ruído.
+        # The script talks to the terminal; the suite does not need that noise.
         self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         self.enterContext(contextlib.redirect_stderr(io.StringIO()))
 
@@ -133,8 +133,8 @@ class PairsBatchTests(unittest.TestCase):
             self.assertEqual(["done", "failed", "done"], [item["status"] for item in summary["results"]])
             self.assertNotIn("cdn.example", json.dumps(summary))
             self.assertIn("URL omitida", summary["results"][1]["reason"])
-            # Sem a flag, a falha interrompe o lote (exit 1) e os demais ficam registrados como pulados,
-            # mas o resumo já persistido não desaparece: main() converte CollectError em código de saída.
+            # Without the flag, the failure stops the batch (exit 1) and the rest are recorded as skipped,
+            # but the already saved summary does not vanish: main() turns CollectError into an exit code.
             with patch.object(ig, "process_one", side_effect=flaky):
                 self.assertEqual(1, ig.main(batch_args(root, "--pace", "0", "--output-dir", str(root / "out2"))))
             summary = json.loads((root / "work/summary.json").read_text(encoding="utf-8"))
@@ -199,7 +199,7 @@ class PairsBatchTests(unittest.TestCase):
             project = root / "the-project"
             project.mkdir()
             queue.save(queue.queue_path(project), queue.empty_state())
-            # queue.json não existe sob config-output-root (root); só sob --project.
+            # queue.json does not exist under config-output-root (root), only under --project.
 
             def forbidden(cmd, **kwargs):
                 raise subprocess.CalledProcessError(22, cmd, stderr=b"curl: (22) The requested URL returned error: 403")
@@ -246,7 +246,7 @@ class PairsBatchTests(unittest.TestCase):
                 patch.object(ig.subprocess, "run", side_effect=forbidden),
             ):
                 self.assertEqual(1, ig.main(batch_args(root, "--pace", "0", project=False)))
-            self.assertIn("WARNING: cooldown não registrado", stderr.getvalue())
+            self.assertIn("WARNING: cooldown not recorded", stderr.getvalue())
 
     def test_warning_printed_when_project_has_no_queue_json(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -263,7 +263,7 @@ class PairsBatchTests(unittest.TestCase):
                 patch.object(ig.subprocess, "run", side_effect=forbidden),
             ):
                 self.assertEqual(1, ig.main(batch_args(root, "--pace", "0")))
-            self.assertIn("WARNING: cooldown não registrado", stderr.getvalue())
+            self.assertIn("WARNING: cooldown not recorded", stderr.getvalue())
 
     def test_other_curl_failures_do_not_trigger_cooldown(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -348,7 +348,7 @@ class PairsBatchTests(unittest.TestCase):
             with patch.object(ig, "process_one", side_effect=duplicated):
                 code = ig.main(batch_args(root, "--pace", "0", "--continue-on-error", "--fail-on-duplicate-audio"))
             self.assertEqual(1, code)
-            # O resumo já foi persistido pelo run_batch antes da checagem de duplicidade.
+            # run_batch already saved the summary before the duplicate check.
             summary = json.loads((root / "work/summary.json").read_text(encoding="utf-8"))
             self.assertEqual(["done", "done"], [item["status"] for item in summary["results"]])
 
@@ -428,7 +428,7 @@ class RetryAfterTests(unittest.TestCase):
     @patch.object(http.urllib.request, "build_opener")
     def test_429_without_retry_after_keeps_the_existing_error(self, builder, safe, sleep):
         builder.return_value.open.side_effect = [self.response(429, {})]
-        with self.assertRaisesRegex(http.ProviderError, "Quota atingida"):
+        with self.assertRaisesRegex(http.ProviderError, "Quota reached"):
             http.get_json("https://example.org/")
         sleep.assert_not_called()
         self.assertEqual(1, builder.return_value.open.call_count)

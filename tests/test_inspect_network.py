@@ -1,9 +1,9 @@
-"""Prova de rede, opt-in: o `inspect` volta com falas de verdade de uma fonte real.
+"""Opt-in network proof: `inspect` returns real speech from a real source.
 
-A suíte comum usa um yt-dlp dublê, e um dublê generoso demais foi justamente o que
-escondeu o bug de `--dump-single-json` implicar `--simulate` — nenhum `.vtt` chegava
-ao disco e o `inspect` devolvia zero cues em toda blind round. Este arquivo só roda
-com `GB_EVAL_NETWORK=1`, porque pede o vídeo de verdade ao YouTube.
+The regular suite uses a yt-dlp double, and an overly generous double is exactly what
+hid the bug of `--dump-single-json` implying `--simulate`: no `.vtt` reached the disk
+and `inspect` returned zero cues in every blind round. This file only runs with
+`GB_EVAL_NETWORK=1`, because it requests the actual video from YouTube.
 """
 
 import os
@@ -11,12 +11,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import inspecting, social
 
-# 95 s, legenda automática em pt, sobre conta de luz.
+# 95 s, automatic captions in pt, about the electricity bill.
 URL = "https://www.youtube.com/watch?v=AV8Rv74TPGE"
 QUERY = "conta de luz"
 
@@ -41,12 +41,12 @@ class InspectOverTheNetworkTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("GB_EVAL_NETWORK") == "1", "rede: defina GB_EVAL_NETWORK=1")
 class ScanOverTheNetworkTests(unittest.TestCase):
-    """`preview --scan` numa fonte real: a grade cobre o vídeo inteiro, do 0 ao fim.
+    """`preview --scan` on a real source: the grid covers the whole video, from 0 to the end.
 
-    O dublê de yt-dlp não baixa mídia, então a varredura só é provada aqui: o que
-    pode dar errado é justamente a mídia de trabalho começar fora do zero ou vir
-    mais curta do que a fonte anunciou, e aí os rótulos apontam para tempos que não
-    existem no vídeo.
+    The yt-dlp double downloads no media, so the scan is only proven here: what can
+    go wrong is precisely the working media starting away from zero or coming back
+    shorter than the source announced, and then the labels point at times that do not
+    exist in the video.
     """
 
     DURATION_S = 95
@@ -59,7 +59,7 @@ class ScanOverTheNetworkTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Ledger(tmp)
-            # Pelo `resolve` real: é ele que grava a rota de aquisição da fonte.
+            # Through the real `resolve`: it is what records the source's acquisition route.
             c = ledger.add(providers.resolve(URL))
             ledger.save("fixture", c)
             scan_candidate(ledger, c, settings())
@@ -69,9 +69,9 @@ class ScanOverTheNetworkTests(unittest.TestCase):
         self.assertEqual(0, scan["start_s"])
         self.assertAlmostEqual(self.DURATION_S, scan["end_s"], delta=2)
         self.assertAlmostEqual(self.DURATION_S, scan["duration_s"], delta=2)
-        # Vídeo curto: nada foi cortado pelo teto de varredura.
+        # Short video: nothing was cut by the scan limit.
         self.assertFalse(scan["capped"])
-        # A grade tem uma célula por rótulo, e nenhum rótulo cai fora do trecho.
+        # The grid has one cell per label, and no label falls outside the segment.
         self.assertEqual(scan["frames"], len(scan["frame_times_s"]))
         self.assertEqual(12, scan["frames"])
         for time_s in scan["frame_times_s"]:

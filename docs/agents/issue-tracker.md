@@ -19,7 +19,7 @@ Specs and tickets live in [kovr33k/scenequarry](https://github.com/kovr33k/scene
 - Label: `gh issue edit NUMBER --repo kovr33k/scenequarry --add-label LABEL` or `--remove-label LABEL`.
 - Close: `gh issue close NUMBER --repo kovr33k/scenequarry`.
 
-Use a UTF-8 temporary body file with actual newlines for multiline text. Follow the public-reporting rules in [AGENTS.md](../../AGENTS.md#dependências-e-arquivos-privados).
+Use a UTF-8 temporary body file with actual newlines for multiline text. Follow the public-reporting rules in [AGENTS.md](../../AGENTS.md#dependencies-and-private-files).
 
 When a skill says to publish a spec or ticket, create a GitHub issue. When it says to fetch a ticket, read its issue and comments. Search for an existing matching issue before creating a duplicate.
 

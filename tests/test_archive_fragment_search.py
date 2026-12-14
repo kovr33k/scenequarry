@@ -232,7 +232,7 @@ class FragmentSearch(unittest.TestCase):
         plan(self.project)
         with (
             patch.object(providers, "search", side_effect=KeyboardInterrupt),
-            self.assertRaisesRegex(OperationError, "interrompida"),
+            self.assertRaisesRegex(OperationError, "interrupted"),
         ):
             search(self.project)
         with patch.object(providers, "search") as provider:
@@ -911,9 +911,10 @@ class SuitableOptions(unittest.TestCase):
         call(self.project, "review", "--ready-only")
         page = (self.project / "brolls/review.html").read_text(encoding="utf-8")
         gallery = gallery_markup(page)
-        self.assertLess(page.index("search-options"), page.index('<div class="gallery">'))
+        # The fixture has BRIEF beats: the search log folds inside its beat, above the flat gallery.
+        self.assertLess(page.index('class="beat-log"'), page.index('<div class="gallery">'))
         for heading in (
-            "Search options",
+            "Details: agent search log",
             "Raw hits",
             "Confirmed suitable options",
             "Viewing evidence",
@@ -1060,7 +1061,7 @@ class SuitableOptions(unittest.TestCase):
             self._assert_requested_original_is_deferred(held)
 
     def _assert_fetch_stays_closed(self, ident):
-        with patch("getbrolls.http.download") as blocked, self.assertRaisesRegex(OperationError, "Aprovação"):
+        with patch("getbrolls.http.download") as blocked, self.assertRaisesRegex(OperationError, "approval"):
             call(self.project, "fetch", "--candidate", ident)
         blocked.assert_not_called()
         call(
@@ -1141,7 +1142,7 @@ class SuitableOptions(unittest.TestCase):
             "--evidence",
             "Synthetic fixture created by this automated test",
         )
-        with patch("getbrolls.http.download") as blocked, self.assertRaisesRegex(OperationError, "somente referência"):
+        with patch("getbrolls.http.download") as blocked, self.assertRaisesRegex(OperationError, "reference only"):
             call(self.project, "fetch", "--candidate", held)
         blocked.assert_not_called()
         page = (self.project / "brolls/review.html").read_text(encoding="utf-8")
@@ -1619,8 +1620,8 @@ class CatalogConfiguration(unittest.TestCase):
             self.assertNotIn("fixture-value", json.dumps(providers.capabilities()))
             self.assertNotIn("fixture-value", redact("fixture-value"))
             x_capabilities = providers.capabilities()["x"]
-            self.assertTrue(x_capabilities["search"])
-            self.assertFalse(x_capabilities["configured"])
+            self.assertFalse(x_capabilities["search"], "X search went with the Grok route; posts resolve by URL")
+            self.assertTrue(x_capabilities["manual"])
             self.assertFalse(x_capabilities["billing_fallback"])
             path.write_text("UNKNOWN_SETTING=value", encoding="utf-8")
             with self.assertRaises(ValueError):

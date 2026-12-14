@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, pessoa-publica, evento]
 
 # Jensen Huang no palco da GTC
 
-## Roteiro
+## Script
 
 Tem uma cena que virou símbolo da indústria: Jensen Huang, de jaqueta de couro preta, andando no palco da GTC com um chip na mão. Ele levanta a placa, mostra pra plateia e diz o número de transistores como quem conta uma piada. O telão atrás dele é do tamanho de um prédio. E a plateia, lotada de engenheiro, aplaude uma peça de silício. É o momento em que hardware virou espetáculo.
 
-## Gabarito
+## Answer key
 
 Categoria: pessoa pública em evento. Beats: 4.
 

@@ -9,11 +9,11 @@ from .rules import domain_matches
 
 def plan(ledger, url, rules):
     if not public_url(url):
-        raise ValueError("Use uma URL pública HTTPS sem credenciais.")
+        raise ValueError("Use a public HTTPS URL without credentials.")
     if domain_matches(url, rules["blocked_domains"]):
-        raise ValueError("Domínio bloqueado pelo usuário.")
+        raise ValueError("Domain blocked by the user.")
     if not any(t in rules["asset_types"] for t in ("web_screenshot", "news_screenshot")):
-        raise ValueError("Screenshots desabilitados em RULES.md.")
+        raise ValueError("Screenshots disabled in RULES.md.")
     asset_type = "news_screenshot" if "news_screenshot" in rules["asset_types"] else "web_screenshot"
     b = rules["browser"]
     mode = b["viewport"]
@@ -49,11 +49,11 @@ def plan(ledger, url, rules):
         "editorial_rules": rules["editorial_rules"],
         "preferred_domains": rules["preferred_domains"],
         "instructions": [
-            "Execute open/resize e leia snapshot antes de interagir.",
-            "Confirme manchete, data, autor, URL e conteúdo carregado.",
-            "Se necessário, interaja por refs do snapshot e tire novo snapshot.",
-            "Captura não passa por paywall/login nem autentica autoria automaticamente.",
-            f"Importe PNG com resolve --file --asset-type {asset_type} --source-url URL --title TITULO --captured-at ISO --shot ID.",
-            "Preview, revisão humana, permit e fetch continuam obrigatórios.",
+            "Run open/resize and read the snapshot before interacting.",
+            "Confirm the headline, date, author, URL and loaded content.",
+            "If needed, interact through the snapshot refs and take a new snapshot.",
+            "Capture does not get past a paywall/login nor authenticate authorship automatically.",
+            f"Importe PNG com resolve --file --asset-type {asset_type} --source-url URL --title TITLE --captured-at ISO --shot ID.",
+            "Preview, human review, permit and fetch stay mandatory.",
         ],
     }

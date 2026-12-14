@@ -10,8 +10,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import serve
 
@@ -320,7 +320,7 @@ class RangeAdmissionTests(unittest.TestCase):
                         self.assertNotIn(b"outside-secret", body)
                         self.assertNotIn(b"ledger", body)
                         payload = json.loads(body.decode("utf-8"))
-                        self.assertEqual({"error": "Não encontrado."}, payload)
+                        self.assertEqual({"error": "Not found."}, payload)
 
     def test_security_admission_precedes_opening_the_private_original(self):
         with tempfile.TemporaryDirectory() as tmp:

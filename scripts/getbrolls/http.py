@@ -39,6 +39,12 @@ class BrowserVerificationError(ProviderError):
     error_code = "BROWSER_VERIFICATION_REQUIRED"
 
 
+class ProviderTimeoutError(ProviderError):
+    """The provider tool ran past its time limit: a transport condition, not invalid data."""
+
+    error_code = "IO_ERROR"
+
+
 SECRET_NAMES = {
     "key",
     "api_key",
@@ -72,6 +78,21 @@ def public_url(url):
     return url
 
 
+def url_refusal(url):
+    """Why `public_url` refused a link, in words that point to the way forward."""
+    p = urllib.parse.urlsplit(url) if isinstance(url, str) else None
+    if p is not None and p.scheme == "http" and p.hostname and not (p.username or p.password):
+        return (
+            "Only https links can be downloaded; this one is http. Use an https mirror, "
+            "or download the file yourself and register it with `resolve --file`."
+        )
+    return "A public https link without credentials or signed parameters is required."
+
+
+class DownloadTooLargeError(ProviderError):
+    """The file is larger than the transport cap; a smaller representation may still fit."""
+
+
 # Characters RFC 3986 lets a URL path carry unescaped. "%" joins them so a path that
 # is already percent-encoded is recognised as fine and never encoded a second time.
 PATH_SAFE = "/~:@!$&'()*+,;=-._"
@@ -97,7 +118,7 @@ def _network_url(url):
     p = urllib.parse.urlsplit(url)
     if p.scheme != "https" or not p.hostname or p.username or p.password or p.port not in (None, 443):
         logs.event(_logger, logging.WARNING, "request_refused", host=p.hostname or "-", reason="invalid_target")
-        raise ProviderError("HTTPS público obrigatório")
+        raise ProviderError("Public HTTPS required")
     return p
 
 
@@ -107,10 +128,10 @@ def _safe_network(url):
         addresses = socket.getaddrinfo(p.hostname, 443, type=socket.SOCK_STREAM)
     except OSError:
         logs.event(_logger, logging.WARNING, "request_refused", host=p.hostname, reason="dns_resolution_failed")
-        raise ProviderError("Falha ao resolver provedor") from None
+        raise ProviderError("Could not resolve the provider") from None
     if not addresses or any(not ipaddress.ip_address(row[4][0]).is_global for row in addresses):
         logs.event(_logger, logging.WARNING, "request_refused", host=p.hostname, reason="private_address")
-        raise ProviderError("Destino de rede não permitido")
+        raise ProviderError("Network destination not allowed")
     return addresses
 
 
@@ -137,7 +158,7 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
                 except BaseException:
                     sock.close()
                     raise
-            raise last_error or OSError("Nenhum endereço público disponível")
+            raise last_error or OSError("No public address available")
 
         def connection(host, **kwargs):
             conn = http.client.HTTPSConnection(host, **kwargs)
@@ -158,7 +179,7 @@ def _opener():
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ARG002, PLR0913, PLR0917 - overrides `HTTPRedirectHandler`'s fixed signature
         logs.event(_logger, logging.WARNING, "request_refused", host=_host_of(req.full_url), reason="redirect_refused")
-        raise ProviderError("Redirecionamento de API não permitido")
+        raise ProviderError("API redirect not allowed")
 
 
 def _scrub(value):
@@ -182,8 +203,8 @@ def _scrub(value):
 
 RETRY_AFTER_CAP_S = 60
 
-# `get_json` tenta 3 vezes (`for attempt in range(3)`); o índice da última tentativa
-# (0-based) é quando parar de tentar de novo e propagar o erro.
+# `get_json` tries 3 times (`for attempt in range(3)`); the index of the last attempt
+# (0-based) is when to stop retrying and propagate the error.
 LAST_ATTEMPT_INDEX = 2
 
 
@@ -236,7 +257,7 @@ def get_json(url, params=None, headers=None, cache_ttl=0):  # noqa: C901, PLR091
         except (ValueError, OSError) as error:
             record_warning(
                 "CACHE_UNAVAILABLE",
-                f"Cache local ilegível ({type(error).__name__}); ignorado, buscando na fonte.",
+                f"Unreadable local cache ({type(error).__name__}); ignored, fetching from the source.",
             )
     cache_mode = "miss" if cache_ttl else "off"
     request_headers = {
@@ -258,7 +279,7 @@ def get_json(url, params=None, headers=None, cache_ttl=0):  # noqa: C901, PLR091
             ) as response:
                 raw = response.read(8 * 1024 * 1024 + 1)
                 if len(raw) > 8 * 1024 * 1024:
-                    raise ProviderError("Resposta excede limite de 8 MB")
+                    raise ProviderError("Response exceeds the 8 MB limit")
                 status_code = getattr(response, "status", None)
                 raw_len = len(raw)
                 data = _scrub(json.loads(raw))
@@ -296,7 +317,7 @@ def get_json(url, params=None, headers=None, cache_ttl=0):  # noqa: C901, PLR091
                         "For LoC, continue the same query with search-browser and search-import; do not renew its allowance."
                     ) from None
                 raise ProviderError(
-                    f"Autenticação/permissão ou quota recusada pelo provedor (HTTP {code}){suffix}"
+                    f"Authentication/permission or quota refused by the provider (HTTP {code}){suffix}"
                 ) from None
             if code == 429:  # noqa: PLR2004 - HTTP 429 Too Many Requests
                 # Honour a short Retry-After once; never sleep past the CLI budget.
@@ -322,9 +343,9 @@ def get_json(url, params=None, headers=None, cache_ttl=0):  # noqa: C901, PLR091
                 )
                 if wait is not None:
                     raise ProviderError(
-                        f"Quota atingida (HTTP 429); o provedor pede {wait} s de espera antes de repetir"
+                        f"Quota reached (HTTP 429); the provider asks for a {wait} s wait before repeating"
                     ) from None
-                raise ProviderError("Quota atingida (HTTP 429); aguarde o limite do provedor") from None
+                raise ProviderError("Quota reached (HTTP 429); wait for the provider's limit") from None
             if code < 500 or attempt == LAST_ATTEMPT_INDEX:  # noqa: PLR2004 - 500, first of the provider-side 5xx statuses
                 logs.event(
                     _logger,
@@ -363,7 +384,7 @@ def get_json(url, params=None, headers=None, cache_ttl=0):  # noqa: C901, PLR091
                     attempt=attempt + 1,
                 )
                 raise ProviderError(
-                    f"Provedor indisponível após três tentativas "
+                    f"Provider unavailable after three attempts "
                     f"({type(error).__name__}: {getattr(error, 'reason', None) or error})"
                 ) from None
             logs.event(
@@ -390,12 +411,12 @@ def get_json(url, params=None, headers=None, cache_ttl=0):  # noqa: C901, PLR091
                 cache=cache_mode,
                 attempt=attempt + 1,
             )
-            raise ProviderError("Resposta JSON inválida do provedor") from None
+            raise ProviderError("Invalid JSON response from the provider") from None
         time.sleep(0.5 * (2**attempt))
     if data is None:
         # Defensive: every branch above should already raise before the loop is exhausted;
         # this guards against a future edit silently turning that into a bare None return.
-        raise ProviderError("Provedor não respondeu com dados válidos após as tentativas.")
+        raise ProviderError("The provider did not answer with valid data after the attempts.")
     logs.event(
         _logger,
         logging.INFO,
@@ -429,29 +450,29 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
     """Stream only public HTTPS to an exclusive file; remove partials on failure."""
     if not public_url(url):
         logs.event(_logger, logging.WARNING, "request_refused", host=_host_of(url), reason="not_public_url")
-        raise ProviderError("URL de mídia pública sem credenciais obrigatória")
+        raise ProviderError(url_refusal(url))
     host = _host_of(url)
     # Defensive for every host, not only NASA: a path with a space (or any other
     # character outside RFC 3986) would otherwise reach http.client and be refused.
     url = encoded_url(url)
     target = Path(target)
     if max_bytes <= 0:
-        raise ProviderError("Limite de bytes inválido")
+        raise ProviderError("Invalid byte limit")
 
     def too_big(size=None):
-        """Diz o tamanho e o teto, em MB, e o que fazer — não manda ler RULES.md.
+        """Says the size and the ceiling, in MB, and what to do — it does not send to read RULES.md.
 
-        O teto de download não vem das regras editoriais: é limite de transporte.
-        Mandar a pessoa abrir `docs/RULES.md` a fazia procurar um ajuste que não
-        existe lá, e a mensagem não dizia nem quanto o arquivo tinha.
+        The download ceiling does not come from the editorial rules: it is a transport limit.
+        Sending the person to open `docs/RULES.md` made them look for a setting that does not
+        exist there, and the message did not even say how big the file was.
         """
         cap = max_bytes / (1024 * 1024)
-        actual = f"{size / (1024 * 1024):.1f} MB" if size else "tamanho acima do teto"
+        actual = f"{size / (1024 * 1024):.1f} MB" if size else "a size above the ceiling"
         logs.event(_logger, logging.WARNING, "download_aborted", host=host, reason="size_cap", limit_mb=round(cap))
-        return ProviderError(
-            f"Mídia excede limite de download: o arquivo tem {actual} e o teto desta "
-            f"coleta é {cap:.0f} MB. Escolha um trecho menor com `preview --start/--end` "
-            "antes do `fetch`, ou use uma variante de resolução mais baixa da mesma fonte."
+        return DownloadTooLargeError(
+            f"Media exceeds the download limit: the file is {actual} and the ceiling for this "
+            f"collection is {cap:.0f} MB. Choose a shorter clip with `preview --start/--end` "
+            "before `fetch`, or use a lower-resolution variant from the same source."
         )
 
     created = False
@@ -472,7 +493,7 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
                 output = target.open("xb")
             except OSError as error:
                 raise ProviderError(
-                    f"Falha ao gravar arquivo (errno {error.errno}): {error.filename or target}"
+                    f"Failed to write the file (errno {error.errno}): {error.filename or target}"
                 ) from error
             with output:
                 created = True
@@ -488,11 +509,11 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
                         output.write(chunk)
                     except OSError as error:
                         raise ProviderError(
-                            f"Falha ao gravar arquivo (errno {error.errno}): {error.filename or target}"
+                            f"Failed to write the file (errno {error.errno}): {error.filename or target}"
                         ) from error
                 received_bytes = received
                 if not received:
-                    raise ProviderError("Mídia vazia")
+                    raise ProviderError("Empty media")
                 if length and received != int(length):
                     raise ProviderError("Download incompleto")
         success = True
@@ -515,8 +536,11 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
         body = b""
         with contextlib.suppress(OSError, ValueError):
             body = error.read(300)
+        retry_after = _retry_after_seconds((getattr(error, "headers", None) or {}).get("Retry-After"), cap=None)
         error.close()
-        detail = stderr_tail(body.decode("utf-8", errors="replace")) if body else ""
+        text = body.decode("utf-8", errors="replace") if body else ""
+        # An HTML error page is noise in a CLI message; plain-text detail stays.
+        detail = "" if text.lstrip().startswith("<") else stderr_tail(text)
         suffix = f": {detail}" if detail else ""
         logs.event(
             _logger,
@@ -530,7 +554,10 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
             cache="off",
             attempt=1,
         )
-        raise ProviderError(f"Provedor retornou HTTP {error.code} ao baixar mídia{suffix}") from None
+        if error.code == 429:  # noqa: PLR2004 - HTTP 429 Too Many Requests
+            wait = f"retry after {retry_after} s" if retry_after is not None else "wait a few minutes and retry"
+            raise ProviderError(f"Download rate-limited by {host} (HTTP 429); {wait}.") from None
+        raise ProviderError(f"Provider returned HTTP {error.code} while downloading media{suffix}") from None
     except (urllib.error.URLError, TimeoutError) as error:
         reason = getattr(error, "reason", None) or error
         logs.event(
@@ -545,7 +572,7 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
             cache="off",
             attempt=1,
         )
-        raise ProviderError(f"Falha de rede ao baixar mídia ({type(error).__name__}: {reason})") from None
+        raise ProviderError(f"Network failure while downloading media ({type(error).__name__}: {reason})") from None
     except (http.client.HTTPException, OSError, ValueError) as error:
         # Only real transport/IO/malformed-response failures land here (broken
         # connections, TLS errors, a non-numeric Content-Length...). Programming
@@ -565,7 +592,7 @@ def download(url, target, max_bytes=512 * 1024 * 1024):  # noqa: C901, PLR0912, 
             attempt=1,
         )
         raise ProviderError(
-            f"Não foi possível obter o arquivo público ({type(error).__name__}: {redact(str(error))})"
+            f"Could not obtain the public file ({type(error).__name__}: {redact(str(error))})"
         ) from error
     finally:
         # Runs for any exception, including BaseException (e.g. KeyboardInterrupt), which the

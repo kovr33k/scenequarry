@@ -430,28 +430,31 @@ def _known_source_ids(ids, known, flag):
 
 
 def _public_url(value, flag):
+    """A citation link: public http(s), no credentials. It is never fetched; the saved
+    data_ref and its sha256 carry the integrity, so http-only official sites are accepted."""
+    message = flag + " must be a public HTTP(S) URL without credentials."
     if value is None:
         return ""
     if not isinstance(value, str) or _CONTROL.search(value) or " " in value:
-        raise ValueError(flag + " must be a public HTTPS URL without credentials.")
+        raise ValueError(message)
     if value == "":
         return ""
     parsed = urllib.parse.urlsplit(value)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-        raise ValueError(flag + " must be a public HTTPS URL without credentials.")
+    if parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError(message)
     host = parsed.hostname.lower()
     if host == "localhost" or host.endswith(".local"):
-        raise ValueError(flag + " must be a public HTTPS URL without credentials.")
+        raise ValueError(message)
     try:
         ip = ipaddress.ip_address(parsed.hostname)
     except ValueError:
         ip = None
     if ip is not None and not ip.is_global:
-        raise ValueError(flag + " must be a public HTTPS URL without credentials.")
+        raise ValueError(message)
     for key, _value in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True):
         lowered = key.lower()
         if lowered in SECRET_QUERY or lowered.startswith(("x-amz-", "x-goog-")):
-            raise ValueError(flag + " must be a public HTTPS URL without credentials.")
+            raise ValueError(message)
     return value
 
 

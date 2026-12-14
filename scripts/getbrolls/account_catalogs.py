@@ -10,7 +10,6 @@ import math
 import os
 import re
 import sys
-import tomllib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -671,59 +670,3 @@ def acquire(item, target):  # noqa: C901 - geographic/SDK transports enforce ide
             await _disconnect(client)
 
     asyncio.run(asyncio.wait_for(run(), timeout=180))
-
-
-def x_access(auth_path=None, model=None):
-    """Inspect local prerequisite metadata only. Never invoke Grok, refresh, or API billing."""
-    result = {
-        "route": "retained Grok OAuth x_search",
-        "oauth": "missing",
-        "token_expiry": None,
-        "refresh_available": False,
-        "model": model,
-        "model_tool_verified": False,
-        "search": "unverified",
-        "original_post": "manual public reference",
-        "screenshots": "separately supplied local image",
-        "attachment_download": "unverified",
-        "api_key_used": False,
-        "billing_fallback": False,
-        "live_probe": "not_run",
-    }
-    try:
-        root = Path.home() / ".grok"
-        path = Path(auth_path) if auth_path else root / "auth.json"
-        if not model and (root / "config.toml").is_file():
-            config = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
-            result["model"] = config.get("model") or (config.get("models") or {}).get("default")
-        if path.is_file() and path.stat().st_size <= 256 * 1024:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            records = [
-                v
-                for v in data.values()
-                if isinstance(v, dict)
-                and v.get("auth_mode") == "oidc"
-                and v.get("oidc_issuer") == "https://auth.x.ai"
-                and v.get("key")
-            ]
-            if len(records) == 1:
-                record = records[0]
-                expiry = record.get("expires_at")
-                result["token_expiry"] = datetime.fromisoformat(expiry).isoformat() if isinstance(expiry, str) else None
-                result["oauth"] = (
-                    "expired"
-                    if result["token_expiry"] and datetime.fromisoformat(result["token_expiry"]) <= datetime.now(UTC)
-                    else "present_unverified"
-                )
-                result["refresh_available"] = bool(record.get("refresh_token"))
-            elif records:
-                result["oauth"] = "ambiguous_selection"
-            else:
-                result["oauth"] = "unsupported_auth_mode"
-    except (ValueError, OSError, TypeError, AttributeError, RuntimeError):
-        result["oauth"] = "invalid_private_auth_metadata"
-        result["token_expiry"] = None
-    result["next_action"] = (
-        "Use the retained client's local OAuth login/refresh, verify the selected model and x_search with an explicitly authorized bounded probe. No search or billing fallback is enabled here."
-    )
-    return result

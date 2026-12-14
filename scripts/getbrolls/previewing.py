@@ -45,7 +45,7 @@ def prepare_preview(ledger, c, start, end, config):  # noqa: C901 - existing siz
             start,
             end,
             config,
-            # Rótulos e tempos de célula em tempo da fonte, não do arquivo de trabalho.
+            # Cell labels and times in source time, not working-file time.
             label={
                 "title": c.get("title"),
                 "id": c["id"],

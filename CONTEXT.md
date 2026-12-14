@@ -2,19 +2,31 @@
 type: reference
 status: current
 created: 2026-10-03
-updated: 2026-11-12
+updated: 2026-12-10
 tags: [scenequarry, catalogs, motion-graphics, domain-model]
 ---
 
 # SceneQuarry domain language
 
-Domain terms used when designing searches, authored graphics and AI production for scenario fragments. Catalog-specific routes are described in [SOURCE-CATALOGS.md](docs/SOURCE-CATALOGS.md); user-facing wording is covered by [glossario.md](references/glossario.md).
+Domain terms used when designing searches, authored graphics and AI production for scenario fragments. Catalog-specific routes are described in [SOURCE-CATALOGS.md](docs/SOURCE-CATALOGS.md); user-facing wording is covered by [glossary.md](references/glossary.md).
 
 ## Language
 
 **Narrative beat**:
 A meaningful unit of original scenario text used to plan its visual treatment and route work to the relevant production module.
 _Avoid_: Search query, fixed-duration clip, generated asset
+
+**Visual route**:
+The chosen way to show a narrative beat: real footage, a graphics scene, an AI-generated asset, or footage or an AI asset with graphics over it. A proposal with a stated reason that the author can override.
+_Avoid_: Provider, catalog, search chain
+
+**Dossier video**:
+A video the scenario's research dossier cites as evidence for a beat's claims, often with a noted moment. The noted moment is a researcher's note, not an inspected interval.
+_Avoid_: Suitable option, approved clip
+
+**Topic pool**:
+The videos a research case collected on the scenario's subject, with transcripts, available as footage beyond the ones the dossier cites.
+_Avoid_: Catalog search, dossier video
 
 **Search fragment**:
 A portion selected directly from the original scenario as one visual search task. Its scope is chosen according to meaning.
@@ -131,6 +143,14 @@ _Avoid_: Video approval, automatic animation, consecutive shots
 **AI reference**:
 An image or video supplied with editorial instructions to guide an AI scene's appearance, content or motion.
 _Avoid_: Approved animation input, documentary evidence, automatic media inclusion
+
+**Antigravity still**:
+An AI-generated image produced through the author's Antigravity subscription from a text description only, used when the default subscription route is unavailable.
+_Avoid_: Reference-guided revision, paid API image
+
+**Flow handoff**:
+A prepared hand-over in which the editor generates one clip in Google Flow from an approved AI still and returns the chosen take for import and review.
+_Avoid_: Automatic video generation, approved clip
 
 **AI generation job**:
 A bounded request to produce a specified AI image or clip from identified scene inputs.

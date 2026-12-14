@@ -1,22 +1,22 @@
-"""`entrega/`: a mesma coleta, organizada por beat, em nomes que uma pessoa lê.
+"""`entrega/`: the same collection, organized by beat, under names a person reads.
 
-`brolls/` continua canônico — nada aqui apaga, renomeia ou move o que está lá. Esta
-camada é derivada e regenerável: cada arquivo de `clips/` aparece em `entrega/` por
-hardlink (ou symlink, ou cópia, nessa ordem), com o contact sheet ao lado e um
-`ORIGEM.md` dizendo de onde veio. Rodar de novo não estraga nada, e um arquivo que a
-pessoa editou à mão nunca é sobrescrito: o comando termina o trabalho e então falha
-nomeando todos os arquivos em conflito.
+`brolls/` stays canonical — nothing here deletes, renames or moves what is there. This
+layer is derived and regenerable: each file in `clips/` appears in `entrega/` by
+hardlink (or symlink, or copy, in that order), with the contact sheet beside it and an
+`ORIGEM.md` saying where it came from. Running again breaks nothing, and a file the
+person edited by hand is never overwritten: the command finishes the work and then fails
+naming every conflicting file.
 
-Hardlink é o padrão porque vídeo pesa e duas cópias de cada corte dobram o projeto —
-mas hardlink é o *mesmo* arquivo, com dois nomes: editar em `entrega/` editaria o
-original em `brolls/clips/`. Por isso a mídia entregue nasce somente-leitura (a
-proteção vale para o inode compartilhado, e nenhum comando reescreve esse arquivo no
-lugar: `fetch` grava um `-r<N>` novo e `verify` só lê) e tanto o `README.md` quanto o
-`ORIGEM.md` dizem isso em uma frase. Quem quiser editar dentro de `entrega/` define
-`GB_DELIVERY_COPY=1` e recebe cópias independentes.
+Hardlink is the default because video is heavy and two copies of each cut double the project —
+but a hardlink is the *same* file, with two names: editing in `entrega/` would edit the
+original in `brolls/clips/`. That is why the delivered media is born read-only (the
+protection applies to the shared inode, and no command rewrites that file in
+place: `fetch` writes a new `-r<N>` and `verify` only reads) and both the `README.md` and the
+`ORIGEM.md` say so in one sentence. Whoever wants to edit inside `entrega/` sets
+`GB_DELIVERY_COPY=1` and gets independent copies.
 
-`c["delivery"]["path"]` é relativo à **raiz do projeto** (começa em `entrega/`), ao
-contrário de `c["output"]["path"]`, que é relativo a `brolls/`.
+`c["delivery"]["path"]` is relative to the **project root** (it starts at `entrega/`), unlike
+`c["output"]["path"]`, which is relative to `brolls/`.
 """
 
 import hashlib
@@ -36,32 +36,32 @@ from .runtime import record_warning
 
 log = logs.get("delivery")
 
-# Pasta derivada, na raiz do projeto — irmã de `brolls/`, nunca dentro dela.
+# Derived folder, at the project root — a sibling of `brolls/`, never inside it.
 DELIVERY_DIR = "entrega"
 GRAPHICS_DIR = "graphics"
-# Onde ficam os trechos coletados que nenhum beat reivindicou.
+# Where the collected clips no beat claimed go.
 NO_BEAT = "00-sem-beat"
 INDEX = "README.md"
 ORIGIN = "ORIGEM.md"
 SHEET = "contact-sheet"
-# Nome de pasta que ainda cabe num Finder/Explorer sem virar reticências.
+# Folder name length that still fits in a Finder/Explorer without turning into an ellipsis.
 MAX_NAME = 60
-# Só o que o gerador escreve pode ser apagado quando vira órfão.
+# Only what the generator writes can be deleted when it becomes an orphan.
 GENERATED = re.compile(r"^(ORIGEM(-\d+)?\.md|contact-sheet(-\d+)?\.[a-z0-9]+)$")
 BEAT_DIR_RE = re.compile(r"^\d{2}-[a-z0-9-]*$")
-# Aviso do ORIGEM.md quando o arquivo é uma cópia independente.
+# ORIGEM.md note when the file is an independent copy.
 COPY_NOTE = (
-    "**Esta é uma cópia independente** (`GB_DELIVERY_COPY`, ou porque o sistema não "
-    "deixou criar link): edite à vontade, o original em `brolls/` não é afetado. Rodar "
-    "`deliver` de novo não mexe numa cópia que você editou — ele para e diz o nome dela."
+    "**This is an independent copy** (`GB_DELIVERY_COPY`, or because the system did not "
+    "allow creating a link): edit freely, the original in `brolls/` is not affected. Running "
+    "`deliver` again does not touch a copy you edited — it stops and says its name."
 )
 
-# Aviso que vai no README.md e em cada ORIGEM.md: hardlink é o mesmo arquivo.
+# Note that goes in README.md and in each ORIGEM.md: a hardlink is the same file.
 EDIT_WARNING = (
-    "**Editar aqui é editar o original.** Estes arquivos são o mesmo arquivo de "
-    "`brolls/` com outro nome (hardlink), e por isso vêm marcados como somente-leitura: "
-    "copie antes de mexer. Se você quiser editar dentro de `entrega/`, rode o `deliver` "
-    "com `GB_DELIVERY_COPY=1` e receba cópias independentes."
+    "**Editing here is editing the original.** These files are the same file as "
+    "`brolls/` under another name (hardlink), and so they come marked read-only: "
+    "copy before changing them. If you want to edit inside `entrega/`, run `deliver` "
+    "with `GB_DELIVERY_COPY=1` and get independent copies."
 )
 
 
@@ -70,36 +70,36 @@ def _as_dict(value):
 
 
 def slug(text):
-    """Texto humano vira pedaço de caminho: ASCII, minúsculo, só letras/números/hífen."""
+    """Human text becomes a path piece: ASCII, lowercase, only letters/digits/hyphen."""
     normal = unicodedata.normalize("NFKD", str(text or ""))
     ascii_only = normal.encode("ascii", "ignore").decode("ascii").lower()
     return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", ascii_only)).strip("-")
 
 
 def _safe(value, field):
-    """Recusa qualquer coisa que tentaria sair da pasta de entrega."""
+    """Refuses anything that would try to leave the delivery folder."""
     text = str(value or "")
     if ".." in text or "/" in text or "\\" in text or os.sep in text:
         raise ValueError(
-            f'Valor inválido para o nome da pasta de entrega ({field}): "{text}". '
-            "Ids de beat usam só letras minúsculas, números e hífen; corrija o BRIEF.md "
-            "ou o --shot do candidato."
+            f'Invalid value for the delivery folder name ({field}): "{text}". '
+            "Beat ids use only lowercase letters, digits and hyphens; fix BRIEF.md "
+            "or the candidate's --shot."
         )
     return text
 
 
 def beat_dir_name(nn, beat_id, target):
-    """`NN-<beat.id>-<slug(alvo)>`: estável entre execuções e seguro como caminho."""
-    _safe(beat_id, "id do beat")
-    _safe(target, "alvo do beat")
+    """`NN-<beat.id>-<slug(target)>`: stable across runs and safe as a path."""
+    _safe(beat_id, "beat id")
+    _safe(target, "beat target")
     prefix = f"{int(nn):02d}"
     parts = [prefix, slug(beat_id), slug(target)]
     name = "-".join(p for p in parts if p)
     name = re.sub(r"-+", "-", name).strip("-")[:MAX_NAME].rstrip("-")
     if not name or name in (".", "..") or not BEAT_DIR_RE.match(name):
         raise ValueError(
-            f'Não consegui montar um nome de pasta seguro para o beat "{beat_id}". '
-            "Use um id com letras minúsculas, números e hífen."
+            f'Could not build a safe folder name for beat "{beat_id}". '
+            "Use an id with lowercase letters, digits and hyphens."
         )
     return name
 
@@ -108,7 +108,7 @@ class _CompareError(Exception):
     """Raised when a comparison could not complete because of an OSError.
 
     Kept distinct from a real content difference: `link_or_copy` must never report
-    "parece edição sua" when it simply failed to read one of the two files.
+    "it looks like your edit" when it simply failed to read one of the two files.
     """
 
 
@@ -120,7 +120,7 @@ def _same_file(a, b):
 
 
 def _same_bytes(a, b, block=1024 * 1024):
-    """Compara em blocos, nunca carregando um vídeo inteiro na memória."""
+    """Compares in blocks, never loading a whole video into memory."""
     try:
         if Path(a).stat().st_size != Path(b).stat().st_size:
             return False
@@ -141,13 +141,13 @@ def _compared(compare, dest, src):
         return compare(dest, src)
     except _CompareError as exc:
         raise ValueError(
-            f"Não consegui comparar {dest} com o arquivo coletado ({exc}): confira "
-            "permissão ou disponibilidade do arquivo e rode `deliver` de novo."
+            f"Could not compare {dest} with the collected file ({exc}): check "
+            "the file's permission or availability and run `deliver` again."
         ) from exc
 
 
 def copies_forced():
-    """`GB_DELIVERY_COPY=1`: cópias independentes para quem quer editar em `entrega/`."""
+    """`GB_DELIVERY_COPY=1`: independent copies for whoever wants to edit in `entrega/`."""
     return (os.environ.get("GB_DELIVERY_COPY") or "").strip().lower() in (
         "1",
         "true",
@@ -157,15 +157,15 @@ def copies_forced():
 
 
 def _freeze(path, method):
-    """Tira a escrita só de quem compartilha bytes com o original.
+    """Removes write access only from what shares bytes with the original.
 
-    Hardlink e symlink são o mesmo arquivo com outro nome: editar ali editaria
-    `brolls/`. Uma cópia é independente — congelá-la quebraria a promessa de
-    `GB_DELIVERY_COPY=1`, que existe justamente para quem quer editar em `entrega/`.
+    Hardlink and symlink are the same file under another name: editing there would edit
+    `brolls/`. A copy is independent — freezing it would break the promise of
+    `GB_DELIVERY_COPY=1`, which exists precisely for whoever wants to edit in `entrega/`.
 
-    Uma falha aqui fica não fatal (o resto da entrega continua), mas nunca some: vai
-    para `record_warning`, o mesmo canal de aviso que o resto do projeto usa, para que
-    a promessa de "somente-leitura" não fique silenciosamente falsa.
+    A failure here stays non-fatal (the rest of the delivery continues), but it never vanishes: it goes
+    to `record_warning`, the same warning channel the rest of the project uses, so that
+    the "read-only" promise does not silently become false.
     """
     if method not in ("hardlink", "symlink"):
         return
@@ -175,17 +175,17 @@ def _freeze(path, method):
     except OSError as exc:
         record_warning(
             "DELIVERY_FREEZE_FAILED",
-            f"Não consegui deixar {path} somente-leitura ({exc}): o arquivo entregue "
-            "compartilha o inode com o original em brolls/, mas ficou editável.",
+            f"Could not make {path} read-only ({exc}): the delivered file "
+            "shares the inode with the original in brolls/, but stayed editable.",
         )
 
 
 def _thaw_unlink(path):
-    """Apaga o que este gerador congelou, inclusive no Windows.
+    """Deletes what this generator froze, including on Windows.
 
-    `_freeze` tira o bit de escrita; no Windows isso vira o atributo somente-leitura
-    e `unlink` levanta `PermissionError`. Devolver a escrita antes é o único jeito de
-    `deliver` regenerar `entrega/` depois de um beat renomeado.
+    `_freeze` removes the write bit; on Windows that becomes the read-only attribute
+    and `unlink` raises `PermissionError`. Restoring write access first is the only way for
+    `deliver` to regenerate `entrega/` after a renamed beat.
     """
     path = Path(path)
     try:
@@ -198,12 +198,12 @@ def _thaw_unlink(path):
 
 
 def link_or_copy(src, dest, read_only=False):  # noqa: C901 - existing size; hardlink/reflink/copy fallback ladder across OSes
-    """Liga `dest` a `src` pelo jeito mais barato que o sistema aceitar.
+    """Links `dest` to `src` in the cheapest way the system accepts.
 
-    Hardlink primeiro (não ocupa disco e não quebra ao mover a pasta de dentro),
-    symlink depois (no Windows pode faltar privilégio) e cópia por último. Devolve o
-    método usado. Se `dest` já é o mesmo arquivo, não faz nada; se é um arquivo comum
-    com conteúdo diferente, é obra da pessoa e o erro nomeia o arquivo.
+    Hardlink first (takes no disk and does not break when moving the folder from inside),
+    symlink next (on Windows the privilege may be missing) and copy last. Returns the
+    method used. If `dest` is already the same file, it does nothing; if it is a regular file
+    with different content, it is the person's work and the error names the file.
     """
     src, dest = Path(src), Path(dest)
     methods = (
@@ -230,9 +230,9 @@ def link_or_copy(src, dest, read_only=False):  # noqa: C901 - existing size; har
         if _compared(_same_bytes, dest, src):
             return "copy"
         raise ValueError(
-            f"{dest} já existe com conteúdo diferente do arquivo coletado: parece edição "
-            "sua e eu não sobrescrevo. Renomeie ou apague esse arquivo e rode `deliver` "
-            "de novo."
+            f"{dest} already exists with content different from the collected file: it looks like your "
+            "edit and I do not overwrite it. Rename or delete that file and run `deliver` "
+            "again."
         )
     dest.parent.mkdir(parents=True, exist_ok=True)
     for method, make in methods:
@@ -244,9 +244,7 @@ def link_or_copy(src, dest, read_only=False):  # noqa: C901 - existing size; har
         except (OSError, NotImplementedError, AttributeError):
             if dest.is_symlink() or dest.exists():
                 _thaw_unlink(dest)
-    raise OSError(
-        f"Não consegui ligar nem copiar {src} para {dest}. Confira espaço e permissão de escrita na pasta do projeto."
-    )
+    raise OSError(f"Could not link or copy {src} to {dest}. Check space and write permission in the project folder.")
 
 
 def _frontmatter(kind, created, tags, updated=None):
@@ -275,7 +273,7 @@ def _frontmatter_field(path, name):
 
 
 def _created_in(path):
-    """Preserva o `created` de um arquivo já gerado: repetir não muda o histórico."""
+    """Preserves the `created` of an already generated file: repeating does not change the history."""
     return _frontmatter_field(path, "created")
 
 
@@ -283,15 +281,15 @@ def _segment_label(c):
     start = (c.get("segment") or {}).get("start_s")
     end = (c.get("segment") or {}).get("end_s")
     if start is None or end is None:
-        return "não definido"
+        return "not set"
     return f"{start:g}s → {end:g}s"
 
 
 def _author(c):
-    """Quem assina a fonte: `creator.name` quando existe, senão o canal/uploader bruto.
+    """Who signs the source: `creator.name` when it exists, otherwise the raw channel/uploader.
 
-    Provedores de vídeo costumam devolver só `channel`/`uploader`; dizer "não
-    informado" com o nome do canal na mão esconde crédito que existe.
+    Video providers usually return only `channel`/`uploader`; saying "not
+    provided" with the channel name at hand hides credit that exists.
     """
     for value in (
         (c.get("creator") or {}).get("name"),
@@ -302,37 +300,37 @@ def _author(c):
     ):
         if isinstance(value, str) and value.strip():
             return value.strip()
-    return "não informado"
+    return "not provided"
 
 
 def render_origin(c, media_name, created=None, method="hardlink"):
-    """`ORIGEM.md` do trecho: fonte, autor, intervalo, direitos e sha256 do arquivo."""
+    """The clip's `ORIGEM.md`: source, author, range, rights and the file's sha256."""
     rights = c.get("rights") or {}
     approval = c.get("approval") or {}
     lines = _frontmatter("delivery-origin", created, ["scenequarry", "entrega"])
     lines += [
-        f"# Origem de {media_name}",
+        f"# Origin of {media_name}",
         "",
-        f"- Arquivo: `{media_name}`",
-        f"- Candidato: `{c['id']}`",
-        f"- Título na fonte: {c.get('title') or 'não informado'}",
-        f"- Fonte: {c.get('source_url') or 'original local'}",
-        f"- Autor: {_author(c)}",
-        f"- Trecho usado: {_segment_label(c)}",
-        f"- Direitos: {rights.get('status') or 'unknown'}",
-        f"- Licença: {rights.get('license_name') or 'ver evidência'}",
-        f"- Licença URL: {rights.get('license_url') or 'não informada'}",
-        "- Evidência: " + ("; ".join(rights.get("evidence") or []) or "não registrada"),
-        f"- Aprovado por: {approval.get('by') or 'não registrado'}"
+        f"- File: `{media_name}`",
+        f"- Candidate: `{c['id']}`",
+        f"- Title at the source: {c.get('title') or 'not provided'}",
+        f"- Source: {c.get('source_url') or 'local original'}",
+        f"- Author: {_author(c)}",
+        f"- Clip used: {_segment_label(c)}",
+        f"- Rights: {rights.get('status') or 'unknown'}",
+        f"- License: {rights.get('license_name') or 'see evidence'}",
+        f"- License URL: {rights.get('license_url') or 'not provided'}",
+        "- Evidence: " + ("; ".join(rights.get("evidence") or []) or "not recorded"),
+        f"- Approved by: {approval.get('by') or 'not recorded'}"
         + (f" ({approval.get('channel')})" if approval.get("channel") else ""),
-        f"- sha256 do arquivo coletado: `{(c.get('output') or {}).get('sha256') or 'não calculado'}`",
-        f"- Original canônico: `brolls/{(c.get('output') or {}).get('path')}`",
+        f"- sha256 of the collected file: `{(c.get('output') or {}).get('sha256') or 'not computed'}`",
+        f"- Canonical original: `brolls/{(c.get('output') or {}).get('path')}`",
         "",
         EDIT_WARNING if method in ("hardlink", "symlink") else COPY_NOTE,
         "",
         (
-            "Este arquivo é gerado por `deliver`. A pasta `entrega/` inteira pode ser apagada "
-            "e refeita: o que vale é `brolls/`."
+            "This file is generated by `deliver`. The whole `entrega/` folder can be deleted "
+            "and rebuilt: what counts is `brolls/`."
         ),
         "",
     ]
@@ -351,23 +349,23 @@ def render_origin(c, media_name, created=None, method="hardlink"):
     return "\n".join(lines)
 
 
-# Numa entrega misturada (parte link, parte cópia), nenhum aviso global é verdade: um
-# diz "editar aqui é editar o original" sobre arquivos que são cópias independentes, o
-# outro diz o contrário sobre hardlinks. A resposta vira coluna, linha a linha.
+# In a mixed delivery (part link, part copy), no global note is true: one
+# says "editing here is editing the original" about files that are independent copies, the
+# other says the opposite about hardlinks. The answer becomes a column, row by row.
 MIXED_NOTE = (
-    "**Esta entrega tem os dois casos.** Parte dos arquivos é o mesmo arquivo de "
-    "`brolls/` com outro nome (hardlink) e parte é cópia independente — o sistema não "
-    "deixou criar link para todos. A coluna **Edição** diz qual é qual: "
-    "`original compartilhado` vem somente-leitura e editar ali edita o original "
-    "(copie antes de mexer); `editável` você muda à vontade. Para receber tudo como "
-    "cópia, rode o `deliver` com `GB_DELIVERY_COPY=1`."
+    "**This delivery has both cases.** Some files are the same file as "
+    "`brolls/` under another name (hardlink) and some are independent copies — the system did not "
+    "allow creating a link for all of them. The **Editing** column says which is which: "
+    "`shared original` comes read-only and editing there edits the original "
+    "(copy before changing it); `editable` you change freely. To get everything as a "
+    "copy, run `deliver` with `GB_DELIVERY_COPY=1`."
 )
-# Rótulo por linha quando a entrega é misturada.
-EDIT_LABELS = {"copy": "editável", "hardlink": "original compartilhado", "symlink": "original compartilhado"}
+# Per-row label when the delivery is mixed.
+EDIT_LABELS = {"copy": "editable", "hardlink": "shared original", "symlink": "shared original"}
 
 
 def _mixed(rows):
-    """A entrega tem cópia e link ao mesmo tempo? Aí nenhum aviso global serve."""
+    """Does the delivery have a copy and a link at the same time? Then no global note works."""
     kinds = {"copy" if row.get("method") == "copy" else "link" for row in rows if row.get("method")}
     return len(kinds) > 1
 
@@ -414,18 +412,18 @@ def _graphics_readme_lines(graphics_rows, graphics_skipped):
 def _delivery_index_preamble(rows, created, copies):
     mixed = _mixed(rows)
     columns = ["beat", "narration", "target", "file", "state", "rights"]
-    headers = ["Beat", "Narração", "Alvo", "Arquivo", "Estado", "Direitos"]
+    headers = ["Beat", "Narration", "Target", "File", "State", "Rights"]
     if mixed:
         columns.append("edit")
-        headers.append("Edição")
+        headers.append("Editing")
     lines = _frontmatter("delivery-index", created, ["scenequarry", "entrega"])
     lines += [
-        "# Seus trechos",
+        "# Your clips",
         "",
         (
-            "Cada pasta é um trecho do vídeo, na ordem do BRIEF.md. É só arrastar o `.mp4` "
-            "para o seu editor; o `ORIGEM.md` ao lado diz de onde ele veio e o que você me "
-            "disse sobre poder usar."
+            "Each folder is one clip of the video, in BRIEF.md order. Just drag the `.mp4` "
+            "into your editor; the `ORIGEM.md` beside it says where it came from and what you "
+            "told me about being allowed to use it."
         ),
         "",
         MIXED_NOTE if mixed else (COPY_NOTE if copies else EDIT_WARNING),
@@ -441,10 +439,10 @@ def _delivery_index_preamble(rows, created, copies):
             "| " + " | ".join(str(cells.get(key) or "—").replace("|", "/").replace("\n", " ") for key in columns) + " |"
         )
     if not rows:
-        # A linha vazia sai das mesmas colunas do cabeçalho: contar células à mão
-        # deixava a tabela torta (5 células para 6 colunas) em todo projeto sem clipe.
+        # The empty row comes from the same columns as the header: counting cells by hand
+        # left the table crooked (5 cells for 6 columns) in every project without a clip.
         empty = dict.fromkeys(columns, "—")
-        empty["file"] = "nenhum trecho coletado ainda"
+        empty["file"] = "no clip collected yet"
         lines.append("| " + " | ".join(empty[key] for key in columns) + " |")
     return lines
 
@@ -454,29 +452,29 @@ def _delivery_index_tail(conflicts, for_human):
     if conflicts:
         lines += [
             "",
-            "## Conflitos",
+            "## Conflicts",
             "",
             (
-                "Estes trechos não foram refeitos porque o arquivo em `entrega/` tem conteúdo "
-                "diferente do que está em `brolls/` — parece edição sua e eu não sobrescrevo. "
-                "Renomeie ou apague o arquivo e rode `deliver` de novo:"
+                "These clips were not rebuilt because the file in `entrega/` has content "
+                "different from what is in `brolls/` — it looks like your edit and I do not overwrite it. "
+                "Rename or delete the file and run `deliver` again:"
             ),
             "",
         ]
         lines += [f"- `{item}`" for item in conflicts]
-    lines += ["", "## Próximo passo", "", for_human or "Nada pendente por aqui.", ""]
+    lines += ["", "## Next step", "", for_human or "Nothing pending here.", ""]
     return lines
 
 
 def render_index(rows, for_human=None, created=None, conflicts=(), copies=False):
-    """`entrega/README.md`: a tabela que responde “onde estão meus arquivos”."""
+    """`entrega/README.md`: the table that answers "where are my files"."""
     lines = _delivery_index_preamble(rows, created, copies)
     lines += _delivery_index_tail(conflicts, for_human)
     return "\n".join(lines)
 
 
 def _brief_beats(project):
-    """Beats do BRIEF.md quando ele existe e é válido; lista vazia quando não dá."""
+    """BRIEF.md beats when it exists and is valid; an empty list when it cannot be read."""
     try:
         from .brief import load_brief, validate_brief
 
@@ -487,14 +485,14 @@ def _brief_beats(project):
 
 
 def _plan(project, items):
-    """Um grupo por beat, na ordem do brief; sem brief, na ordem do manifesto.
+    """One group per beat, in brief order; without a brief, in manifest order.
 
-    Fica de fora quem não tem `output.path`, quem tem a chave `output.verified`
-    presente com um valor falso (`False`, `0`, `None` — verificação de sha256 que
-    falhou ou nunca rodou) e quem foi rejeitado na aprovação — mesmo que `reject` já
-    limpe `output` nesses casos, a checagem aqui é defesa extra. Um item sem a chave
-    `verified` (manifesto antigo) segue endereçado normalmente; a mesma regra que
-    `STAGE_TESTS["verified"]` usa em `commands.py`.
+    Left out: whoever has no `output.path`, whoever has the `output.verified` key
+    present with a false value (`False`, `0`, `None` — a sha256 check that
+    failed or never ran) and whoever was rejected at approval — even though `reject` already
+    clears `output` in those cases, the check here is extra defense. An item without the
+    `verified` key (old manifest) is addressed normally; the same rule that
+    `STAGE_TESTS["verified"]` uses in `commands.py`.
     """
     collected, skipped = [], []
     for c in items:
@@ -506,15 +504,15 @@ def _plan(project, items):
                 {
                     "id": c["id"],
                     "reason": (
-                        "o arquivo em brolls/ não confere mais com o que foi coletado: restaure o "
-                        "original, ou apague esse arquivo e rode `fetch` de novo; depois, `verify`."
+                        "the file in brolls/ no longer matches what was collected: restore the "
+                        "original, or delete that file and run `fetch` again; then `verify`."
                     ),
                 }
             )
             logs.event(log, logging.INFO, "deliver_skipped", candidate=c["id"], reason="unverified")
             continue
         if (c.get("approval") or {}).get("status") == "rejected":
-            skipped.append({"id": c["id"], "reason": "candidato foi rejeitado: não entra na entrega."})
+            skipped.append({"id": c["id"], "reason": "candidate was rejected: it does not enter the delivery."})
             logs.event(log, logging.INFO, "deliver_skipped", candidate=c["id"], reason="rejected")
             continue
         collected.append(c)
@@ -547,7 +545,7 @@ def _plan(project, items):
             {
                 "beat": None,
                 "narration": None,
-                "target": "trechos sem beat no brief",
+                "target": "clips with no beat in the brief",
                 "dir": NO_BEAT,
                 "items": orphans,
             }
@@ -565,10 +563,10 @@ def _names(group_dir, index, source_suffix, sheet_suffix):
 
 
 def _symlink_targets_brolls(path, brolls_root):
-    """Um symlink só é nosso quando aponta para um clipe dentro do `brolls/` deste projeto.
+    """A symlink is only ours when it points to a clip inside this project's `brolls/`.
 
-    Um link que a pessoa criou (para a própria mídia, um atalho, outra pasta) não bate
-    com isso e não pode ser tratado como órfão do gerador.
+    A link the person created (to their own media, a shortcut, another folder) does not match
+    this and cannot be treated as a generator orphan.
     """
     try:
         target = path.resolve()
@@ -579,14 +577,14 @@ def _symlink_targets_brolls(path, brolls_root):
 
 
 def _ours(rel, path, owned, brolls_root):
-    """Só é órfão o que este gerador escreveu; o resto é da pessoa e fica.
+    """Only what this generator wrote is an orphan; the rest is the person's and stays.
 
-    Reconhecemos três assinaturas: um caminho que o próprio manifesto registra em
-    `c["delivery"]`, os nomes que o gerador usa (`README.md`, `ORIGEM*.md`,
-    `contact-sheet*.*` e a mídia, que repete o nome da pasta do beat) e, só quando o
-    nome já bateu com uma dessas assinaturas, um symlink que resolve para dentro de
-    `brolls/`. Um bilhete — ou um link — que a pessoa deixou dentro da pasta não casa
-    com nada disso e é preservado.
+    We recognize three signatures: a path the manifest itself records in
+    `c["delivery"]`, the names the generator uses (`README.md`, `ORIGEM*.md`,
+    `contact-sheet*.*` and the media, which repeats the beat folder's name) and, only when the
+    name already matched one of these signatures, a symlink that resolves into
+    `brolls/`. A note — or a link — the person left inside the folder matches
+    none of this and is preserved.
 
     Files under `graphics/` are never generator-owned by ORIGEM/contact-sheet name
     alone: a later candidate-only deliver must not sweep a retained graphics package.
@@ -608,11 +606,11 @@ def _ours(rel, path, owned, brolls_root):
 
 
 def _confined(path, real_root):
-    """A exclusão só é segura quando o local real de `path` está dentro de `real_root`.
+    """Deletion is only safe when the real location of `path` is inside `real_root`.
 
-    `entrega/` em si já foi recusada como symlink em `build_delivery`, mas uma pasta de
-    beat marcada à mão como link ainda poderia levar `rglob` para fora do projeto — esta
-    checagem confirma o caminho físico antes de qualquer `unlink`/`rmdir`.
+    `entrega/` itself was already refused as a symlink in `build_delivery`, but a beat
+    folder marked by hand as a link could still lead `rglob` out of the project — this
+    check confirms the physical path before any `unlink`/`rmdir`.
     """
     try:
         parent_real = path.parent.resolve()
@@ -656,14 +654,14 @@ def _sweep_empty_directory(path, rel, ctx):
         except OSError as exc:
             record_warning(
                 "DELIVERY_SWEEP_RMDIR_FAILED",
-                f"Não consegui apagar a pasta vazia {path} ({exc}); ela continua em entrega/.",
+                f"Could not delete the empty folder {path} ({exc}); it stays in entrega/.",
             )
             return None
     return "removed"
 
 
 def _sweep(root, expected, dry_run, owned=(), brolls_root=None):
-    """Apaga só o que este gerador escreveu e que deixou de existir no plano."""
+    """Deletes only what this generator wrote and that no longer exists in the plan."""
     removed, kept = [], []
     owned = set(owned)
     if not root.is_dir():
@@ -714,7 +712,7 @@ def _assert_graphics_dest_safe(entrega_root, dest):
     try:
         root_real = entrega_root.resolve()
     except OSError as exc:
-        raise ValueError(f"Não consegui resolver a pasta de entrega {entrega_root} ({exc}).") from exc
+        raise ValueError(f"Could not resolve the delivery folder {entrega_root} ({exc}).") from exc
     cursor = dest
     while True:
         if cursor.exists() or cursor.is_symlink():
@@ -726,7 +724,7 @@ def _assert_graphics_dest_safe(entrega_root, dest):
             try:
                 resolved = cursor.resolve()
             except OSError as exc:
-                raise ValueError(f"Não consegui resolver {cursor} no caminho de entrega de gráficos ({exc}).") from exc
+                raise ValueError(f"Could not resolve {cursor} in the graphics delivery path ({exc}).") from exc
             if resolved != root_real and root_real not in resolved.parents:
                 raise ValueError(
                     f"{cursor} resolves outside {entrega_root}; graphics delivery will not follow that path."
@@ -747,9 +745,9 @@ def copy_independent(src, dest):
         if _compared(_same_bytes, dest, src):
             return "copy"
         raise ValueError(
-            f"{dest} já existe com conteúdo diferente do arquivo coletado: parece edição "
-            "sua e eu não sobrescrevo. Renomeie ou apague esse arquivo e rode `deliver` "
-            "de novo."
+            f"{dest} already exists with content different from the collected file: it looks like your "
+            "edit and I do not overwrite it. Rename or delete that file and run `deliver` "
+            "again."
         )
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dest)
@@ -1675,18 +1673,18 @@ def render_graphics_origin(version, video_name, material, package_rel, *, dates=
     timing = _as_dict(version.get("timing"))
     lines = _frontmatter("delivery-origin", created, ["scenequarry", "entrega", "graphics"], updated=updated)
     lines += [
-        f"# Origem de {video_name}",
+        f"# Origin of {video_name}",
         "",
-        f"- Arquivo: `{video_name}`",
+        f"- File: `{video_name}`",
         f"- Scene: `{version.get('scene_id')}`",
         f"- Occurrence: `{version.get('occurrence_id')}`",
         f"- Version: `{version.get('id')}`",
         f"- Parent: `{version.get('parent') or 'none'}`",
         f"- Timing basis: `{timing.get('basis')}`",
-        f"- Aprovado por: {approval.get('by') or 'não registrado'}"
+        f"- Approved by: {approval.get('by') or 'not recorded'}"
         + (f" ({approval.get('channel')})" if approval.get("channel") else ""),
-        f"- sha256 do arquivo: `{artifact.get('sha256') or 'não calculado'}`",
-        f"- Pacote: `{package_rel}`",
+        f"- sha256 of the file: `{artifact.get('sha256') or 'not computed'}`",
+        f"- Package: `{package_rel}`",
         "",
         COPY_NOTE,
         "",
@@ -1906,9 +1904,9 @@ def _put_generated_text(dest, text):
         if _compared(_text_same, dest, text):
             return "copy"
         raise ValueError(
-            f"{dest} já existe com conteúdo diferente do arquivo coletado: parece edição "
-            "sua e eu não sobrescrevo. Renomeie ou apague esse arquivo e rode `deliver` "
-            "de novo."
+            f"{dest} already exists with content different from the collected file: it looks like your "
+            "edit and I do not overwrite it. Rename or delete that file and run `deliver` "
+            "again."
         )
     from .ledger import atomic_write
 
@@ -1940,9 +1938,9 @@ def _preflight_graphics_dest(entrega_root, dest, *, same):
         raise ValueError(f"{dest} is a symlink, junction or directory; graphics delivery will not replace it.")
     if not same():
         raise ValueError(
-            f"{dest} já existe com conteúdo diferente do arquivo coletado: parece edição "
-            "sua e eu não sobrescrevo. Renomeie ou apague esse arquivo e rode `deliver` "
-            "de novo."
+            f"{dest} already exists with content different from the collected file: it looks like your "
+            "edit and I do not overwrite it. Rename or delete that file and run `deliver` "
+            "again."
         )
 
 
@@ -1972,7 +1970,7 @@ def _write_graphics_copies(package_dir, copies, video_name):
             except OSError as exc:
                 record_warning(
                     "DELIVERY_FREEZE_FAILED",
-                    f"Não consegui deixar {dest} somente-leitura ({exc}).",
+                    f"Could not make {dest} read-only ({exc}).",
                 )
     return files
 
@@ -2161,7 +2159,9 @@ def _deliver_graphics(ledger, root, dry_run, expected):
                     "scene_id": version.get("scene_id"),
                     "version": version.get("id"),
                     "reason": "conflict"
-                    if "parece edição sua" in detail or "symlink" in detail.lower() or "junction" in detail.lower()
+                    if "it looks like your edit" in detail
+                    or "symlink" in detail.lower()
+                    or "junction" in detail.lower()
                     else detail,
                     "reasons": [detail],
                 }
@@ -2186,24 +2186,24 @@ def _deliver_graphics(ledger, root, dry_run, expected):
 
 
 def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa: C901, PLR0912, PLR0915 - existing size; rebuilds `entrega/` through every item/state combination
-    """Refaz `entrega/` a partir do que já está coletado em `brolls/`.
+    """Rebuilds `entrega/` from what is already collected in `brolls/`.
 
-    Não toca em `brolls/`, não decide nada e não inventa direito de uso: só reorganiza
-    o que `fetch` já produziu. Com `dry_run`, devolve o mesmo relatório sem escrever
-    um byte — nem na pasta, nem no manifesto, e o método de cada item sai como
-    `"planned"`, porque só a escrita diz qual o sistema aceita.
+    It does not touch `brolls/`, decides nothing and invents no usage right: it only reorganizes
+    what `fetch` already produced. With `dry_run`, it returns the same report without writing
+    a byte — neither in the folder nor in the manifest, and each item's method comes out as
+    `"planned"`, because only the write tells which one the system accepts.
 
-    `for_human` pode ser um texto ou uma função sem argumentos: ela é chamada **depois**
-    da materialização, para que o "próximo passo" do índice fale do estado novo e não do
-    passo que acabou de ser executado.
+    `for_human` can be a text or a function without arguments: it is called **after**
+    materialization, so that the index's "next step" talks about the new state and not about the
+    step that was just executed.
 
-    Um arquivo que a pessoa editou não interrompe o trabalho pela metade: o conflito é
-    anotado, os demais itens são materializados, o índice e o manifesto são gravados, a
-    varredura roda, e só então o comando falha nomeando todos os arquivos em conflito.
+    A file the person edited does not interrupt the work halfway: the conflict is
+    noted, the other items are materialized, the index and the manifest are written, the
+    sweep runs, and only then does the command fail naming every conflicting file.
 
-    `entrega/` precisa ser uma pasta real: se o caminho já existe como link simbólico,
-    seguir ele poderia varrer e apagar arquivos de outro lugar (o alvo do link), então o
-    comando recusa antes de tocar em qualquer arquivo, mesmo em `dry_run`.
+    `entrega/` must be a real folder: if the path already exists as a symbolic link,
+    following it could sweep and delete files somewhere else (the link target), so the
+    command refuses before touching any file, even in `dry_run`.
     """
     from .ledger import Ledger, atomic_write
 
@@ -2213,9 +2213,9 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
     if root.exists() and (root.is_symlink() or _is_link_or_junction(root)):
         logs.event(log, logging.WARNING, "deliver_refusal", reason="entrega_is_symlink")
         raise ValueError(
-            f"{root} é um link simbólico: apague o link antes de rodar `deliver`. A pasta "
-            "de entrega precisa ser uma pasta real dentro do projeto, nunca um atalho para "
-            "outro lugar."
+            f"{root} is a symbolic link: delete the link before running `deliver`. The delivery "
+            "folder must be a real folder inside the project, never a shortcut to "
+            "somewhere else."
         )
     groups, skipped = _plan(project, items)
     expected, listed, rows, changed = set(), [], [], []
@@ -2242,7 +2242,7 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
             if not dry_run:
                 try:
                     if source.is_file():
-                        # Só hardlink/symlink são congelados: cópia é independente.
+                        # Only hardlink/symlink are frozen: a copy is independent.
                         method = link_or_copy(source, root / media_rel, read_only=True)
                         logs.event(
                             log,
@@ -2257,8 +2257,8 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
                             reason="env_copy" if copies_forced() else None,
                         )
                     if sheet and sheet_rel_out and sheet.is_file():
-                        # O contact sheet não é congelado: `preview` regrava o arquivo
-                        # de origem no mesmo caminho quando a pessoa muda o intervalo.
+                        # The contact sheet is not frozen: `preview` rewrites the source
+                        # file at the same path when the person changes the range.
                         link_or_copy(sheet, root / sheet_rel_out)
                 except ValueError as exc:
                     conflict = str(exc)
@@ -2269,7 +2269,7 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
                         logging.WARNING,
                         "deliver_conflict",
                         beat=group["beat"] or "no_beat",
-                        kind="foreign_file" if "parece edição sua" in conflict else "io_error",
+                        kind="foreign_file" if "it looks like your edit" in conflict else "io_error",
                     )
             origin_rel = f"{group['dir']}/{names['origin']}"
             expected.add(origin_rel)
@@ -2281,8 +2281,8 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
                 )
             record = {"path": f"{DELIVERY_DIR}/{media_rel}", "method": method}
             if conflict:
-                # Não entregamos este: manter o registro antigo (ou nenhum) é o que
-                # mantém o item fora de "entregue" no `status` e fora da tabela.
+                # We do not deliver this one: keeping the old record (or none) is what
+                # keeps the item out of "delivered" in `status` and out of the table.
                 continue
             if not dry_run and c.get("delivery") != record:
                 c["delivery"] = record
@@ -2297,14 +2297,14 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
             )
             rows.append(
                 {
-                    "beat": group["beat"] or "sem beat",
+                    "beat": group["beat"] or "no beat",
                     "narration": group["narration"],
                     "target": group["target"],
                     "file": f"{group['dir']}/{names['media']}",
                     "state": c.get("state"),
                     "rights": (c.get("rights") or {}).get("status"),
-                    # Como este arquivo chegou aqui: é o que decide se editar nele
-                    # editaria o original.
+                    # How this file got here: it is what decides whether editing it
+                    # would edit the original.
                     "method": method,
                 }
             )
@@ -2322,8 +2322,8 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
     if not dry_run:
         root.mkdir(parents=True, exist_ok=True)
         index = root / INDEX
-        # O "próximo passo" é lido agora, com `c["delivery"]` já preenchido: senão o
-        # índice mandaria a pessoa rodar exatamente o comando que acabou de rodar.
+        # The "next step" is read now, with `c["delivery"]` already filled in: otherwise the
+        # index would send the person to run exactly the command that just ran.
         text = for_human() if callable(for_human) else for_human
         copies = bool(listed) and all(i["method"] == "copy" for i in listed)
         lines = _delivery_index_preamble(rows, _created_in(index), copies)

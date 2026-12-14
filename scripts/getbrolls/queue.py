@@ -34,6 +34,8 @@ COOLDOWN_CAP_S = 4 * 60 * 60
 # "bitrate"/"inaccurate"; require "rate limit" or "too many requests" instead.
 COOLDOWN_RE = re.compile(
     r"\b(?:403|429|challenge|login|rate[\s-]?limit|too\s+many\s+requests"
+    r"|access\s+session|blocked\s+this\s+network's\s+ip|request\s+limit"
+    # Portuguese wording of earlier releases, still found in recorded failure reasons.
     r"|sess[ãa]o\s+de\s+acesso|bloqueou\s+o\s+ip|limite\s+de\s+requisi[çc][õo]es)\b",
     re.IGNORECASE,
 )
@@ -43,10 +45,12 @@ _COOLDOWN_CATEGORIES = (
     (re.compile(r"\b429\b"), "http_429"),
     (re.compile(r"\b403\b"), "http_403"),
     (re.compile(r"\bchallenge\b", re.IGNORECASE), "challenge"),
-    (re.compile(r"\blogin\b|sess[ãa]o\s+de\s+acesso", re.IGNORECASE), "login"),
-    (re.compile(r"bloqueou\s+o\s+ip", re.IGNORECASE), "ip_block"),
+    (re.compile(r"\blogin\b|access\s+session|sess[ãa]o\s+de\s+acesso", re.IGNORECASE), "login"),
+    (re.compile(r"blocked\s+this\s+network's\s+ip|bloqueou\s+o\s+ip", re.IGNORECASE), "ip_block"),
     (
-        re.compile(r"rate[\s-]?limit|too\s+many\s+requests|limite\s+de\s+requisi[çc][õo]es", re.IGNORECASE),
+        re.compile(
+            r"rate[\s-]?limit|too\s+many\s+requests|request\s+limit|limite\s+de\s+requisi[çc][õo]es", re.IGNORECASE
+        ),
         "rate_limit",
     ),
 )
@@ -86,7 +90,7 @@ def _parse(stamp):
     try:
         return datetime.fromisoformat(stamp)
     except (TypeError, ValueError):
-        raise ValueError(f"queue.json inválido: timestamp corrompido ({stamp!r}).") from None
+        raise ValueError(f"Invalid queue.json: corrupted timestamp ({stamp!r}).") from None
 
 
 def _rng():
@@ -110,23 +114,23 @@ def _check(data, path):
     for item in data["items"]:
         item_id = item.get("id")
         if item_id in seen_ids:
-            raise ValueError(f"queue.json inválido em {path}: id duplicado {item_id!r}.")
+            raise ValueError(f"Invalid queue.json at {path}: duplicate id {item_id!r}.")
         seen_ids.add(item_id)
         status = item.get("status")
         provider = item.get("provider")
         if status == "active":
             if not item.get("started_at"):
-                raise ValueError(f"queue.json inválido em {path}: item ativo sem started_at ({item_id!r}).")
+                raise ValueError(f"Invalid queue.json at {path}: active item without started_at ({item_id!r}).")
             if provider in active_by_provider:
                 raise ValueError(
-                    f"queue.json inválido em {path}: mais de um item ativo para {provider!r} "
-                    f"({active_by_provider[provider]!r} e {item_id!r})."
+                    f"Invalid queue.json at {path}: more than one active item for {provider!r} "
+                    f"({active_by_provider[provider]!r} and {item_id!r})."
                 )
             active_by_provider[provider] = item_id
         if status in ("done", "failed") and not item.get("finished_at"):
             raise ValueError(
-                f"queue.json inválido em {path}: item {item_id!r} em {status!r} sem finished_at "
-                "(quebraria as contagens de hora/dia)."
+                f"Invalid queue.json at {path}: item {item_id!r} in {status!r} without finished_at "
+                "(it would break the hour/day counts)."
             )
 
 
@@ -137,19 +141,19 @@ def load(path):
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
-        raise ValueError(f"queue.json inválido em {path}; preserve o arquivo e restaure uma cópia válida.") from None
+        raise ValueError(f"Invalid queue.json at {path}; preserve the file and restore a valid copy.") from None
     if not isinstance(data, dict):
-        raise ValueError(f"queue.json incompatível em {path}.")
+        raise ValueError(f"Incompatible queue.json at {path}.")
     version = data.get("schema_version")
     if version != SCHEMA_VERSION:
         if isinstance(version, int) and version > SCHEMA_VERSION:
             raise ValueError(
-                f"queue.json em {path} foi gravado por uma versão mais nova do scenequarry "
-                f"(schema {version}, esperado {SCHEMA_VERSION}); atualize antes de continuar."
+                f"queue.json at {path} was written by a newer version of scenequarry "
+                f"(schema {version}, expected {SCHEMA_VERSION}); update before continuing."
             )
-        raise ValueError(f"queue.json incompatível em {path} (schema_version esperado {SCHEMA_VERSION}).")
+        raise ValueError(f"Incompatible queue.json at {path} (expected schema_version {SCHEMA_VERSION}).")
     if not isinstance(data.get("items"), list) or not isinstance(data.get("providers"), dict):
-        raise ValueError(f"queue.json incompatível em {path}.")
+        raise ValueError(f"Incompatible queue.json at {path}.")
     _check(data, path)
     return data
 
@@ -189,7 +193,7 @@ def pacing(provider, rules=None, use_env=True):
     valid one that the environment happens to disagree with.
     """
     if provider not in PROVIDERS:
-        raise ValueError("Provedor da fila: use instagram, tiktok ou youtube.")
+        raise ValueError("Queue provider: use instagram, tiktok or youtube.")
     low, high = DEFAULT_PACE[provider]
     limits = {"min_s": low, "max_s": high, "max_per_hour": DEFAULT_MAX_PER_HOUR, "max_per_day": DEFAULT_MAX_PER_DAY}
     block = ((rules or {}).get("pacing") or {}).get(provider) or {}
@@ -205,7 +209,7 @@ def pacing(provider, rules=None, use_env=True):
                 overrides[key] = "env"
     if limits["min_s"] > limits["max_s"]:
         raise ValueError(
-            f"Ritmo de {provider}: min_s não pode ser maior que max_s (GB_PACE_MIN_S/GB_PACE_MAX_S ou o bloco pacing em RULES.md)."
+            f"Pace for {provider}: min_s cannot be greater than max_s (GB_PACE_MIN_S/GB_PACE_MAX_S or the pacing block in RULES.md)."
         )
     if overrides:
         logs.event(log, logging.DEBUG, "pacing_override", provider=provider, **overrides)
@@ -248,14 +252,14 @@ def add(data, provider, urls, at=None):
     from .providers import resolve
 
     if provider not in PROVIDERS:
-        raise ValueError("Provedor da fila: use instagram, tiktok ou youtube.")
+        raise ValueError("Queue provider: use instagram, tiktok or youtube.")
     moment = _stamp(_at(at))
     known = {item["id"] for item in data["items"]}
     added, duplicates = [], []
     for url in urls:
         item = resolve(url)
         if item["provider"] != provider:
-            raise ValueError(f"URL pertence a {item['provider']}, não a {provider}: {item['source_url']}")
+            raise ValueError(f"URL belongs to {item['provider']}, not to {provider}: {item['source_url']}")
         if item["id"] in known:
             duplicates.append(item["id"])
             continue
@@ -399,12 +403,12 @@ def _open_cooldown(provider, state, moment, reason=None):
 
 def mark(data, item_id, status, reason=None, at=None):
     if status not in ("done", "failed", "skipped"):
-        raise ValueError("mark: use --done, --failed ou --skipped.")
+        raise ValueError("mark: use --done, --failed or --skipped.")
     item = next((i for i in data["items"] if i["id"] == item_id), None)
     if item is None:
-        raise ValueError(f"Item não está na fila: {item_id}")
+        raise ValueError(f"Item is not in the queue: {item_id}")
     if item["status"] in TERMINAL_STATUSES:
-        raise ValueError(f"Item {item_id} já está em estado final ({item['status']}); não é possível marcar novamente.")
+        raise ValueError(f"Item {item_id} is already in a final state ({item['status']}); it cannot be marked again.")
     old_status = item["status"]
     moment = _at(at)
     item["status"] = status
@@ -507,13 +511,13 @@ def hint(project, at=None):
     if not pending_providers or any(p["next_allowed_at"] is None for p in pending_providers):
         # A pending provider with no hold is free right now: don't make the caller wait
         # for the slowest blocked provider (that used to take the `max`).
-        when = "próximo permitido agora"
+        when = "next allowed now"
     else:
         soonest = min(p["next_allowed_at"] for p in pending_providers)
-        when = f"próximo permitido em {soonest}"
+        when = f"next allowed at {soonest}"
     line = (
-        f"Fila: {counts['pending']} pendente(s), {counts['active']} ativo(s), "
-        f"{counts['done']} concluído(s), {counts['failed']} com falha, {counts['skipped']} pulado(s); {when}."
+        f"Queue: {counts['pending']} pending, {counts['active']} active, "
+        f"{counts['done']} done, {counts['failed']} failed, {counts['skipped']} skipped; {when}."
     )
     return {"counts": counts, "providers": summary["providers"], "line": line}
 
@@ -522,20 +526,20 @@ def summary_line(result):
     """Human line for the CLI, chosen by the action that produced the result."""
     action = result.get("action")
     if action == "add":
-        return f"Enfileirei {len(result.get('added') or [])} URL(s); {len(result.get('duplicates') or [])} repetida(s); {result.get('pending')} pendente(s)."
+        return f"Queued {len(result.get('added') or [])} URL(s); {len(result.get('duplicates') or [])} duplicate(s); {result.get('pending')} pending."
     if action == "next":
         if result.get("item"):
-            return f"Próximo item: {result['item']['id']} ({result['item']['url']})."
+            return f"Next item: {result['item']['id']} ({result['item']['url']})."
         if result.get("reason") == "empty":
-            return "Fila vazia: nada pendente."
-        return f"Aguarde {result.get('wait_seconds')} s (motivo: {result.get('reason')}); retome em {result.get('resume_at')}."
+            return "Queue empty: nothing pending."
+        return f"Wait {result.get('wait_seconds')} s (reason: {result.get('reason')}); resume at {result.get('resume_at')}."
     if action == "mark":
         item = result.get("item") or {}
         cooldown = result.get("cooldown")
-        extra = f" Cooldown de {cooldown['seconds']} s até {cooldown['until']}." if cooldown else ""
-        return f"Marquei {item.get('id')} como {item.get('status')}.{extra}"
+        extra = f" Cooldown of {cooldown['seconds']} s until {cooldown['until']}." if cooldown else ""
+        return f"Marked {item.get('id')} as {item.get('status')}.{extra}"
     counts = result.get("counts") or {}
-    return f"Fila: {counts.get('pending', 0)} pendente(s), {counts.get('done', 0)} concluído(s), {counts.get('failed', 0)} com falha."
+    return f"Queue: {counts.get('pending', 0)} pending, {counts.get('done', 0)} done, {counts.get('failed', 0)} failed."
 
 
 def _mark_status(args):
@@ -543,7 +547,7 @@ def _mark_status(args):
     for flag in ("done", "failed", "skipped"):
         if getattr(args, flag, False):
             return flag
-    raise ValueError("queue mark: escolha --done, --failed ou --skipped.")
+    raise ValueError("queue mark: choose --done, --failed or --skipped.")
 
 
 def execute(args, rules=None):
@@ -553,9 +557,9 @@ def execute(args, rules=None):
     if action == "add":
         urls = [*(args.urls or []), *(args.url or [])]
         if not urls:
-            raise ValueError("queue add: informe ao menos uma URL.")
+            raise ValueError("queue add: give at least one URL.")
         if not args.provider:
-            raise ValueError("queue add: informe --provider instagram, tiktok ou youtube.")
+            raise ValueError("queue add: give --provider instagram, tiktok or youtube.")
         result = add(data, args.provider, urls)
         save(path, data)
     elif action == "next":

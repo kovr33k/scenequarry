@@ -176,7 +176,7 @@
       "description": "Separately acquired original linked to its locator; conditions are recorded context, not reuse permission. Selection times remain relative to this candidate's actual representation."
     },
     "delivery": {
-      "description": "Camada derivada escrita por `deliver`. `path` é relativo à RAIZ DO PROJETO (começa em `entrega/`), ao contrário de `output.path`, que é relativo a `brolls/`. `method` diz como o arquivo foi ligado ao original.",
+      "description": "Derived layer written by `deliver`. `path` is relative to the PROJECT ROOT (it starts at `entrega/`), unlike `output.path`, which is relative to `brolls/`. `method` says how the file was linked to the original.",
       "type": [
         "object",
         "null"

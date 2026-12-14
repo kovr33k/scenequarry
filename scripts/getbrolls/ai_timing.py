@@ -25,7 +25,9 @@ from .ai_state import (
 from .models import now
 
 VIDEO_TOOLS = ("reference_to_video", "image_to_video")
-RESOLUTIONS = ("480p", "720p")
+RESOLUTIONS = ("720p", "1080p")
+# Flow (Veo) clip lengths; longer narration intervals use a sequence of clips.
+FLOW_DURATIONS = (4, 6, 8)
 _SOUND = ("speech", "music", "atmosphere", "effects")
 _SHORT_INTERVAL_S = 8
 
@@ -116,17 +118,15 @@ def video_request(ledger, payload, nonce, *, paid=None):
         raise ValueError("The resolved interval is bound to a different still.")
     timing["still"] = {"id": version["id"], "sha256": version["sha256"]}
     model, tool = (paid["model"], "image_to_video") if paid else _freeze_native_choice(ledger, payload)
-    resolution = paid["resolution"] if paid else payload.get("resolution") or "480p"
+    resolution = paid["resolution"] if paid else payload.get("resolution") or "720p"
     if not paid and resolution not in RESOLUTIONS:
-        raise ValueError("Native video resolution is 480p or 720p. That is not native Full HD.")
+        raise ValueError("Flow video resolution is 720p or 1080p; measure the downloaded file before claiming Full HD.")
     sound = _sound(payload)
     interval = ready["timing"]
     length = float(interval["end_s"]) - float(interval["start_s"])
     if length <= 0:
         raise ValueError("The recorded interval is empty. Video was not submitted.")
-    requested = (
-        6 if length <= _SHORT_INTERVAL_S else 10 if tool == "image_to_video" else min(15, max(1, math.floor(length)))
-    )
+    requested = next((d for d in FLOW_DURATIONS if length <= d), FLOW_DURATIONS[-1])
     requested = paid["duration"] if paid else requested
     style = (ledger.data.get("ai") or {}).get("style") or {}
     style_prompt = (
@@ -143,7 +143,7 @@ def video_request(ledger, payload, nonce, *, paid=None):
         "beat": beat["id"],
         "inputs": beat["fingerprint"],
         "kind": "video",
-        "route": "openrouter" if paid else "grok-subscription",
+        "route": "openrouter" if paid else "flow-handoff",
         "model": model,
         "tool": tool,
         "resolution": resolution,
@@ -212,11 +212,11 @@ def explicit_native_video(raw):
     tool = raw.get("tool")
     if tool not in VIDEO_TOOLS:
         raise ValueError("Native video setup must name reference_to_video or image_to_video. No tool is guessed.")
-    if raw.get("route") not in (None, "grok-subscription"):
+    if raw.get("route") not in (None, "flow-handoff"):
         raise ValueError("Native video setup cannot switch to a paid API route.")
     if raw.get("capability") not in (None, "unverified"):
         raise ValueError("Native video capability is not established.")
-    return {"route": "grok-subscription", "model": model, "tool": tool, "capability": "unverified"}
+    return {"route": "flow-handoff", "model": model, "tool": tool, "capability": "unverified"}
 
 
 def recorded_native_video(ai):
@@ -233,20 +233,20 @@ def public_native_video(ai):
     setup = recorded_native_video(ai)
     if not setup:
         return {
-            "route": "grok-subscription",
+            "route": "flow-handoff",
             "model": None,
             "tool": None,
             "capability": "unverified",
             "message": (
-                "Native Grok video is unverified. Record the model and tool in the project plan. "
-                "No model was guessed and no paid route was selected."
+                "Video goes through a Google Flow handoff. Record the Flow model you will use and the tool in the "
+                "project plan. No model was guessed and no paid route was selected."
             ),
         }
     return {
         **setup,
         "message": (
-            "Grok OAuth video uses the exact approved first frame and saved narration interval. "
-            "Account access and quota are checked at launch. Unsupported models fail before submission; no API-key fallback."
+            "Launching prepares a Flow handoff folder with the exact approved first frame and the motion prompt. "
+            "Generate the clip in Flow, save the MP4 into the job inbox and run ai-resume; nothing is generated here."
         ),
     }
 
@@ -266,7 +266,7 @@ def _freeze_native_choice(ledger, payload):
         )
     ai = ledger.data.setdefault("ai", {})
     ai["native_video"] = {
-        "route": "grok-subscription",
+        "route": "flow-handoff",
         "model": model,
         "tool": tool,
         "capability": "unverified",

@@ -2,21 +2,21 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-11-12
+updated: 2026-12-12
 tags: [scenequarry]
 ---
 
-# Avisos de terceiros
+# Third-party notices
 
-O processo editorial, os utilitários Bash e o coletor Instagram fazem parte do **SceneQuarry**. O código da skill usa MIT conforme `LICENSE`; dependências externas mantêm suas próprias licenças.
+The editorial process, the Bash utilities and the Instagram collector are part of **SceneQuarry**. The skill's code uses MIT as in `LICENSE`; external dependencies keep their own licenses.
 
-A distribuição contém instruções, comandos, scripts customizados e interface própria. Não inclui bibliotecas, executáveis ou fontes tipográficas de terceiros; o HTML usa as fontes do sistema.
+The distribution contains instructions, commands, custom scripts and its own interface. It includes no third-party libraries, executables or typefaces; the HTML uses the system fonts.
 
-- Python e FFmpeg são dependências externas, não distribuídas com a skill. Suas licenças continuam aplicáveis às respectivas distribuições.
-- Nenhum vídeo, poster ou material de coleta real integra o repositório. Novas coletas retêm condições dos provedores e precisam de créditos/evidências no projeto.
+- Python and FFmpeg are external dependencies, not distributed with the skill. Their licenses keep applying to their respective distributions.
+- No video, poster or real collected material is part of the repository. New collections keep the providers' conditions and need credits/evidence in the project.
 
-- yt-dlp e EJS são dependências externas, instaladas pelo instalador via PyPI; licenças próprias.
+- yt-dlp and EJS are external dependencies, installed by the installer from PyPI; their own licenses apply.
 - curl-cffi, cffi and pycparser are external PyPI dependencies for yt-dlp's TikTok transport. Their own licenses and binary notices apply; no library or compiled binary is bundled in this repository.
-- Os utilitários Bash e o coletor Instagram são código próprio do projeto. Não são cópias das bibliotecas yt-dlp, Playwright ou FFmpeg.
-- Playwright/navegador, Node/Deno e curl são dependências externas, não incluídas como binários.
+- The Bash utilities and the Instagram collector are the project's own code. They are not copies of the yt-dlp, Playwright or FFmpeg libraries.
+- Playwright/browser, Node/Deno and curl are external dependencies, not included as binaries.
 - Optional graphics rendering uses Remotion 4.0.534, React 19.3.0 and IBM Plex Sans 5.3.0 (OFL-1.1 via `@fontsource/ibm-plex-sans`) installed under `scripts/graphics`; those packages and font files are not bundled in this repository. Selected local font bytes are copied into a private version input only after that optional install.

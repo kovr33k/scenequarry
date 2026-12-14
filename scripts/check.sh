@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Bateria local de qualidade correspondente ao job Windows checks; escolha o escopo conforme CONTRIBUTING.md.
-# Instale as ferramentas uma vez: python3 -m pip install -r requirements-dev.txt
+# Local quality battery matching the Windows checks job; choose the scope as described in CONTRIBUTING.md.
+# Install the tools once: python3 -m pip install -r requirements-dev.txt
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

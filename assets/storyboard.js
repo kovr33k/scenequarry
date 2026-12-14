@@ -1,14 +1,45 @@
 (() => {
+  // Beat board: "Review" on a beat's graphic or AI still jumps to its card in the boards below.
+  document.querySelectorAll("[data-graphics-open]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const cards = [...document.querySelectorAll(".graphics-card")];
+      const index = cards.findIndex((card) => card.dataset.occurrence === button.dataset.graphicsOpen);
+      const piece = document.querySelector("[data-graphics-piece]");
+      if (piece && index >= 0) {
+        piece.value = String(index);
+        piece.dispatchEvent(new Event("change"));
+      }
+      (cards[index] || document.querySelector(".graphics-board"))?.scrollIntoView({ block: "start" });
+    }),
+  );
+  // Beat graphics preview silently on hover; "Review" opens the full card with sound and versions.
+  document.querySelectorAll("video[data-hover-play]").forEach((video) => {
+    const tile = video.closest("figure") || video;
+    tile.addEventListener("pointerenter", () => video.play().catch(() => {}));
+    tile.addEventListener("pointerleave", () => video.pause());
+  });
+  document.querySelectorAll("[data-ai-open]").forEach((button) =>
+    button.addEventListener("click", () => document.querySelector(".ai-board")?.scrollIntoView({ block: "start" })),
+  );
   const templates = [...document.querySelectorAll("template[data-shot]")];
   const select = document.getElementById("select"),
     viewer = document.getElementById("viewer"),
     previousButton = document.getElementById("prev"),
-    nextButton = document.getElementById("next");
+    nextButton = document.getElementById("next"),
+    dialog = document.getElementById("shot-dialog");
   if (!templates.length) return;
+  dialog?.querySelector("[data-close-dialog]")?.addEventListener("click", () => dialog.close());
+  dialog?.addEventListener("close", () =>
+    dialog.querySelectorAll("video, audio").forEach((media) => media.pause()),
+  );
   // Open on the first frame that has a real preview (issue #16, finding 3).
   const firstPreview = templates.findIndex((t) => t.dataset.preview === "1");
   let index = firstPreview >= 0 ? firstPreview : 0,
     mode = "side";
+  // Inline icons: the page is one offline file, so there is no sprite or icon font.
+  const icon = (path) => '<svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="' + path + '" fill="currentColor"/></svg>';
+  const PLAY_LABEL = icon("M5 3.5v9l7.5-4.5z") + " Play clip",
+    STOP_LABEL = icon("M4 4h8v8H4z") + " Stop clip";
   function stop() {}
   function wire() {
     viewer.querySelectorAll("[data-gif]").forEach((button) =>
@@ -19,7 +50,7 @@
           : button.dataset.gif;
         button.setAttribute("aria-pressed", String(!playing));
         const label = button.querySelector("span");
-        if (label) label.textContent = playing ? "▶ Play clip" : "■ Stop GIF";
+        if (label) label.innerHTML = playing ? PLAY_LABEL : STOP_LABEL;
       }),
     );
   }
@@ -44,7 +75,7 @@
         img.src = button.dataset.gif;
         button.setAttribute("aria-pressed", "true");
         const label = button.querySelector("span");
-        if (label) label.textContent = "■ Stop GIF";
+        if (label) label.innerHTML = STOP_LABEL;
       });
     select.value = String(index);
     // Review remounts this same toolbar after replacing the viewer's children.
@@ -65,6 +96,7 @@
   function go(next) {
     index = Math.max(0, Math.min(templates.length - 1, next));
     render();
+    if (dialog && !dialog.open) dialog.showModal();
     window.dispatchEvent(new CustomEvent("getbrolls:navigate", { detail: { index } }));
   }
   window.getbrollsGo = go;
@@ -75,7 +107,7 @@
     (b) =>
       (b.onclick = () => {
         go(Number(b.dataset.index));
-        document.getElementById("viewer").scrollIntoView({ block: "start" });
+        if (!dialog) document.getElementById("viewer").scrollIntoView({ block: "start" });
         select.focus({ preventScroll: true });
       }),
   );
@@ -94,7 +126,8 @@
       /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) ||
       e.altKey ||
       e.ctrlKey ||
-      e.metaKey
+      e.metaKey ||
+      (dialog && !dialog.open)
     )
       return;
     if (e.key === "ArrowRight") {

@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, software, print-ui]
 
 # Um prompt rodando no Claude Code
 
-## Roteiro
+## Script
 
 Deixa eu te mostrar como eu trabalho hoje. Eu abro o terminal, chamo o Claude Code e escrevo o que eu quero em português mesmo. Aí ele começa a listar os arquivos, lê o projeto inteiro e vai me mostrando o que pretende mudar antes de mudar. Quando ele pede permissão pra rodar um comando, é ali que eu decido. No fim, ele roda os testes e me devolve o resultado na tela — e eu não digitei uma linha de código.
 
-## Gabarito
+## Answer key
 
 Categoria: produto/software com exigência de print de UI. Beats: 5.
 

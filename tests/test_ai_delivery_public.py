@@ -1,6 +1,5 @@
 """Reviewed AI media reaches the shared protected handoff through public actions."""
 
-import base64
 import hashlib
 import io
 import json
@@ -15,8 +14,11 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 import _isolation  # noqa: F401
+import _paths  # noqa: F401
 import test_ai_openrouter_public as paid_helpers
 from _media import skip_unless_ffmpeg
+
+from getbrolls.ledger import Ledger
 
 
 @skip_unless_ffmpeg
@@ -323,7 +325,7 @@ class AIDeliveryPublicTests(unittest.TestCase):
             status = media.call("status")
         self.assertEqual(original, manifest.read_bytes())
         self.assertEqual(1, status["ai"]["delivery"]["undelivered"])
-        self.assertIn("AI: 0 entregues, 1 pronto", status["summary"]["line"])
+        self.assertIn("AI: 0 delivered, 1 ready for deliver", status["summary"]["line"])
         self.assertEqual("deliver", status["summary"]["do"]["step"])
         entry = media.call("deliver")["ai"][0]
         status = media.call("status")
@@ -503,6 +505,16 @@ class AIDeliveryPublicTests(unittest.TestCase):
         from getbrolls.ai_state import version_signature
 
         media = self.media
+        # Reference-guided stills and exact revisions use the GPT subscription route (Codex fixture).
+        codex = {
+            "GETBROLLS_CODEX_APP_SERVER": str(Path(__file__).parent / "fixtures/ai_app_server.py"),
+            "GETBROLLS_AI_FIXTURE": "success",
+        }
+        self.enterContext(patch.dict(os.environ, codex))
+        media.env.update(codex)
+        ledger = Ledger(media.project)
+        ledger.data["ai"]["still_provider"] = {"route": "gpt-subscription", "model": None}
+        ledger.save("test-gpt-still-route")
         metadata = {
             "beat": "scarcity",
             "fingerprint": media.ai()["beats"]["scarcity"]["fingerprint"],
@@ -522,7 +534,6 @@ class AIDeliveryPublicTests(unittest.TestCase):
             ref = json.loads(response.read())["reference"]
         media.launch_native_still("delivery-guided")
         parent = media.still
-        media.responses = [{"data": [{"b64_json": base64.b64encode(media.image_bytes).decode()}]}]
         status, raw = media.http(
             "/__ai",
             {
@@ -546,7 +557,9 @@ class AIDeliveryPublicTests(unittest.TestCase):
         lineage = provenance["sources"][0]["still"]["lineage"]
         self.assertEqual([media.still["id"], parent["id"]], [item["version"] for item in lineage])
         self.assertIn("Darken the sky", lineage[0]["prompt"])
-        self.assertEqual(hashlib.sha256(media.image_bytes).hexdigest(), lineage[1]["provider_inputs"][0]["sent_sha256"])
+        # The GPT route sends an inspected derivative of the reference, recorded on the parent still.
+        self.assertEqual(ref["context_id"], lineage[1]["references"][0]["context_id"])
+        self.assertTrue(lineage[1]["references"][0]["derivative_sha256"])
         self.assertIn("Keep the red palette", json.dumps(lineage))
         self.assertFalse(any(path.suffix == ".png" for path in package.rglob("*")))
         self.assertTrue(ref["context_id"])

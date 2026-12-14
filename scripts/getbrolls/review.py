@@ -14,12 +14,12 @@ _log = logs.get(__name__.rsplit(".", 1)[-1])
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
-# Versão do esquema do JSON de decisões que o Storyboard exporta e que `import_review` aceita.
+# Schema version of the decisions JSON the Storyboard exports and `import_review` accepts.
 REVIEW_TEMPLATE_VERSION = 2
 
 
-# Campos da decisão que definem a época: chaves acrescentadas depois (canal, frase)
-# não podem invalidar um board já exportado.
+# Decision fields that define the epoch: keys added later (channel, sentence)
+# cannot invalidate an already exported board.
 EPOCH_FIELDS = ("status", "by", "at", "revision")
 
 
@@ -38,14 +38,35 @@ def review_epoch(candidate):
 
 
 def legacy_review_epoch(candidate):
-    """Época como a 2.3.x a calculava: o dicionário `approval` inteiro.
+    """Epoch as 2.3.x computed it: the whole `approval` dictionary.
 
-    Um board exportado antes da 2.4 traz esse valor; aceitá-lo na importação evita
-    descartar decisões humanas já tomadas só porque a fórmula mudou.
+    A board exported before 2.4 carries that value; accepting it on import avoids
+    discarding human decisions already made only because the formula changed.
     """
     return hashlib.sha256(
         json.dumps([candidate["approval"], candidate.get("review")], sort_keys=True).encode()
     ).hexdigest()
+
+
+def _one_primary_per_beat(changes, items, skip):
+    """Two primary clips for one beat is ambiguous: keep both decisions, drop both marks."""
+    updated = {c["id"]: c for c in changes}
+    marked = {}
+    for c in (updated.get(row["id"], row) for row in items):
+        if (c.get("review") or {}).get("primary"):
+            marked.setdefault(c.get("shot"), []).append(c)
+    for shot, clips in marked.items():
+        if len(clips) < 2:  # noqa: PLR2004 - one primary per beat is the rule itself
+            continue
+        for c in clips:
+            if c["id"] in updated:
+                c["review"].pop("primary", None)
+        skip(
+            shot,
+            "primary_conflict",
+            f"Beat {shot} had more than one primary clip; the decisions were kept and the primary "
+            "mark was dropped. Mark one clip as primary and save again.",
+        )
 
 
 def project_id(ledger):
@@ -90,9 +111,9 @@ def enhance(page, ledger, records):
     )
 
 
-# Nome que `serve.py::save_review` grava: carimbo do relógio, e um `-N` numérico
-# quando duas decisões caem no mesmo segundo. Sem sufixo == a primeira daquele
-# segundo (equivalente a `-0`), não a mais recente.
+# Name `serve.py::save_review` writes: a clock stamp, and a numeric `-N`
+# when two decisions fall in the same second. No suffix == the first of that
+# second (equivalent to `-0`), not the most recent.
 _REVIEW_FILENAME = re.compile(r"(?P<stamp>\d{8}-\d{6})(?:-(?P<suffix>\d+))?\.json")
 
 
@@ -104,13 +125,13 @@ def _review_sort_key(path):
 
 
 def latest_review_file(root):
-    """Decisão mais recente salva pela própria página em `brolls/reviews/`.
+    """The most recent decision saved by the page itself in `brolls/reviews/`.
 
-    O servidor local grava um arquivo por vez que a pessoa clica em “Salvar
-    decisões”; o mais novo é o que ela acabou de decidir. Em sistemas de arquivos
-    com mtime grosseiro, duas decisões do mesmo segundo empatam no horário — o
-    desempate usa o sufixo `-N` numérico do nome, não a ordem alfabética bruta
-    (onde `-1.json` viria antes de `.json`, escolhendo a decisão errada).
+    The local server writes one file each time the person clicks “Save
+    decisions”; the newest is what they just decided. On file systems
+    with a coarse mtime, two decisions in the same second tie on time — the
+    tie-break uses the name's numeric `-N` suffix, not the raw alphabetical order
+    (where `-1.json` would come before `.json`, choosing the wrong decision).
     """
     folder = Path(root) / "reviews"
     if not folder.is_dir():
@@ -130,23 +151,23 @@ def _import_review_result(review_state):
 
 def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915 - existing size; validates the saved decision file then applies it item by item
     if not by.strip():
-        raise ValueError('Diga quem revisou: acrescente --by "seu nome" ao comando.')
+        raise ValueError('Say who reviewed: add --by "your name" to the command.')
     file_source = "explicit" if file is not None else "latest"
     if file is None:
         found = latest_review_file(ledger.root)
         if found is None:
             raise ValueError(
-                "Não achei nenhuma decisão salva em "
+                "Found no saved decision in "
                 + str(Path(ledger.root) / "reviews")
-                + ". Abra o Storyboard (`serve --background`), clique em “Salvar "
-                "decisões” e rode este comando de novo — ou aponte o arquivo com --file."
+                + ". Open the Storyboard (`serve --background`), click “Save "
+                "decisions” and run this command again — or point to the file with --file."
             )
         file = found
     path = Path(file)
     if path.stat().st_size > 2000000:  # noqa: PLR2004 - 2 MB, matches the message below
         raise ValueError(
-            "Esse arquivo de escolhas passa de 2 MB — não parece ser o que a página "
-            "salvou. Confira se apontou para o scenequarry-review.json certo."
+            "This choices file is larger than 2 MB — it does not look like what the page "
+            "saved. Check that you pointed to the right scenequarry-review.json."
         )
     data = json.loads(path.read_text(encoding="utf-8"))
     # `type(...) is not int` keeps `True` (`== 1`) and a float like `2.0` (`== 2`)
@@ -159,33 +180,23 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
         or data.get("project") != project_id(ledger)
     ):
         raise ValueError(
-            "Esse arquivo de escolhas é de outra coleta. Abra a página desta pasta "
-            "com `review`, decida ali e salve de novo."
+            "This choices file belongs to another collection. Open this folder's page "
+            "with `review`, decide there and save again."
         )
     items = data.get("items")
     if "items" not in data or not isinstance(items, list):
-        raise ValueError(
-            "O arquivo de escolhas está vazio. Volte à página, decida os trechos e clique em “Salvar decisões”."
-        )
+        raise ValueError("The choices file is empty. Go back to the page, decide the clips and click “Save decisions”.")
     if "graphics" in data and not isinstance(data.get("graphics"), list):
-        raise ValueError(
-            "O arquivo de escolhas está vazio. Volte à página, decida os trechos e clique em “Salvar decisões”."
-        )
+        raise ValueError("The choices file is empty. Go back to the page, decide the clips and click “Save decisions”.")
     if "alignment" in data and not isinstance(data.get("alignment"), list):
-        raise ValueError(
-            "O arquivo de escolhas está vazio. Volte à página, decida os trechos e clique em “Salvar decisões”."
-        )
+        raise ValueError("The choices file is empty. Go back to the page, decide the clips and click “Save decisions”.")
     if "ai" in data and not isinstance(data.get("ai"), list):
-        raise ValueError(
-            "O arquivo de escolhas está vazio. Volte à página, decida os trechos e clique em “Salvar decisões”."
-        )
+        raise ValueError("The choices file is empty. Go back to the page, decide the clips and click “Save decisions”.")
     graphics_rows = data.get("graphics", [])
     alignment_rows = data.get("alignment", [])
     ai_rows = data.get("ai", [])
     if not items and not graphics_rows and not alignment_rows and not ai_rows:
-        raise ValueError(
-            "O arquivo de escolhas está vazio. Volte à página, decida os trechos e clique em “Salvar decisões”."
-        )
+        raise ValueError("The choices file is empty. Go back to the page, decide the clips and click “Save decisions”.")
     logs.event(
         _log,
         logging.INFO,
@@ -210,42 +221,42 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
     for item in items:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str):
             raise ValueError(
-                "Tem um trecho sem identificação no arquivo de decisões. Volte à "
-                "página, salve de novo e me passe o arquivo novo."
+                "There is a clip without identification in the decisions file. Go back to the "
+                "page, save again and pass me the new file."
             )
         if item["id"] in seen:
             raise ValueError(
-                "O trecho " + item["id"] + " aparece duas vezes no arquivo de decisões. "
-                "Volte à página e salve de novo, sem juntar arquivos."
+                "Clip " + item["id"] + " appears twice in the decisions file. "
+                "Go back to the page and save again, without merging files."
             )
         seen.add(item["id"])
         if "signature" not in item or "reviewEpoch" not in item:
-            # Falta a assinatura em si: o arquivo não veio do board desta coleta.
+            # The signature itself is missing: the file did not come from this collection's board.
             raise ValueError(
-                "O trecho " + item["id"] + " veio sem assinatura no arquivo de "
-                "decisões: ou alguma coisa mudou depois que você decidiu, ou o arquivo "
-                "não saiu desta página. Rode `review` de novo e salve as decisões da "
-                "página nova."
+                "Clip " + item["id"] + " came without a signature in the decisions "
+                "file: either something changed after you decided, or the file "
+                "did not come from this page. Run `review` again and save the decisions of the "
+                "new page."
             )
         current = working_index.get(item["id"])
         if current is None:
-            raise ValueError("Candidato não encontrado neste projeto.")
+            raise ValueError("Candidate not found in this project.")
         c = copy.deepcopy(current)
         if item.get("signature") != signature(c):
             skip(
                 c["id"],
                 "signature_mismatch",
-                "O trecho " + c["id"] + " mudou depois que você decidiu (intervalo ou "
-                "fonte). Rode `review` de novo e decida este de novo.",
+                "Clip " + c["id"] + " changed after you decided (range or "
+                "source). Run `review` again and decide this one again.",
             )
             continue
         if item.get("reviewEpoch") not in (review_epoch(c), legacy_review_epoch(c)):
             skip(
                 c["id"],
                 "stale_epoch",
-                "A decisão do trecho " + c["id"] + " é de uma versão anterior da "
-                "coleta: alguma coisa mudou depois que você decidiu. Nada se perdeu — "
-                "rode `review` de novo e confirme este trecho.",
+                "The decision on clip " + c["id"] + " is from an earlier version of the "
+                "collection: something changed after you decided. Nothing was lost — "
+                "run `review` again and confirm this clip.",
             )
             continue
         state = item.get("state")
@@ -255,8 +266,8 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
             skip(
                 c["id"],
                 "invalid_item",
-                "Decisão desconhecida no trecho " + c["id"] + ". Use a página do "
-                "Storyboard para decidir; não edite o arquivo de decisões à mão.",
+                "Unknown decision on clip " + c["id"] + ". Use the Storyboard "
+                "page to decide; do not edit the decisions file by hand.",
             )
             continue
         if (
@@ -268,16 +279,16 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
             skip(
                 c["id"],
                 "invalid_item",
-                "O comentário ou o link do trecho " + c["id"] + " está grande demais "
-                "(limite de 10 mil e 2 mil caracteres). Encurte e salve de novo.",
+                "The comment or the link on clip " + c["id"] + " is too large "
+                "(limit of 10 thousand and 2 thousand characters). Shorten it and save again.",
             )
             continue
         if state in ("changes", "alternative") and not comment.strip():
             skip(
                 c["id"],
                 "invalid_item",
-                "Faltou dizer o que mudar no trecho " + c["id"] + ". Abra a página, "
-                "escreva uma linha no pedido de ajuste e salve de novo.",
+                "Say what to change on clip " + c["id"] + ". Open the page, "
+                "write one line in the adjustment request and save again.",
             )
             continue
         if suggestion:
@@ -287,9 +298,9 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
                 skip(
                     c["id"],
                     "invalid_item",
-                    "O link que você colou no trecho " + c["id"] + " precisa ser um "
-                    "endereço https público, sem senha nem código de acesso. "
-                    "Corrija ou apague o link e salve de novo.",
+                    "The link you pasted on clip " + c["id"] + " has to be a "
+                    "public https address, without a password or access code. "
+                    "Fix or delete the link and save again.",
                 )
                 continue
         c["review"] = {
@@ -300,6 +311,9 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
             "at": now(),
             "signature": signature(c),
         }
+        # "Primary for this beat" only means something on an approved clip.
+        if item.get("primary") is True and state == "approved":
+            c["review"]["primary"] = True
         if state == "approved":
             from .rules import allowed
 
@@ -307,7 +321,7 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
                 skip(
                     c["id"],
                     "invalid_item",
-                    "Asset bloqueado pelas regras atuais do usuário: " + c["id"] + ".",
+                    "Asset blocked by the user's current rules: " + c["id"] + ".",
                 )
                 continue
             approve(c, by, "storyboard")
@@ -331,6 +345,7 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
             c["state"] = "awaiting_approval"
         item_log.append((c["id"], state))
         changes.append(c)
+    _one_primary_per_beat(changes, ledger.data["items"], skip)
     from .graphics import apply_alignment_review_import, apply_graphics_review_import
 
     graphics_working, graphics_applied, graphics_skipped, graphics_unchanged = apply_graphics_review_import(
@@ -368,9 +383,9 @@ def import_review(ledger, file, by, rules=None):  # noqa: C901, PLR0912, PLR0915
         and not ai_applied
         and not ai_unchanged
     ):
-        # Nada aplicado: o comando falha e diz, item a item, o que impediu cada um.
-        raise ValueError("Nenhuma decisão pôde ser importada. " + " ".join(entry["detail"] for entry in skipped))
-    # Só o que passou em toda a validação chega ao disco, num único registro.
+        # Nothing applied: the command fails and says, item by item, what stopped each one.
+        raise ValueError("No decision could be imported. " + " ".join(entry["detail"] for entry in skipped))
+    # Only what passed every validation reaches the disk, in a single record.
     previous_items = ledger.data["items"]
     had_graphics = "graphics" in ledger.data
     previous_graphics = ledger.data.get("graphics")

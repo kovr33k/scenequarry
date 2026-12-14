@@ -507,22 +507,23 @@ class GuidedLaunchTests(unittest.TestCase):
         self.assertEqual({}, self._ai()["jobs"])
         self.assertEqual(0, self._turn_count())
 
-        with self.assertRaisesRegex(ValueError, "native Grok image model is unverified"):
-            handle_generate(
-                self.project,
-                {"beat": "beat-1", "requestId": "grok-still", "route": "grok-subscription", "model": "fixture-model"},
-            )
-        self._mode("images")
-        with self.assertRaisesRegex(ValueError, "native Grok image model is unverified"):
+        with self.assertRaisesRegex(ValueError, "Grok route was removed"):
+            handle_generate(self.project, {"beat": "beat-1", "requestId": "grok-still", "route": "grok-subscription"})
+        with self.assertRaisesRegex(ValueError, "does not take a separate native model"):
             handle_generate(
                 self.project,
                 {
                     "beat": "beat-1",
-                    "requestId": "grok-cmp",
-                    "route": "grok-subscription",
+                    "requestId": "agy-still",
+                    "route": "antigravity-subscription",
                     "model": "fixture-model",
-                    "outputs": 3,
                 },
+            )
+        self._mode("images")
+        with self.assertRaisesRegex(ValueError, "Grok route was removed"):
+            handle_generate(
+                self.project,
+                {"beat": "beat-1", "requestId": "grok-cmp", "route": "grok-subscription", "outputs": 3},
             )
         with self.assertRaisesRegex(ValueError, "does not accept a paid API route"):
             handle_generate(

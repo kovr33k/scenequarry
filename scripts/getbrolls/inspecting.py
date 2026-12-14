@@ -1,18 +1,18 @@
-"""Ler o que a fonte já conta sobre si antes de pedir mídia: onde olhar, e por quê.
+"""Read what the source already tells about itself before requesting media: where to look, and why.
 
-Legendas, capítulos e os tempos escritos na descrição dizem, de graça, onde cada
-assunto acontece no vídeo. Aqui isso vira janelas candidatas pontuadas contra a
-frase do usuário — só biblioteca padrão, nada de rede e nada gravado.
+Captions, chapters and the times written in the description say, for free, where each
+subject happens in the video. Here that becomes candidate windows scored against the
+user's sentence — standard library only, no network and nothing written.
 """
 
 import re
 import unicodedata
 
-# Janela de legenda: junta falas vizinhas até esse tanto de segundos.
+# Caption window: joins neighbouring lines up to this many seconds.
 MAX_SUBTITLE_WINDOW_S = 12.0
-# Buraco máximo entre duas falas para elas contarem como a mesma janela.
+# Maximum gap between two lines for them to count as the same window.
 MAX_CUE_GAP_S = 1.5
-# Sem fim conhecido (capítulo aberto, tempo escrito na descrição), use isto.
+# With no known end (open chapter, time written in the description), use this.
 DEFAULT_WINDOW_S = 12.0
 MIN_LANGUAGE_MARKERS = 2
 
@@ -22,7 +22,7 @@ _CUE_RE = re.compile(
     r"(?P<end>(?:\d{1,3}:)?\d{1,2}:\d{2}[.,]\d{1,3})"
 )
 _TAG_RE = re.compile(r"<[^>]*>")
-# "00:10 chegada da poeira" / "1:05 — céu laranja": tempo no começo da linha.
+# "00:10 dust arrives" / "1:05 — orange sky": time at the start of the line.
 _DESCRIPTION_RE = re.compile(r"^\s*\[?((?:\d{1,3}:)?\d{1,2}:\d{2})\]?\s*[-–—:.)]?\s*(?P<text>.+?)\s*$")
 
 
@@ -36,7 +36,7 @@ def _seconds(stamp):
 
 
 def parse_vtt(text):
-    """Cues `{start_s, end_s, text}` de um WebVTT; lixo vira lista vazia, não exceção."""
+    """Cues `{start_s, end_s, text}` of a WebVTT; junk becomes an empty list, not an exception."""
     cues = []
     lines = (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
     index = 0
@@ -48,18 +48,18 @@ def parse_vtt(text):
         start = _seconds(match.group("start"))
         end = _seconds(match.group("end"))
         body = []
-        # Só a linha realmente vazia fecha o bloco: a legenda automática do YouTube
-        # abre e fecha os cues com uma linha de um espaço só, e tratá-la como fim de
-        # bloco engolia a primeira fala do vídeo inteiro.
+        # Only a truly empty line closes the block: YouTube's automatic captions
+        # open and close cues with a one-space line, and treating it as the end of the
+        # block swallowed the first line of the whole video.
         while index < len(lines) and lines[index] != "":
             body.append(_TAG_RE.sub("", lines[index]).strip())
             index += 1
         spoken = " ".join(part for part in body if part).strip()
         if start is None or end is None or end <= start or not spoken:
             continue
-        # Rolagem da legenda automática: o cue seguinte reabre com a linha anterior
-        # inteira e só então acrescenta a fala nova. Repetir isso encheria a janela
-        # das mesmas palavras e inflaria a nota de `score` sem o vídeo dizer nada a mais.
+        # Automatic caption roll-up: the next cue reopens with the whole previous line
+        # and only then adds the new line. Repeating that would fill the window
+        # with the same words and inflate the `score` without the video saying anything more.
         if cues:
             previous = cues[-1]["text"]
             if spoken == previous:
@@ -74,11 +74,11 @@ def parse_vtt(text):
     return cues
 
 
-# Cabeçalho opcional do WebVTT: `Language: pt-BR` logo depois do `WEBVTT`.
+# Optional WebVTT header: `Language: pt-BR` right after `WEBVTT`.
 _VTT_LANGUAGE_RE = re.compile(r"^\s*Language\s*:\s*([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)*)\s*$", re.MULTILINE)
 
-# Palavras curtas que só existem em um dos dois idiomas. Não é detector de idioma:
-# é o suficiente para perceber que a frase da pessoa e a legenda não se falam.
+# Short words that only exist in one of the two languages. It is not a language detector:
+# it is enough to notice that the person's sentence and the captions do not talk to each other.
 _PT_MARKERS = frozenset(
     [
         "de",
@@ -164,7 +164,7 @@ _EN_MARKERS = frozenset(
 
 
 def parse_vtt_language(text):
-    """Idioma declarado no cabeçalho `Language:` do WebVTT, ou None quando não há um."""
+    """Language declared in the WebVTT `Language:` header, or None when there is none."""
     match = _VTT_LANGUAGE_RE.search(str(text or "")[:2000])
     return match.group(1).replace("_", "-") if match else None
 
@@ -201,13 +201,13 @@ def guess_language(text):
 
 
 def source_language(probe):
-    """Idioma **falado** da fonte, nunca o de uma tradução automática.
+    """The **spoken** language of the source, never that of an automatic translation.
 
-    O YouTube gera faixas traduzidas sob demanda, e `pt` costuma aparecer na frente
-    numa fonte em inglês. Ler essa faixa invertia o aviso: a query correta, em
-    inglês, era acusada de estar fora do idioma da fonte. A ordem é a de confiança —
-    o que o yt-dlp marcou como original, a faixa `<code>-orig`, e só então a única
-    faixa que sobrou, que aí não tem com o que ser confundida.
+    YouTube generates translated tracks on demand, and `pt` often appears first
+    on an English source. Reading that track inverted the warning: the correct query, in
+    English, was accused of being outside the source's language. The order is one of trust —
+    what yt-dlp marked as original, the `<code>-orig` track, and only then the only
+    track left, which then has nothing to be confused with.
     """
     declared = base_language(probe.get("original_lang"))
     if declared:
@@ -220,17 +220,17 @@ def source_language(probe):
         if code.endswith("-orig"):
             return base_language(code[: -len("-orig")])
     bases = [base for base in (base_language(code) for code in listed) if base]
-    # Duas faixas sem nada dizendo qual é a fala: uma delas é tradução, e não dá para
-    # saber qual. Melhor não avisar nada do que avisar o contrário.
+    # Two tracks with nothing saying which is the speech: one of them is a translation, and there is
+    # no knowing which. Better to warn nothing than to warn the opposite.
     return bases[0] if len(set(bases)) == 1 and bases else None
 
 
 def language_mismatch(probe, query, language=None):
-    """(idioma da fonte, idioma da frase) quando os dois são conhecidos e diferentes.
+    """(source language, sentence language) when both are known and different.
 
-    Buscar uma fala em português dentro de uma legenda em inglês pontua zero em toda
-    janela, e o resultado parece "a fonte não fala disso" quando o problema é só o
-    idioma da consulta.
+    Searching for a Portuguese line inside English captions scores zero in every
+    window, and the result looks like "the source does not talk about this" when the problem is only the
+    query's language.
     """
     if not query:
         return None
@@ -265,7 +265,7 @@ def normalize_language(code):
 
 
 def score(query, text):
-    """Fração das palavras da frase do usuário que aparecem na janela (0 sem frase)."""
+    """Fraction of the user's sentence words that appear in the window (0 without a sentence)."""
     wanted = set(tokens(query))
     if not wanted:
         return 0.0
@@ -274,7 +274,7 @@ def score(query, text):
 
 
 def description_timestamps(description):
-    """Marcações `mm:ss` escritas na descrição, com o texto que as acompanha."""
+    """`mm:ss` markers written in the description, with the text that accompanies them."""
     marks = []
     for line in str(description or "").splitlines():
         match = _DESCRIPTION_RE.match(line)
@@ -304,11 +304,11 @@ def _subtitle_windows(cues):
 
 
 def candidate_windows(probe, query=None, max_windows=3, *, language=None):
-    """Trechos que valem olhar, do mais parecido com a frase para o menos.
+    """Clips worth looking at, from the most similar to the sentence to the least.
 
-    `probe` é o retorno de `social.probe_remote`. Sem frase, ninguém pontua: a ordem
-    passa a ser cronológica. Nada aqui inventa intervalo além da duração conhecida, e
-    janelas iguais em tempo e fonte (o mesmo trecho em dois idiomas) contam uma só vez.
+    `probe` is the return of `social.probe_remote`. Without a sentence, nobody scores: the order
+    becomes chronological. Nothing here invents a range beyond the known duration, and
+    windows equal in time and source (the same clip in two languages) count only once.
     """
     duration = probe.get("duration_s")
     raw = []
@@ -386,17 +386,17 @@ def candidate_windows(probe, query=None, max_windows=3, *, language=None):
     windows = list(unique.values())
     limit = max(1, int(max_windows or 1))
     if not windows:
-        # Nenhuma janela nomeada: devolver `[]` deixa o agente sem nada para olhar e
-        # empurra para o palpite. Um mapa grosseiro do vídeo é sempre melhor que nada.
+        # No named window: returning `[]` leaves the agent with nothing to look at and
+        # pushes toward a guess. A rough map of the video is always better than nothing.
         windows = fallback_windows(probe, limit)
     return windows[:limit]
 
 
 def fallback_windows(probe, max_windows=3):
-    """Mapa grosseiro do vídeo quando nada casou: capítulos, senão falas, senão o relógio.
+    """Rough map of the video when nothing matched: chapters, otherwise lines, otherwise the clock.
 
-    Sai sempre com `score: 0` e `source` preenchido, para ninguém confundir isto com
-    um trecho que a frase do usuário encontrou.
+    It always comes out with `score: 0` and `source` filled in, so nobody confuses this with
+    a clip the user's sentence found.
     """
     limit = max(1, int(max_windows or 1))
     duration = probe.get("duration_s")
@@ -410,7 +410,7 @@ def fallback_windows(probe, max_windows=3):
             {
                 "start_s": round(max(0.0, float(start)), 3),
                 "end_s": round(float(end if end is not None else float(start) + DEFAULT_WINDOW_S), 3),
-                "text": (chapter.get("title") or "").strip() or "Capítulo sem título",
+                "text": (chapter.get("title") or "").strip() or "Untitled chapter",
                 "source": "chapter",
                 "score": 0.0,
             }
@@ -437,8 +437,8 @@ def fallback_windows(probe, max_windows=3):
             for cue in _evenly(cues, limit)
         )
     if not out and duration:
-        # Sem capítulo e sem legenda só resta o relógio: pontos igualmente espaçados,
-        # para a pessoa ter por onde começar a varredura.
+        # Without chapters and without captions only the clock is left: evenly spaced points,
+        # for the person to have somewhere to start the sweep.
         total = float(duration)
         step = total / (limit + 1)
         for position in range(1, limit + 1):
@@ -456,7 +456,7 @@ def fallback_windows(probe, max_windows=3):
 
 
 def _evenly(items, count):
-    """`count` itens distribuídos ao longo da lista, sem repetir nem reordenar."""
+    """`count` items spread along the list, without repeating or reordering."""
     if not items:
         return []
     if len(items) <= count:

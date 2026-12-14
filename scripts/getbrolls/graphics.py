@@ -95,6 +95,8 @@ TIMELINE_TEMPLATE_FILES = (
 )
 ASSIGN_CLAIM_STATUSES = ("synthetic", "unverified_scenario")
 CLAIM_STATUSES = ("synthetic", "unverified_scenario", "sourced")
+SYNTHETIC_CLAIM_NOTE = "Synthetic draft value."
+UNVERIFIED_CLAIM_NOTE = "Unverified scenario claim; not researched or published as fact in this slice."
 SOURCED_CLAIM_NOTE = "Sourced from recorded evidence for this occurrence. Original narration is unchanged."
 KEEP_SCENARIO_NOTE = "Editor kept the original scenario; researched values are context, not proof the narration agrees."
 EFFECTS_STREAM_COUNT = 2
@@ -461,7 +463,10 @@ def _validate_occurrence_props(props):
 
 
 def _validate_clip_props(props):
+    from .graphics_screen_text import validate as validate_screen_text
+
     _validate_occurrence_props(props)
+    validate_screen_text(props)
     if not _bounded_prose(props.get("narration")):
         raise ValueError
     if props.get("timing_basis") not in ("estimated", "explicit"):
@@ -3606,7 +3611,7 @@ def _graphics_row_id(ctx, row):
             skipped,
             None,
             "invalid_item",
-            "Há uma decisão de graphics sem identificação. Nada desta linha foi aplicado.",
+            "There is a graphics decision without identification. Nothing in this row was applied.",
         )
         return None
     ident = row["id"]
@@ -3615,7 +3620,7 @@ def _graphics_row_id(ctx, row):
             skipped,
             ident,
             "invalid_item",
-            "A decisão de graphics " + ident + " aparece duas vezes no arquivo. Nada desta linha foi aplicado.",
+            "Graphics decision " + ident + " appears twice in the file. Nothing in this row was applied.",
         )
         return None
     ctx["seen"].add(ident)
@@ -3632,9 +3637,9 @@ def _graphics_row_version(ctx, row, ident):
             ctx["skipped"],
             ident,
             "stale_target",
-            "A versão de graphics "
+            "Graphics version "
             + str(version_id)
-            + " está ausente ou incompleta. O pedido permanece no contexto original e não foi retargetado.",
+            + " is missing or incomplete. The request stays in the original context and was not retargeted.",
         )
         return None
     if version.get("occurrence_id") != row.get("occurrence_id") or version.get("scene_id") != row.get("scene_id"):
@@ -3642,9 +3647,9 @@ def _graphics_row_version(ctx, row, ident):
             ctx["skipped"],
             ident,
             "wrong_target",
-            "A decisão de graphics "
+            "Graphics decision "
             + ident
-            + " não coincide com a occurrence/cena salva. Nada foi aplicado a outro alvo.",
+            + " does not match the saved occurrence/scene. Nothing was applied to another target.",
         )
         return None
     return version
@@ -3660,20 +3665,20 @@ def _graphics_row_comment(ctx, row, ident):
             skipped,
             ident,
             "invalid_item",
-            "Decisão desconhecida na versão "
+            "Unknown decision on version "
             + str(version_id)
-            + ". Use approved ou changes; rejected/alternative não se aplicam a graphics.",
+            + ". Use approved or changes; rejected/alternative do not apply to graphics.",
         )
         return None
     if not isinstance(comment, str) or len(comment) > MAX_TEXT:
-        _skip_row(skipped, ident, "invalid_item", "O comentário da versão " + str(version_id) + " está grande demais.")
+        _skip_row(skipped, ident, "invalid_item", "The comment on version " + str(version_id) + " is too large.")
         return None
     if state == "changes" and not comment.strip():
         _skip_row(
             skipped,
             ident,
             "invalid_item",
-            "Faltou dizer o que mudar na versão " + str(version_id) + ".",
+            "Say what to change on version " + str(version_id) + ".",
         )
         return None
     return state, comment
@@ -3690,9 +3695,9 @@ def _graphics_row_fresh(ctx, target):
             skipped,
             ident,
             "signature_mismatch",
-            "O conteúdo da versão "
+            "The content of version "
             + str(version_id)
-            + " mudou depois da decisão. Nada se perdeu; revise de novo esta versão.",
+            + " changed after the decision. Nothing was lost; review this version again.",
         )
         return False
     if row.get("reviewEpoch") != graphics_review_epoch(version):
@@ -3700,9 +3705,9 @@ def _graphics_row_fresh(ctx, target):
             skipped,
             ident,
             "stale_epoch",
-            "A decisão da versão "
+            "The decision on version "
             + str(version_id)
-            + " é de um estado anterior. Nada se perdeu; revise de novo esta versão.",
+            + " is from an earlier state. Nothing was lost; review this version again.",
         )
         return False
     intact, file_reasons = verify_version_integrity(ctx["root"], version)
@@ -3712,11 +3717,11 @@ def _graphics_row_fresh(ctx, target):
         skipped,
         ident,
         file_reasons[0] if file_reasons else "missing_declared_file",
-        "Arquivos congelados ou o preview de "
+        "Frozen files or the preview of "
         + str(version_id)
-        + " estão ausentes ou alterados ("
+        + " are missing or altered ("
         + ", ".join(file_reasons)
-        + "). O estado anterior foi preservado.",
+        + "). The previous state was preserved.",
     )
     return False
 
@@ -3726,12 +3731,12 @@ def _changes_scope(ctx, row, ident):
     if scope is None:
         scope = "scene"
     if scope not in ("scene", "shared"):
-        _skip_row(
-            ctx["skipped"], ident, "invalid_item", "Escopo de revisão inválido em " + ident + ". Use scene ou shared."
-        )
+        _skip_row(ctx["skipped"], ident, "invalid_item", "Invalid review scope in " + ident + ". Use scene or shared.")
         return None
     if scope == "shared" and row.get("scope") != "shared":
-        _skip_row(ctx["skipped"], ident, "invalid_item", "Escopo shared exige um valor explícito no arquivo exportado.")
+        _skip_row(
+            ctx["skipped"], ident, "invalid_item", "Shared scope requires an explicit value in the exported file."
+        )
         return None
     return scope
 
@@ -3761,9 +3766,9 @@ def _existing_request_action(existing, payload, ident, ctx):
             ctx["skipped"],
             ident,
             "request_conflict",
-            "O pedido "
+            "Request "
             + str(existing.get("id"))
-            + " já existe com outro texto, alvo ou escopo. Nada foi reaberto nem sobrescrito.",
+            + " already exists with another text, target or scope. Nothing was reopened or overwritten.",
         )
         return "done"
     reason = "already_processed" if existing.get("state") == "processed" else "already_saved"
@@ -3921,11 +3926,11 @@ def _apply_graphics_changes(ctx, target):
             ctx["skipped"],
             ident,
             "stale_target",
-            "O pedido da versão "
+            "The request on version "
             + str(version.get("id"))
-            + " permanece no alvo original, mas está stale ("
+            + " stays on the original target, but is stale ("
             + stale
-            + ") em relação à current_version ou ao assignment atual. Nada foi retargetado.",
+            + ") relative to the current_version or the current assignment. Nothing was retargeted.",
         )
 
 
@@ -3966,14 +3971,12 @@ def _resolve_graphics_row(ctx, row):
     if version is None:
         return None
     if row.get("project") not in (None, ctx["project_id"]) and row.get("project") != ctx["project_id"]:
-        _skip_row(ctx["skipped"], ident, "wrong_project", "A decisão de graphics " + ident + " é de outro projeto.")
+        _skip_row(ctx["skipped"], ident, "wrong_project", "Graphics decision " + ident + " is from another project.")
         return None
     try:
         content = graphics_content_sha256(version)
     except (TypeError, ValueError):
-        _skip_row(
-            ctx["skipped"], ident, "stale_target", "Não consegui calcular a assinatura de conteúdo de " + ident + "."
-        )
+        _skip_row(ctx["skipped"], ident, "stale_target", "Could not compute the content signature of " + ident + ".")
         return None
     parsed = _graphics_row_comment(ctx, row, ident)
     if parsed is None:
@@ -4028,7 +4031,7 @@ def apply_graphics_review_import(graphics, rows, *, project_id, root, by):
                 skipped,
                 ident,
                 "missing_graphics",
-                "Este arquivo traz decisões de graphics, mas o projeto não tem registros de graphics.",
+                "This file carries graphics decisions, but the project has no graphics records.",
             )
         return graphics, [], skipped, []
     working = copy.deepcopy(graphics)
@@ -4189,7 +4192,7 @@ def apply_alignment_review_import(graphics, rows, *, project_id, root, by, data=
             _skip_alignment_rows(
                 rows,
                 "missing_graphics",
-                "Este arquivo traz correções de alinhamento, mas o projeto não tem registros de graphics.",
+                "This file carries alignment corrections, but the project has no graphics records.",
             )
         )
         return graphics, applied, skipped, unchanged
@@ -4248,15 +4251,15 @@ def apply_alignment_review_import(graphics, rows, *, project_id, root, by, data=
 
 def _require_complete_version(graphics, occurrence_id, version_id, action):
     if not isinstance(graphics, dict):
-        raise ValueError("Este projeto não tem registros de graphics.")
+        raise ValueError("This project has no graphics records.")
     occ = (graphics.get("occurrences") or {}).get(occurrence_id)
     version = (graphics.get("versions") or {}).get(version_id)
     if not isinstance(occ, dict):
         raise ValueError("Unknown graphics occurrence. Register it with graphics-assign first.")
     if not isinstance(version, dict) or version.get("occurrence_id") != occurrence_id:
-        raise ValueError("Essa versão não pertence à occurrence informada. Nada foi aplicado a outro alvo.")
+        raise ValueError("That version does not belong to the given occurrence. Nothing was applied to another target.")
     if version.get("status") != "complete":
-        raise ValueError("Só uma versão completa pode receber " + action + ".")
+        raise ValueError("Only a complete version can receive " + action + ".")
     return occ, version
 
 
@@ -4273,14 +4276,14 @@ def approve_command(ledger, args):
     by = (getattr(args, "by", None) or "").strip()
     statement = getattr(args, "statement", None)
     if not by:
-        raise ValueError("Informe quem aprovou.")
+        raise ValueError("Say who approved.")
     if not isinstance(statement, str) or not statement.strip():
-        raise ValueError("Aprovação de graphics exige --statement com a frase exata dita pela pessoa.")
+        raise ValueError("Graphics approval requires --statement with the exact sentence the person said.")
     graphics = ledger.data.get("graphics")
-    occ, version = _require_complete_version(graphics, args.occurrence, args.version, "aprovação humana")
+    occ, version = _require_complete_version(graphics, args.occurrence, args.version, "human approval")
     intact, reasons = verify_version_integrity(ledger.root, version)
     if not intact:
-        raise ValueError("Recuso a aprovação: " + "; ".join(reasons) + ". O estado anterior foi preservado.")
+        raise ValueError("Approval refused: " + "; ".join(reasons) + ". The previous state was preserved.")
     content = graphics_content_sha256(version)
     project = _ledger_project_id(ledger)
     record = _approval_record(
@@ -4314,10 +4317,10 @@ def approve_command(ledger, args):
 
 def select_command(ledger, args):
     graphics = ledger.data.get("graphics")
-    occ, version = _require_complete_version(graphics, args.occurrence, args.version, "seleção")
+    occ, version = _require_complete_version(graphics, args.occurrence, args.version, "selection")
     intact, reasons = verify_version_integrity(ledger.root, version)
     if not intact:
-        raise ValueError("Recuso a seleção: " + "; ".join(reasons) + ". current_version não foi alterado.")
+        raise ValueError("Selection refused: " + "; ".join(reasons) + ". current_version was not changed.")
     previous = occ.get("current_version")
     occ["current_version"] = version["id"]
     ledger.save("graphics-select")
@@ -4338,7 +4341,7 @@ def _find_request(graphics, request_id):
     requests = graphics.setdefault("requests", [])
     found = next((item for item in requests if item.get("id") == request_id), None)
     if found is None:
-        raise ValueError("Pedido de revisão não encontrado: " + str(request_id))
+        raise ValueError("Revision request not found: " + str(request_id))
     return found
 
 
@@ -4346,14 +4349,14 @@ def _complete_result_version(graphics, found, version_id):
     versions = graphics.get("versions") if isinstance(graphics.get("versions"), dict) else {}
     result = versions.get(version_id)
     if not isinstance(result, dict) or result.get("status") != "complete":
-        raise ValueError("A versão resultante precisa existir e estar completa.")
+        raise ValueError("The resulting version must exist and be complete.")
     if result.get("occurrence_id") != found.get("occurrence_id"):
-        raise ValueError("A versão resultante não pertence à occurrence do pedido. Nada foi retargetado.")
+        raise ValueError("The resulting version does not belong to the request's occurrence. Nothing was retargeted.")
     if found.get("kind") == "authoring":
         if result.get("parent") is not None:
             raise ValueError("Initial authoring must complete against its initial version.")
     elif not _is_descendant(versions, version_id, found.get("reviewed_version")):
-        raise ValueError("A versão resultante precisa ser uma descendente completa distinta da versão revisada.")
+        raise ValueError("The resulting version must be a distinct complete descendant of the reviewed version.")
     from .graphics_references import context_matches
 
     if not context_matches(found, _as_dict(result.get("assignment"))):
@@ -4370,7 +4373,7 @@ def _mark_request_processed(found, processing):
         ):
             return True
         raise ValueError(
-            "Esse pedido já foi processado com outro resultado. O histórico foi preservado; não sobrescrevi o outcome."
+            "That request was already processed with another outcome. The history was preserved; I did not overwrite the outcome."
         )
     history = list(found.get("processing_history") or [])
     if previous:
@@ -4384,15 +4387,15 @@ def _mark_request_processed(found, processing):
 def request_complete_command(ledger, args):
     outcome = getattr(args, "outcome", None)
     if not isinstance(outcome, str) or not outcome.strip():
-        raise ValueError("Informe --outcome com o resultado real do processamento.")
+        raise ValueError("Give --outcome with the real processing outcome.")
     graphics = ledger.data.get("graphics")
     if not isinstance(graphics, dict):
-        raise ValueError("Este projeto não tem registros de graphics.")
+        raise ValueError("This project has no graphics records.")
     found = _find_request(graphics, args.request)
     result = _complete_result_version(graphics, found, args.version)
     intact, reasons = verify_version_integrity(ledger.root, result)
     if not intact:
-        raise ValueError("Recuso a conclusão: " + "; ".join(reasons) + ". O pedido permanece como estava.")
+        raise ValueError("Completion refused: " + "; ".join(reasons) + ". The request stays as it was.")
     processing = {"at": now(), "outcome": outcome.strip(), "resulting_version": args.version}
     idempotent = _mark_request_processed(found, processing)
     if not idempotent:
@@ -4471,6 +4474,18 @@ def _ensure_style(graphics, note=None):
     if current is not None:
         return next(item for item in graphics["style_revisions"] if item["revision"] == current)
     return _append_style(graphics, note=note)
+
+
+def _voice_window(ledger, args):
+    """--voice-beat fills explicit --start/--end from Voiceover's voice.json."""
+    beat = getattr(args, "voice_beat", None)
+    if not beat:
+        return
+    if args.timing != "explicit" or args.start is not None or args.end is not None:
+        raise ValueError("--voice-beat needs --timing explicit and replaces --start/--end; give one or the other.")
+    from .voice_timing import beat_window
+
+    args.start, args.end = beat_window(ledger.root.parent, beat, getattr(args, "voice", None))
 
 
 def _timing_from_args(args, fps):
@@ -4574,11 +4589,7 @@ def _occurrence_display_props(args):
     label = getattr(args, "label", None) or "Synthetic numeric draft"
     if not _bounded_text(value, 500) or not _bounded_text(unit, 500) or not _bounded_text(label, 500):
         raise ValueError("--value, --unit and --label must be non-empty editorial text without control characters.")
-    note = (
-        "Synthetic draft value."
-        if claim == "synthetic"
-        else "Unverified scenario claim; not researched or published as fact in this slice."
-    )
+    note = SYNTHETIC_CLAIM_NOTE if claim == "synthetic" else UNVERIFIED_CLAIM_NOTE
     return {
         "value": value,
         "unit": unit,
@@ -4649,6 +4660,7 @@ def assign_command(ledger, args):
             + previous["template"]
             + ". Use --replace-template to revise its composition while retaining earlier versions."
         )
+    _voice_window(ledger, args)
     timing = _timing_from_args(args, graphics["profile"]["fps"])
     occurrence = {
         "occurrence_id": occ_id,
@@ -5471,7 +5483,10 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
     style = copy.deepcopy(
         next(item for item in graphics["style_revisions"] if item["revision"] == occ["style_revision"])
     )
-    props = _clip_props(occ, graphics["profile"]["fps"])
+    from .graphics_screen_text import localize, screen_language
+
+    screen = screen_language(ledger.root.parent)
+    props = localize(_clip_props(occ, graphics["profile"]["fps"]), occ["template"], screen["language"])
     input_hashes = {rel: digest(path) for rel, path in ref_pairs}
     mapping = _input_mapping(ref_pairs, input_hashes)
     if "material_use" in occ:
@@ -5623,7 +5638,7 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
         )
         record["render_progress"] = {"phase": "rendered", "sha256": digest(staging)}
         ledger.save("graphics-render-verified")
-        return _publish_render_result(ledger, record, occ, info)
+        return {**_publish_render_result(ledger, record, occ, info), "screen_text": screen}
     except (OSError, shutil.Error) as exc:
         message = "Graphics freeze or publish failed: " + str(exc)
         _fail_version(record, occ, ledger, ValueError(message), staging)
@@ -6327,9 +6342,9 @@ def timing_resolve_command(ledger, args):
     statement = getattr(args, "statement", None)
     by = getattr(args, "by", None)
     if not isinstance(by, str) or not by.strip():
-        raise ValueError("Informe quem corrigiu o intervalo.")
+        raise ValueError("Say who corrected the range.")
     if not isinstance(statement, str) or not statement.strip():
-        raise ValueError("A correção exige --statement com a frase exata já recebida.")
+        raise ValueError("The correction requires --statement with the exact sentence already received.")
     profile = _as_dict(graphics.get("profile"))
     blockers = _alignment_identity_blockers(ledger.root, occ, ledger.data, profile)
     if blockers:
@@ -7026,8 +7041,8 @@ def _storyboard_passage(narration):
     return (
         '<details class="graphics-passage"><summary>'
         f'<span class="graphics-passage-preview graphics-original">{_esc(preview)}</span>'
-        '<span class="graphics-passage-expand">Читать целиком</span>'
-        '<span class="graphics-passage-collapse">Свернуть</span>'
+        '<span class="graphics-passage-expand">Read in full</span>'
+        '<span class="graphics-passage-collapse">Collapse</span>'
         "</summary>" + full + "</details>"
     )
 
@@ -7209,7 +7224,7 @@ def storyboard_section(ledger):  # noqa: PLR0915 - One ordered section preserves
         has_vo = isinstance(vo_ref, str) and vo_ref.startswith("previews/")
         parts.append(
             f'<h3 class="graphics-card-title">{_esc(title)}'
-            f'<span class="graphics-vo-status"{" hidden" if has_vo else ""}>Без озвучки</span></h3>'
+            f'<span class="graphics-vo-status"{" hidden" if has_vo else ""}>No voice-over</span></h3>'
         )
         parts.extend(_storyboard_version_tools(complete_versions, current_id))
         details = [f'<span class="timing-basis {_esc(basis)}"{" hidden" if not badge else ""}>{_esc(badge)}</span>']

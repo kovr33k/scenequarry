@@ -7,11 +7,11 @@ from .models import now, signature
 
 def remember(ledger, c, decision, reason, by):
     if not reason.strip() or not by.strip():
-        raise ValueError("Referência exige motivo e responsável.")
+        raise ValueError("A reference requires a reason and a responsible person.")
     if decision == "approved" and (
         c["approval"]["status"] != "approved" or c["approval"].get("signature") != signature(c)
     ):
-        raise ValueError("Aprove este insert antes de guardá-lo como referência positiva.")
+        raise ValueError("Approve this insert before keeping it as a positive reference.")
     path = ledger.root / "references.json"
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"items": []}
     entry = {

@@ -1,20 +1,20 @@
-"""Wrapper único para invocar `scripts/gb.py` como subprocesso nos testes.
+"""Single wrapper for invoking `scripts/gb.py` as a subprocess in the tests.
 
-Reúne o padrão hoje reimplementado em `test_brief.py`, `test_approve_chat.py`,
-`test_env_paths.py`, `test_init_rules_flags.py`, `test_library.py` e
-`test_permit_declaration.py`: monta `[sys.executable, CLI, *args]`, roda com
-`capture_output=True, text=True, encoding="utf-8"`, confere o código de saída
-e devolve o JSON — de `stdout` quando o código esperado é 0 (sucesso), de
-`stderr` para qualquer outro código (erro tratado pela CLI, que imprime JSON
-de erro lá).
+Gathers the pattern now reimplemented in `test_brief.py`, `test_approve_chat.py`,
+`test_env_paths.py`, `test_init_rules_flags.py`, `test_library.py` and
+`test_permit_declaration.py`: builds `[sys.executable, CLI, *args]`, runs it with
+`capture_output=True, text=True, encoding="utf-8"`, checks the exit code and
+returns the JSON: from `stdout` when the expected code is 0 (success), from
+`stderr` for any other code (an error handled by the CLI, which prints its error
+JSON there).
 
-`env` funde variáveis no ambiente herdado, como em `test_env_paths.py` e
-`test_library.py`. `project` é conveniência: quando informado, acrescenta
-`--project <project>` ao fim dos argumentos, para quem não quer repetir o par
-em toda chamada.
+`env` merges variables into the inherited environment, as in `test_env_paths.py` and
+`test_library.py`. `project` is a convenience: when given, it appends
+`--project <project>` to the arguments, for callers that do not want to repeat the
+pair on every call.
 
-Sem `--env-file` explícito, usa um arquivo vazio: o `.env` pessoal da fonte
-não pode alterar as expectativas dos testes.
+Without an explicit `--env-file` it uses an empty file: the source checkout's personal
+`.env` must not change what the tests expect.
 """
 
 import json
@@ -24,8 +24,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
 from _paths import CLI
 
 _EMPTY_ENV_DIR = tempfile.TemporaryDirectory(prefix="gb-test-env-")

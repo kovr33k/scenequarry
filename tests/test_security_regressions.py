@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import http
 from getbrolls.ledger import Ledger
@@ -48,7 +48,7 @@ class ReviewRegressionTests(unittest.TestCase):
             before = ledger.path.read_bytes()
             path = Path(folder) / "old.json"
             path.write_text(json.dumps(payload), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "mudou depois que você decidiu"):
+            with self.assertRaisesRegex(ValueError, "something changed after you decided"):
                 import_review(ledger, path, "Human")
             self.assertEqual(ledger.path.read_bytes(), before)
             self.assertEqual(ledger.get(c["id"])["approval"]["status"], "rejected")
@@ -65,7 +65,7 @@ class ReviewRegressionTests(unittest.TestCase):
             path = Path(folder) / "old.json"
             path.write_text(json.dumps(payload), encoding="utf-8")
             before = ledger.path.read_bytes()
-            with self.assertRaisesRegex(ValueError, "mudou depois que você decidiu"):
+            with self.assertRaisesRegex(ValueError, "something changed after you decided"):
                 import_review(ledger, path, "Human")
             self.assertEqual(ledger.path.read_bytes(), before)
             self.assertTrue(all(c["approval"]["status"] == "pending" for c in ledger.data["items"]))
@@ -81,7 +81,7 @@ class ReviewRegressionTests(unittest.TestCase):
             import_review(ledger, path, "First reviewer")
             self.assertEqual(ledger.get(c["id"])["approval"]["by"], "First reviewer")
             before = ledger.path.read_bytes()
-            with self.assertRaisesRegex(ValueError, "mudou depois que você decidiu"):
+            with self.assertRaisesRegex(ValueError, "something changed after you decided"):
                 import_review(ledger, path, "Second reviewer")
             self.assertEqual(ledger.path.read_bytes(), before)
             path.write_text(json.dumps(exported_review(ledger)), encoding="utf-8")
@@ -215,13 +215,13 @@ class NetworkRegressionTests(unittest.TestCase):
         with (
             patch.object(socket, "getaddrinfo", return_value=answers),
             patch.object(socket, "socket", side_effect=AssertionError("Unexpected network")),
-            self.assertRaisesRegex(http.ProviderError, "Destino de rede"),
+            self.assertRaisesRegex(http.ProviderError, "Network destination"),
         ):
             http.get_json("https://api.example/data")
 
     def test_redirects_are_not_followed(self):
         def request():
-            with self.assertRaisesRegex(http.ProviderError, "Redirecionamento"):
+            with self.assertRaisesRegex(http.ProviderError, "redirect not allowed"):
                 http.get_json("https://api.example/data")
 
         connections, _, _, _ = self.exercise(

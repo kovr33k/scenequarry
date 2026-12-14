@@ -334,7 +334,7 @@ class CatalogWorkflow(unittest.TestCase):
                 self.assertIsNone(prepared["media"]["duration_s"])
                 self.assertIsNone(prepared["media"]["fps"])
                 self.assertIn(original["narration"], storyboard(project))
-                with self.assertRaisesRegex(OperationError, "Aprovação humana ausente"):
+                with self.assertRaisesRegex(OperationError, "Human approval missing"):
                     call(project, "fetch", "--candidate", original["id"])
             self.assertEqual("pending", original["approval"]["status"])
             self.assertEqual("unknown", original["rights"]["status"])
@@ -400,7 +400,7 @@ class CatalogWorkflow(unittest.TestCase):
                     )
                     self.assertEqual(1, progress_row(project)["suitable_count"])
                     self.assertIn("Scenario narration", storyboard(project))
-                    with self.assertRaisesRegex(OperationError, "Aprovação humana ausente"):
+                    with self.assertRaisesRegex(OperationError, "Human approval missing"):
                         call(project, "fetch", "--candidate", ident)
                     stored = Ledger(project, recover=False).get(ident)
                     self.assertEqual("unknown", stored["rights"]["status"])

@@ -393,7 +393,7 @@ class ManifestItemSchemaVersionTests(unittest.TestCase):
 
             error = run_cli("status", project=tmp, expect=2)
             self.assertEqual("INVALID_DATA", error["error_code"])
-            self.assertIn("manifest.json inválido", error["error"])
+            self.assertIn("Invalid or incompatible manifest.json", error["error"])
             self.assertEqual(raw, path.read_text(encoding="utf-8"))
 
     def test_an_item_schema_version_of_true_or_a_float_is_refused(self):
@@ -411,7 +411,7 @@ class ManifestItemSchemaVersionTests(unittest.TestCase):
 
                 error = run_cli("status", project=tmp, expect=2)
                 self.assertEqual("INVALID_DATA", error["error_code"])
-                self.assertIn("manifest.json inválido", error["error"])
+                self.assertIn("Invalid or incompatible manifest.json", error["error"])
 
     def test_an_item_schema_version_of_the_real_int_1_still_loads(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -429,7 +429,7 @@ class ReviewTemplateVersionTypeConfusionTests(unittest.TestCase):
     """Item 5 (review side): `import_review` compared `templateVersion` with plain
     `!=`, so a float like `2.0` (`2.0 == 2`) silently passed as if it were the real
     int `REVIEW_TEMPLATE_VERSION`. Must mirror `validate_manifest`'s `type(...) is
-    int` strictness and still be refused with the usual "outra coleta" message."""
+    int` strictness and still be refused with the usual "another collection" message."""
 
     def _payload(self, ledger):
         page = Path(render(ledger)).read_text(encoding="utf-8")
@@ -449,7 +449,7 @@ class ReviewTemplateVersionTypeConfusionTests(unittest.TestCase):
             payload["templateVersion"] = 2.0
             path = _save_review(ledger, payload, "20260918-100000.json")
             error = run_cli("import-review", "--file", str(path), "--by", "Ana", project=tmp, expect=2)
-            self.assertIn("outra coleta", error["error"])
+            self.assertIn("another collection", error["error"])
 
     def test_a_boolean_template_version_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -462,7 +462,7 @@ class ReviewTemplateVersionTypeConfusionTests(unittest.TestCase):
             payload["templateVersion"] = True
             path = _save_review(ledger, payload, "20260918-100000.json")
             error = run_cli("import-review", "--file", str(path), "--by", "Ana", project=tmp, expect=2)
-            self.assertIn("outra coleta", error["error"])
+            self.assertIn("another collection", error["error"])
 
     def test_the_real_int_template_version_still_works(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -498,7 +498,7 @@ class PermitOnPendingCandidateTests(unittest.TestCase):
 
             refused = run_cli("fetch", *base, expect=2)
             self.assertEqual("INVALID_DATA", refused["error_code"])
-            self.assertIn("Aprovação humana ausente ou inválida", refused["message"])
+            self.assertIn("Human approval missing or invalid", refused["message"])
             self.assertIsNone(_item(root, cid)["output"]["path"])
 
 

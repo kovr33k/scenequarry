@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, software, print-ui]
 
 # A timeline do DaVinci Resolve
 
-## Roteiro
+## Script
 
 Todo editor que começa passa pela mesma dor: a timeline lotada. No DaVinci Resolve, a página Edit fica com dez, doze trilhas empilhadas, e você não acha mais nada. O truque é usar cor. Você seleciona os clipes de b-roll, joga uma cor só neles, e a timeline vira um mapa. Depois, na página Color, você vê na hora quais clipes ainda não foram tratados. É só organização, mas muda o tempo de trabalho.
 
-## Gabarito
+## Answer key
 
 Categoria: produto/software com exigência de print de UI. Beats: 4.
 

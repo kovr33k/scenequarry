@@ -1,4 +1,4 @@
-"""GB_CACHE_DIR (nome canônico) com fallback para GETBROLLS_CACHE_DIR (nome antigo, produção)."""
+"""GB_CACHE_DIR (canonical name) with a fallback to GETBROLLS_CACHE_DIR (old name, production)."""
 
 import os
 import tempfile
@@ -6,15 +6,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import config, http, media
 
 
 def clean_environ(**values):
-    """Environment dict sem GB_CACHE_DIR/GETBROLLS_CACHE_DIR, mais os valores dados."""
+    """Environment dict without GB_CACHE_DIR/GETBROLLS_CACHE_DIR, plus the given values."""
     return {
         **{k: v for k, v in os.environ.items() if k not in ("GB_CACHE_DIR", "GETBROLLS_CACHE_DIR")},
         **values,
@@ -56,7 +56,7 @@ class CacheRootPrecedenceTests(unittest.TestCase):
 
 
 class CacheRootConsumersTests(unittest.TestCase):
-    """media.py e http.py precisam ler o mesmo cache_root() em vez de duplicar a leitura."""
+    """media.py and http.py must read the same cache_root() instead of duplicating the lookup."""
 
     def test_media_cache_dir_honours_new_name(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, clean_environ(GB_CACHE_DIR=tmp), clear=True):
@@ -64,7 +64,7 @@ class CacheRootConsumersTests(unittest.TestCase):
 
     def test_http_get_json_writes_under_new_name(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, clean_environ(GB_CACHE_DIR=tmp), clear=True):
-            cache_path = http.get_json.__globals__["Path"]  # sanity: Path importado no módulo
+            cache_path = http.get_json.__globals__["Path"]  # sanity: Path imported in the module
             self.assertTrue(cache_path is Path)
             self.assertEqual(config.cache_root(), Path(tmp))
 

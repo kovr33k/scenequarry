@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import http, providers
 
@@ -112,8 +112,8 @@ class ProvidersTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["creator"]["name"], "Name")
         self.assertIsNone(rows[0]["rights"]["license_url"])
-        # Sem filtro, a foto do acervo também é candidato legítimo: era essa a rota
-        # que faltava para um beat de imagem estática.
+        # Without a filter, the archive's photo is a legitimate candidate too: that was the
+        # route missing for a still-image beat.
         self.assertEqual(2, len(providers.search("commons", "science", 3)))
 
     @patch.object(providers, "get_json")
@@ -144,7 +144,7 @@ class ProvidersTests(unittest.TestCase):
 
     @patch.object(providers, "get_json")
     def test_a_nasa_details_page_resolves_as_an_image_candidate(self, get):
-        """`search --provider nasa` existia e a página do item era recusada: sem rota."""
+        """`search --provider nasa` existed and the item's page was refused: no route."""
         get.side_effect = [
             {
                 "collection": {
@@ -179,7 +179,7 @@ class ProvidersTests(unittest.TestCase):
         self.assertEqual("https", item["acquisition"]["method"])
         self.assertTrue(item["media_url"].endswith(".jpg"))
         self.assertEqual("JSC", item["creator"]["name"])
-        # Nenhuma licença é inventada: continua "unknown" até alguém registrar `permit`.
+        # No license is invented: it stays "unknown" until someone records `permit`.
         self.assertEqual("unknown", item["rights"]["status"])
 
     @patch.object(providers, "get_json")
@@ -237,7 +237,7 @@ class ProvidersTests(unittest.TestCase):
     def test_missing_key_and_unsupported_search(self):
         with self.assertRaisesRegex(ValueError, "PEXELS_API_KEY"):
             providers.search("pexels", "science")
-        with self.assertRaisesRegex(ValueError, "indisponível"):
+        with self.assertRaisesRegex(ValueError, "unavailable"):
             providers.search("instagram", "science")
 
 
@@ -300,7 +300,7 @@ class HTTPTests(unittest.TestCase):
         builder.return_value.open.return_value.__enter__.return_value = response
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "clip.part"
-            with self.assertRaisesRegex(http.ProviderError, "limite"):
+            with self.assertRaisesRegex(http.ProviderError, "limit"):
                 http.download("https://example.org/video.mp4", target, max_bytes=4)
             self.assertFalse(target.exists())
 
@@ -357,7 +357,7 @@ COMMONS_FILE = {
 
 
 class CommonsFilePageTests(unittest.TestCase):
-    """Quem já tem o link do arquivo no Commons precisa conseguir registrá-lo."""
+    """Whoever already has the file's Commons link must be able to register it."""
 
     @patch.object(providers, "get_json", return_value=COMMONS_FILE)
     def test_a_file_page_becomes_an_image_candidate(self, fetched):
@@ -368,7 +368,7 @@ class CommonsFilePageTests(unittest.TestCase):
         self.assertEqual("NASA", item["creator"]["name"])
         self.assertEqual("Public domain", item["rights"]["license_name"])
         self.assertEqual("https://upload.wikimedia.org/apollo.jpg", item["media_url"])
-        # O underscore da URL vira espaço, como a API espera no `titles`.
+        # The URL's underscore becomes a space, as the API expects in `titles`.
         self.assertEqual("File:Apollo 11 Launch.jpg", fetched.call_args[0][1]["titles"])
 
     @patch.object(providers, "get_json", return_value=COMMONS_FILE)
@@ -384,7 +384,7 @@ class CommonsFilePageTests(unittest.TestCase):
     def test_a_missing_file_says_so_instead_of_registering_nothing(self, _fetched):
         with self.assertRaises(ValueError) as caught:
             providers.resolve("https://commons.wikimedia.org/wiki/File:Nao_existe.jpg")
-        self.assertIn("Commons não tem o arquivo", str(caught.exception))
+        self.assertIn("Commons has no file", str(caught.exception))
 
     def test_a_page_that_is_not_a_file_is_refused_with_the_right_shape(self):
         with self.assertRaises(ValueError) as caught:
@@ -397,7 +397,7 @@ class CommonsFilePageTests(unittest.TestCase):
         payload["query"]["pages"]["123"]["imageinfo"][0]["mime"] = "audio/ogg"
         with patch.object(providers, "get_json", return_value=payload), self.assertRaises(ValueError) as caught:
             providers.resolve("https://commons.wikimedia.org/wiki/File:Som.ogg")
-        self.assertIn("não é vídeo nem imagem", str(caught.exception))
+        self.assertIn("is neither video nor image", str(caught.exception))
 
 
 NASA_SEARCH = {
@@ -425,7 +425,7 @@ NASA_ASSETS = {
 
 
 class SearchMediaFlagTests(unittest.TestCase):
-    """`--media` abre a rota das fontes que publicam foto e vídeo no mesmo acervo."""
+    """`--media` opens the route of sources that publish photo and video in one archive."""
 
     def fetch(self, media_types):
         def fake(url, params=None, headers=None, cache_ttl=None):
@@ -449,7 +449,7 @@ class SearchMediaFlagTests(unittest.TestCase):
             items = providers.search("nasa", "SLS", 5, media="image")
         self.assertEqual(["image"], seen)
         self.assertEqual(["image"], [i["media"]["kind"] for i in items])
-        # O arquivo escolhido é a foto, não o mp4 do outro item.
+        # The chosen file is the photo, not the other item's mp4.
         self.assertTrue(items[0]["media_url"].endswith(".jpg"))
 
     def test_asking_for_video_only_keeps_the_clips(self):

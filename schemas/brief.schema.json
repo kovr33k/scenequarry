@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "SceneQuarry Brief v1",
-  "description": "Documental: a validação real é manual, em scripts/getbrolls/brief.py.",
+  "description": "Documentary only: the real validation is manual, in scripts/getbrolls/brief.py.",
   "type": "object",
   "required": ["version", "video", "rights", "defaults", "beats"],
   "properties": {

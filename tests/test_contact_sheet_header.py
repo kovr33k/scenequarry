@@ -1,8 +1,9 @@
-"""Cabeçalho do contact sheet: um título hostil não pode derrubar o banner.
+"""Contact sheet header: a hostile title must not bring the banner down.
 
-Executor r3 da rodada cega ficou com 1 de 5 folhas sem cabeçalho. O título dele
-tinha `%`: o `drawtext` lia o `textfile` com expansão ligada, tentava expandir um
-`%{...}` que não existe, e desistia do filtro — a folha saía, o cabeçalho não.
+Executor r3 of the blind round ended with 1 of 5 sheets without a header. Its title
+contained `%`: `drawtext` read the `textfile` with expansion on, tried to expand a
+`%{...}` that does not exist, and gave up on the filter. The sheet came out, the
+header did not.
 """
 
 import tempfile
@@ -11,20 +12,20 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import media
 
-# Dois-pontos separam opções do filtro, aspas simples delimitam valores e `%` abre
-# uma expansão: os três caracteres que já quebraram o banner.
+# Colons separate filter options, single quotes delimit values and `%` opens
+# an expansion: the three characters that have already broken the banner.
 HOSTILE = "NASA: “Artemis” 100% real — o 'foguete' às 10:30 \\ teste"
 
 
 class DrawtextEscapingTests(unittest.TestCase):
     def sheet_call(self, title):
-        """Roda `review_preview` com ffmpeg falso e devolve (filtro, texto do banner)."""
+        """Runs `review_preview` with a fake ffmpeg and returns (filter, banner text)."""
         seen: dict[str, Any] = {}
 
         def fake_run(args):
@@ -66,7 +67,7 @@ class DrawtextEscapingTests(unittest.TestCase):
     def test_the_banner_is_drawn_without_expansion(self):
         flt, _ = self.sheet_call(HOSTILE)
         self.assertIn("expansion=none", flt)
-        # O contador por célula continua expandindo: é ele que numera os quadros.
+        # The per-cell counter still expands: it is what numbers the frames.
         self.assertIn("%{eif", flt)
 
     def test_the_hostile_title_never_lands_inside_the_filter_string(self):
@@ -74,7 +75,7 @@ class DrawtextEscapingTests(unittest.TestCase):
         self.assertNotIn(HOSTILE, flt)
         self.assertNotIn("100% real", flt)
         self.assertNotIn("'foguete'", flt)
-        # Ele chega inteiro pelo arquivo, que é o caminho seguro.
+        # It arrives whole through the file, which is the safe path.
         self.assertIn(HOSTILE, banner)
         self.assertIn("[youtube:abc]", banner)
         self.assertIn("clip 0:00.0–0:02.0 of 1:35.0", banner)
@@ -84,7 +85,7 @@ class DrawtextEscapingTests(unittest.TestCase):
         self.assertNotIn("\x00", banner)
         first = banner.splitlines()[0]
         self.assertEqual("Linha um linha dois  tab", first)
-        # O id e o corte continuam numa linha só, abaixo do título.
+        # The id and the cut stay on a single line, below the title.
         self.assertEqual(2, len(banner.splitlines()))
 
     def test_a_plain_title_is_untouched(self):

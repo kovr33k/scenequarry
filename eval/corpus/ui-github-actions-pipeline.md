@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, software, print-ui]
 
 # O pipeline verde no GitHub Actions
 
-## Roteiro
+## Script
 
 Antigamente a gente descobria que quebrou o projeto quando o cliente ligava. Hoje é diferente: você sobe o código, abre o pull request e o GitHub Actions já começa a rodar sozinho. Aparece aquela bolinha amarela girando enquanto a matriz de testes roda em Mac, Linux e Windows ao mesmo tempo. Se um deles falhar, o log te mostra exatamente a linha que quebrou. E quando fica tudo verde, o botão de merge libera.
 
-## Gabarito
+## Answer key
 
 Categoria: produto/software com exigência de print de UI. Beats: 5.
 

@@ -9,11 +9,11 @@ tags: [scenequarry, eval, blind-tests, local, nicho, brasil]
 
 # O Galo da Madrugada no Recife
 
-## Roteiro
+## Script
 
 No sábado de carnaval, o Recife acorda cedo por um motivo só: o Galo da Madrugada. O bloco sai do bairro de São José e toma a ponte Duarte Coelho com um galo gigante de estrutura metálica, que já virou cartão-postal. Frevo tocando em cima de trio, sombrinha colorida pra todo lado, e uma multidão que o Guinness já registrou como uma das maiores do mundo. Quem é de fora acha que carnaval é só Rio e Salvador. Aí chega no Recife e entende.
 
-## Gabarito
+## Answer key
 
 Categoria: acontecimento local/nicho (brasileiro). Beats: 4.
 

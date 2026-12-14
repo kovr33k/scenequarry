@@ -91,7 +91,7 @@ class VerifyTamperTests(unittest.TestCase):
 
             error = run_cli("verify", project=root, expect=2)
             self.assertEqual(error["error_code"], "INVALID_DATA")
-            self.assertIn("Arquivo alterado após coleta", error["message"])
+            self.assertIn("File changed after collection", error["message"])
             self.assertIn(cid, error["message"])
 
             # A failed re-check clears the stale `verified: True` before raising, so a
@@ -112,7 +112,7 @@ class VerifyTamperTests(unittest.TestCase):
             self.assertEqual(error["error_code"], "INVALID_DATA")
             # A missing file fails inside ffprobe (probe() runs before the sha comparison),
             # so the message names the tool and the path, not the tamper wording.
-            self.assertNotIn("Arquivo alterado após coleta", error["message"])
+            self.assertNotIn("File changed after collection", error["message"])
             self.assertIn("ffprobe", error["message"])
             # Compare by file name: on Windows `tempfile` may hand out the 8.3 short form of the
             # folder while the tool reports the long one, so the full path text can differ.
@@ -163,7 +163,7 @@ class StaleApprovalTests(unittest.TestCase):
 
             refused = run_cli("fetch", *base, expect=2)
             self.assertEqual(refused["error_code"], "INVALID_DATA")
-            self.assertIn("Aprovação humana ausente ou inválida", refused["message"])
+            self.assertIn("Human approval missing or invalid", refused["message"])
             still_nothing = _item(root, cid)
             self.assertIsNone(still_nothing["output"]["path"])
 
@@ -196,7 +196,7 @@ class StaleApprovalTests(unittest.TestCase):
 
             refused = run_cli("fetch", *base, expect=2)
             self.assertEqual(refused["error_code"], "INVALID_DATA")
-            self.assertIn("Aprovação humana ausente ou inválida", refused["message"])
+            self.assertIn("Human approval missing or invalid", refused["message"])
 
 
 class FetchSizeCapTests(unittest.TestCase):
@@ -250,7 +250,7 @@ class FetchSizeCapTests(unittest.TestCase):
                 cli.main(["fetch", "--candidate", c["id"], "--project", str(root)])
 
             self.assertEqual(ctx.exception.payload["error_code"], "INVALID_DATA")
-            self.assertIn("excede limite de download", ctx.exception.payload["message"])
+            self.assertIn("exceeds the download limit", ctx.exception.payload["message"])
             self.assertIn("700.0 MB", ctx.exception.payload["message"])
 
             item = _item(root, c["id"])

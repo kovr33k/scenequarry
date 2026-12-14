@@ -1,13 +1,13 @@
-# Fim de linha estável: o checkout do Windows não pode transformar um script
-# de shell em CRLF (bash recusa) nem tirar o CRLF de um script do PowerShell.
+# Stable line endings: a Windows checkout must not turn a shell script
+# into CRLF (bash refuses it) nor strip the CRLF from a PowerShell script.
 * text=auto
 *.sh text eol=lf
 *.ps1 text eol=crlf
 *.cmd text eol=crlf
 
-# Defesa em profundidade: material de trabalho interno fica fora de qualquer
-# `git archive`, mesmo que um dia volte a ser versionado por engano. A defesa
-# principal continua sendo o teste-guarda, que impede esses caminhos no índice.
+# Defense in depth: internal working material stays out of any `git archive`,
+# even if one day it is versioned again by mistake. The main defense is still
+# the guard test, which keeps these paths out of the index.
 docs/superpowers/ export-ignore
 docs/discovery/ export-ignore
 .superpowers/ export-ignore

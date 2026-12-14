@@ -24,7 +24,7 @@ from getbrolls.models import candidate
 from getbrolls.runtime import OperationError, audited
 
 PHOTO_NOTE = "Photo search is not implemented for this catalog. Commons, NASA, and Archive.org accept --media image."
-VIDEO_NOTE = "APIs atuais pesquisam vídeos. Para imagem/notícia use importação local ou browser-plan."
+VIDEO_NOTE = "The current APIs search videos. For image/news use local import or browser-plan."
 STOCK_REASON = "Stock catalog result. Visual match is unconfirmed and this is not reuse permission."
 YOUTUBE_ID = "abcdefghijk"
 COMMONS_FILE = "https://upload.wikimedia.org/wikipedia/commons/fixture.jpg"
@@ -1102,7 +1102,7 @@ class CommonsContainerKind(unittest.TestCase):
             for title in ("File:Audio.ogg", "File:Notes.pdf", "File:Program.exe"):
                 with self.assertRaises(OperationError) as caught:
                     call(project, "resolve", "--url", "https://commons.wikimedia.org/wiki/" + title.replace(" ", "_"))
-                self.assertIn("não é vídeo nem imagem", str(caught.exception))
+                self.assertIn("is neither video nor image", str(caught.exception))
         props = [row.get("prop") for row in calls]
         self.assertEqual(["imageinfo", "videoinfo"], props[:2])
         self.assertIn("mediatype", calls[0]["iiprop"])
@@ -1211,7 +1211,7 @@ class ExistingCatalogPreview(unittest.TestCase):
                 with self.assertRaises(OperationError) as interval:
                     call(project, "preview", "--candidate", ident, "--start", "1", "--end", "2")
                 preview = call(project, "preview", "--candidate", ident, "--narration", NARRATION)
-            self.assertIn("Imagem estática", str(interval.exception))
+            self.assertIn("static image", str(interval.exception))
             stored = assert_decoded_still(self, project, preview, ident, COMMONS_FILE)
             self.assertEqual("File:Fixture.jpg", stored["title"])
             self.assertEqual(COMMONS_FILE, stored["commons"]["representations"][0]["url"])
@@ -1220,7 +1220,7 @@ class ExistingCatalogPreview(unittest.TestCase):
             self.assertIn("Script narration", html)
             with self.assertRaises(OperationError) as fetch:
                 call(project, "fetch", "--candidate", ident)
-            self.assertIn("Aprovação humana ausente", str(fetch.exception))
+            self.assertIn("Human approval missing", str(fetch.exception))
             self.assertEqual([], list((project / "brolls" / "clips").glob("*")))
 
     def test_pexels_video_preview_reaches_storyboard_and_stops_before_fetch(self):
@@ -1265,7 +1265,7 @@ class ExistingCatalogPreview(unittest.TestCase):
             self.assertIn(NARRATION, html)
             with self.assertRaises(OperationError) as fetch:
                 call(project, "fetch", "--candidate", ident)
-            self.assertIn("Aprovação humana ausente", str(fetch.exception))
+            self.assertIn("Human approval missing", str(fetch.exception))
             stored = Ledger(project).get(ident)
             self.assertEqual("pending", stored["approval"]["status"])
             self.assertNotEqual("permitted", stored["rights"]["status"])
@@ -1308,7 +1308,7 @@ class ExistingCatalogPreview(unittest.TestCase):
                 self.assertIn(NASA_MEDIUM, transport.urls)
                 self.assertEqual([], [url for url in transport.urls if " " in url])
                 self.assertIn(NASA_MEDIUM_SCRUBBED, cached_bodies(cache))
-            self.assertIn("Imagem estática", str(interval.exception))
+            self.assertIn("static image", str(interval.exception))
             stored = assert_decoded_still(self, project, preview, ident, NASA_MEDIUM)
             self.assertEqual(f"nasa:{NASA_ID}:shot:moon", ident)
             self.assertEqual(NASA_DETAILS, stored["source_url"])
@@ -1324,7 +1324,7 @@ class ExistingCatalogPreview(unittest.TestCase):
             self.assertIn("Script narration", html)
             with self.assertRaises(OperationError) as fetch:
                 call(project, "fetch", "--candidate", ident)
-            self.assertIn("Aprovação humana ausente", str(fetch.exception))
+            self.assertIn("Human approval missing", str(fetch.exception))
             self.assertEqual([], list((project / "brolls" / "clips").glob("*")))
 
     def test_ogg_video_preview_decodes_the_synthetic_file_and_keeps_the_original_mime(self):

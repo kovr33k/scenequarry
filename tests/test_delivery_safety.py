@@ -14,9 +14,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import delivery, runtime
 from getbrolls.ledger import Ledger
@@ -48,7 +48,7 @@ def fetched(source_id, title, shot=None, clip: str | None = "clips/x.mp4", sheet
 
 
 def project(tmp, items):
-    """Projeto sintético com os arquivos de `brolls/` realmente no disco."""
+    """Synthetic project with the `brolls/` files really on disk."""
     ledger = Ledger(tmp)
     stored = [ledger.add(c) for c in items]
     ledger.save_many("fixture", stored)
@@ -79,7 +79,7 @@ def _force_rmtree(path):
 
 
 def _symlinks_available(tmp):
-    """True quando este ambiente consegue mesmo criar um symlink (falha limpa senão)."""
+    """True when this environment can really create a symlink (a clean failure otherwise)."""
     probe_target = Path(tmp) / "probe-target"
     probe_target.write_bytes(b"x")
     probe_link = Path(tmp) / "probe-link"
@@ -92,7 +92,7 @@ def _symlinks_available(tmp):
 
 @unittest.skipIf(os.name == "nt", "Symlinks exigem privilégio extra no Windows nativo.")
 class SymlinkedDeliveryRoot(unittest.TestCase):
-    """Finding: `entrega/` como symlink deixava a varredura apagar arquivos de outra pasta."""
+    """Finding: `entrega/` as a symlink let the sweep delete files from another folder."""
 
     def test_deliver_refuses_when_entrega_itself_is_a_symlink(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -108,8 +108,8 @@ class SymlinkedDeliveryRoot(unittest.TestCase):
             try:
                 with self.assertRaises(ValueError) as caught:
                     delivery.build_delivery(tmp)
-                self.assertIn("link simbólico", str(caught.exception))
-                # Nada na pasta-alvo foi tocado: a recusa acontece antes de qualquer escrita.
+                self.assertIn("symbolic link", str(caught.exception))
+                # Nothing in the target folder was touched: the refusal happens before any write.
                 self.assertEqual(
                     {"ORIGEM.md", "arquivo-da-vitima.txt"},
                     {p.name for p in victim.iterdir()},
@@ -120,7 +120,7 @@ class SymlinkedDeliveryRoot(unittest.TestCase):
                 _force_rmtree(victim)
 
     def test_deliver_refuses_even_in_dry_run(self):
-        """Ensaio também recusa: só relatar já seguiria o link para fora do projeto."""
+        """The dry run refuses too: merely reporting would already follow the link out of the project."""
         with tempfile.TemporaryDirectory() as tmp:
             if not _symlinks_available(tmp):
                 self.skipTest("symlinks indisponíveis neste ambiente")
@@ -137,7 +137,7 @@ class SymlinkedDeliveryRoot(unittest.TestCase):
                 _force_rmtree(victim)
 
     def test_sweep_never_deletes_through_a_symlinked_beat_directory(self):
-        """Mesmo sem `entrega/` em si ser link, uma pasta de beat virada link não confina."""
+        """Even when `entrega/` itself is not a link, a beat folder turned into one is not confined."""
         with tempfile.TemporaryDirectory() as tmp:
             if not _symlinks_available(tmp):
                 self.skipTest("symlinks indisponíveis neste ambiente")
@@ -149,8 +149,8 @@ class SymlinkedDeliveryRoot(unittest.TestCase):
             beat_link = root / "01-abertura-alvo"
             beat_link.symlink_to(victim, target_is_directory=True)
             try:
-                # `01-abertura-alvo` não está mais no plano (`expected` vazio): sem a
-                # confinação, `_sweep` apagaria `ORIGEM.md` dentro do alvo do link.
+                # `01-abertura-alvo` is no longer in the plan (`expected` is empty): without the
+                # confinement, `_sweep` would delete `ORIGEM.md` inside the link's target.
                 removed, _kept = delivery._sweep(root, expected=set(), dry_run=False, owned=(), brolls_root=None)
                 self.assertEqual([], removed)
                 self.assertTrue((victim / "ORIGEM.md").is_file())
@@ -210,7 +210,7 @@ class SymlinkedDeliveryRoot(unittest.TestCase):
 
 @unittest.skipIf(os.name == "nt", "Symlinks exigem privilégio extra no Windows nativo.")
 class ForeignSymlinksSurviveSweep(unittest.TestCase):
-    """Finding: qualquer symlink em `entrega/` era tratado como órfão do gerador."""
+    """Finding: any symlink in `entrega/` was treated as an orphan of the generator."""
 
     def test_a_symlink_the_user_made_to_something_outside_brolls_is_kept(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -221,8 +221,8 @@ class ForeignSymlinksSurviveSweep(unittest.TestCase):
             beat_dir = next(p for p in (Path(tmp) / "entrega").iterdir() if p.is_dir() and p.name != delivery.NO_BEAT)
             outside = Path(tmp) / "minha-mídia-pessoal.mp4"
             outside.write_bytes(b"nao e do scenequarry")
-            # Nome que bate com o padrão de mídia do beat (`<pasta>-2.<ext>`), mas o alvo
-            # não fica dentro de `brolls/`: continua sendo um link da pessoa.
+            # A name that matches the beat's media pattern (`<folder>-2.<ext>`), but whose target
+            # is not inside `brolls/`: it is still the person's own link.
             user_link = beat_dir / f"{beat_dir.name}-2.mp4"
             user_link.symlink_to(outside)
             report = delivery.build_delivery(tmp)
@@ -231,7 +231,7 @@ class ForeignSymlinksSurviveSweep(unittest.TestCase):
             self.assertTrue(outside.is_file())
 
     def test_a_symlink_the_generator_would_make_into_brolls_is_still_swept_as_orphan(self):
-        """Continua podando o que é seu: link para dentro de `brolls/` some quando vira órfão."""
+        """Still prunes what is its own: a link into `brolls/` goes away when it becomes an orphan."""
         with tempfile.TemporaryDirectory() as tmp:
             if not _symlinks_available(tmp):
                 self.skipTest("symlinks indisponíveis neste ambiente")
@@ -241,7 +241,7 @@ class ForeignSymlinksSurviveSweep(unittest.TestCase):
             inside_brolls = ledger.root / "clips" / "x.mp4"
             generator_like_link = beat_dir / f"{beat_dir.name}-2.mp4"
             generator_like_link.symlink_to(inside_brolls)
-            # Renomear o beat torna a pasta inteira órfã na próxima rodada.
+            # Renaming the beat orphans the whole folder on the next run.
             ledger.data["items"][0]["shot"] = "fechamento"
             ledger.save_many("fixture", ledger.data["items"])
             delivery.build_delivery(tmp)
@@ -249,11 +249,11 @@ class ForeignSymlinksSurviveSweep(unittest.TestCase):
 
 
 class ComparisonIOFailureIsNotAnEditClaim(unittest.TestCase):
-    """Finding: um `OSError` ao comparar virava "parece edição sua"."""
+    """Finding: an `OSError` while comparing became "it looks like your edit"."""
 
     def test_link_or_copy_reports_the_os_error_instead_of_blaming_an_edit(self):
         """Wiring test: `link_or_copy` must translate `_CompareError` into an IO message,
-        never into the "parece edição sua" content-mismatch message."""
+        never into the "it looks like your edit" content-mismatch message."""
         from unittest.mock import patch
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -266,7 +266,7 @@ class ComparisonIOFailureIsNotAnEditClaim(unittest.TestCase):
             with patch.object(delivery, "_same_file", side_effect=broken), self.assertRaises(ValueError) as caught:
                 delivery.link_or_copy(src, dest)
             message = str(caught.exception)
-            self.assertNotIn("parece edição sua", message)
+            self.assertNotIn("it looks like your edit", message)
             self.assertIn(str(dest), message)
             self.assertIn("Permission denied", message)
 
@@ -288,7 +288,7 @@ class ComparisonIOFailureIsNotAnEditClaim(unittest.TestCase):
 
 
 class FreezeFailureIsSurfacedAsAWarning(unittest.TestCase):
-    """Finding: `_freeze` engolia `OSError`, deixando a promessa de somente-leitura falsa."""
+    """Finding: `_freeze` swallowed `OSError`, leaving the read-only promise false."""
 
     def test_a_chmod_failure_records_a_warning_instead_of_vanishing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -325,7 +325,7 @@ class FreezeFailureIsSurfacedAsAWarning(unittest.TestCase):
 
 
 class UnverifiedAndRejectedItemsAreNeverDelivered(unittest.TestCase):
-    """Finding: `_plan` entregava por `output.path` sozinho, sem olhar integridade/aprovação."""
+    """Finding: `_plan` delivered by `output.path` alone, without checking integrity or approval."""
 
     def test_an_item_with_verified_explicitly_false_is_skipped_with_a_reason(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -337,11 +337,11 @@ class UnverifiedAndRejectedItemsAreNeverDelivered(unittest.TestCase):
             self.assertEqual(1, len(report["skipped"]))
             self.assertEqual(bad["id"], report["skipped"][0]["id"])
             self.assertTrue(report["skipped"][0]["reason"])
-            # Não fica em `entrega/`: nada de pasta de beat, nada de mídia gravada.
+            # Not in `entrega/`: no beat folder, no media written.
             self.assertFalse(any((Path(tmp) / "entrega").rglob("*.mp4")))
 
     def test_a_rejected_item_is_skipped_even_if_output_still_has_a_path(self):
-        """Defesa extra: mesmo que `reject` ainda não tenha limpado `output`, `_plan` recusa."""
+        """Extra defense: even if `reject` has not cleared `output` yet, `_plan` refuses."""
         with tempfile.TemporaryDirectory() as tmp:
             bad = fetched("a", "Palco", shot="abertura")
             bad["approval"]["status"] = "rejected"
@@ -388,7 +388,7 @@ class UnverifiedAndRejectedItemsAreNeverDelivered(unittest.TestCase):
             self.assertEqual(1, sum(len(g["items"]) for g in groups))
 
     def test_a_freshly_fetched_clip_with_no_shot_still_delivers_as_an_orphan(self):
-        """`fetch` grava `verified: True`; a checagem não pode excluir clipes recém-buscados."""
+        """`fetch` writes `verified: True`; the check must not exclude freshly fetched clips."""
         with tempfile.TemporaryDirectory() as tmp:
             fresh = fetched("a", "Sem beat")
             project(tmp, [fresh])

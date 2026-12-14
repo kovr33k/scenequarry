@@ -1,5 +1,5 @@
-# Bateria local de qualidade correspondente ao job Windows checks; escolha o escopo conforme CONTRIBUTING.md.
-# Instale as ferramentas uma vez: python -m pip install -r requirements-dev.txt
+# Local quality battery matching the Windows checks job; choose the scope as described in CONTRIBUTING.md.
+# Install the tools once: python -m pip install -r requirements-dev.txt
 #requires -Version 5.1
 $ErrorActionPreference = 'Stop'
 

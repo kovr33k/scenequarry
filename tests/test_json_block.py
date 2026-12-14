@@ -1,42 +1,39 @@
-"""Pino de caracterização de `read_json_block` e dos dois chamadores que ele substitui.
+"""Characterization pin for `read_json_block` and the two callers it replaces.
 
-`getbrolls.brief.load_brief` e `getbrolls.rules.read_rules_block` compartilham a mesma
-extração de "exatamente um bloco ```json", mas com textos de erro diferentes. Este
-teste fixa tipo de exceção + mensagem, caractere a caractere, para os dois chamadores
-nos três modos de falha (nenhum bloco, JSON inválido, e — só em `rules` — bloco que não
-é objeto) e para o caminho de sucesso, para garantir que a extração do helper
-compartilhado não mudou nenhum comportamento observável.
+`getbrolls.brief.load_brief` and `getbrolls.rules.read_rules_block` share the same
+extraction of "exactly one ```json block", but with different error texts. This
+test pins exception type + message, character by character, for both callers in the
+three failure modes (no block, invalid JSON and, only in `rules`, a block that is not
+an object) and for the success path, to guarantee that extracting the shared helper
+changed no observable behavior.
 """
 
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: sets GB_HOME)
+from _paths import ROOT  # noqa: F401  (import side effect: adds scripts/ to sys.path)
 
 from getbrolls import brief as brief_module
 from getbrolls import rules as rules_module
 
 BRIEF_MISSING = (
-    "O BRIEF.md precisa de exatamente um bloco ```json — apague os blocos extras "
-    "ou rode `init-brief` numa pasta limpa para começar de um modelo."
+    "BRIEF.md needs exactly one ```json block — delete the extra blocks "
+    "or run `init-brief` in a clean folder to start from a template."
 )
 BRIEF_SYNTAX = (
-    "O bloco json do BRIEF.md está com erro de digitação (vírgula ou aspas "
-    "sobrando). Conserte essa linha e rode `brief --validate` de novo."
+    "The BRIEF.md json block has a typo (a stray comma or quote). Fix that line and run `brief --validate` again."
 )
 RULES_MISSING = (
-    "O RULES.md precisa de exatamente um bloco ```json — apague os blocos "
-    "extras ou rode `init-rules --force` para gerar um arquivo limpo."
+    "RULES.md needs exactly one ```json block — delete the extra "
+    "blocks or run `init-rules --force` to generate a clean file."
 )
 RULES_SYNTAX = (
-    "O bloco json do RULES.md está com erro de digitação (vírgula ou aspas "
-    "sobrando). Rode `init-rules --force` para gerar um arquivo limpo."
+    "The RULES.md json block has a typo (a stray comma or quote). Run `init-rules --force` to generate a clean file."
 )
 RULES_NOT_OBJECT = (
-    "O bloco json do RULES.md tem que ser um objeto entre chaves. Rode "
-    "`init-rules --force` para gerar um arquivo limpo."
+    "The RULES.md json block has to be an object in braces. Run `init-rules --force` to generate a clean file."
 )
 
 
@@ -48,7 +45,7 @@ def write(path, text):
 
 
 class LoadBriefJsonBlockTests(unittest.TestCase):
-    """`getbrolls.brief.load_brief`, isolado da checagem de existência do arquivo."""
+    """`getbrolls.brief.load_brief`, isolated from the file existence check."""
 
     def setUp(self):
         import tempfile
@@ -58,8 +55,8 @@ class LoadBriefJsonBlockTests(unittest.TestCase):
         self.path = Path(self.tmp.name) / "BRIEF.md"
 
     def _load(self):
-        # load_brief() lê `brief_path(project)`; usamos GB_BRIEF_FILE para apontar
-        # direto ao arquivo do teste sem depender do layout de projeto.
+        # load_brief() reads `brief_path(project)`; GB_BRIEF_FILE points straight
+        # at the test's file without depending on the project layout.
         import os
 
         old = os.environ.get("GB_BRIEF_FILE")
@@ -99,7 +96,7 @@ class LoadBriefJsonBlockTests(unittest.TestCase):
 
 
 class ReadRulesBlockTests(unittest.TestCase):
-    """`getbrolls.rules.read_rules_block` recebe o path direto, sem passos extras."""
+    """`getbrolls.rules.read_rules_block` takes the path directly, with no extra steps."""
 
     def setUp(self):
         import tempfile

@@ -2,20 +2,20 @@
 type: brief
 status: template
 created: 2026-09-17
-updated: 2026-11-12
+updated: 2026-12-12
 tags: [scenequarry, brief, intake]
 ---
 
-# Brief do vídeo
+# Video brief
 
-Copie para o projeto com `gb.py init-brief --project ./video-01`, ou deixe o agente preencher pela entrevista de `/scenequarry-brief`. Edite só o bloco JSON abaixo: ele é lido pelo CLI, sem executar código. O `RULES.md` guarda as suas regras permanentes; este arquivo guarda **este** vídeo. Depois de editar, rode `gb.py brief --validate --project ...`.
+Copy it to the project with `gb.py init-brief --project ./video-01`, or let the agent fill it in through the `/scenequarry-brief` interview. Edit only the JSON block below: the CLI reads it without running code. `RULES.md` keeps your permanent rules; this file keeps **this** video. After editing, run `gb.py brief --validate --project ...`.
 
 ```json
 {
   "version": 1,
   "video": {
-    "title": "Troque pelo nome real do vídeo",
-    "objective": "O que este vídeo precisa provar para quem assiste",
+    "title": "Replace with the video's real name",
+    "objective": "What this video needs to prove to the viewer",
     "audience": null,
     "delivery": {
       "format": "native",
@@ -36,9 +36,9 @@ Copie para o projeto com `gb.py init-brief --project ./video-01`, ou deixe o age
   },
   "beats": [
     {
-      "id": "abertura",
-      "narration": "Cole aqui a fala exata deste trecho, ou deixe null.",
-      "target": "O que precisa aparecer na tela neste trecho",
+      "id": "opening",
+      "narration": "Paste the exact narration of this passage here, or leave null.",
+      "target": "What needs to appear on screen in this passage",
       "queries": [],
       "notes": null,
       "blocked_reason": null
@@ -47,28 +47,28 @@ Copie para o projeto com `gb.py init-brief --project ./video-01`, ou deixe o age
 }
 ```
 
-## O que você decide
+## What you decide
 
-- `video.title` e `video.objective`: obrigatórios. São a primeira pergunta da entrevista e o critério pelo qual cada beat é julgado.
-- `video.delivery.format`: `native`, `reels` (9:16) ou `horizontal` (16:9). Se divergir de `video_format` no RULES.md, o `brief` avisa em `conflicts` — não é erro fatal, mas alguém precisa escolher antes de coletar.
-- `rights.posture`: `per_item_evidence` (você confere fonte por fonte) ou `user_declaration`. O segundo exige nome e declaração já preenchidos no RULES.md; sem isso o `brief` recusa.
-- `rights.stock_allowed`: se banco genérico (Pexels/Pixabay) pode entrar neste vídeo. O padrão é `false`: material literal primeiro.
-- `defaults`: o que vale para todo beat que não disser o contrário — `allowed_sources`, `intent`, `duration_hint_s` e `stock`.
-- `beats[]`: um por trecho, na ordem do vídeo.
-  - `id`: de 1 a 40 caracteres em letras minúsculas, números e hífen. Ele vira o `--shot` do candidato, e é por ele que o beat e o material se encontram. Único no arquivo.
-  - `narration`: a fala literal do trecho, ou `null`. Vai inteira para `preview --narration`.
-  - `target`: obrigatório. O que precisa aparecer na tela.
-  - `intent`: `literal` (entidade nomeada) ou `illustrative` (ideia genérica).
-  - `allowed_sources`: subconjunto de `youtube`, `instagram`, `tiktok`, `pexels`, `pixabay`, `commons`, `nasa`, `local`.
-  - `stock`: `true` exige pelo menos um banco em `allowed_sources`; `false` proíbe `pexels`/`pixabay` na lista. As duas incoerências são erro, não aviso.
-  - `duration_hint_s`: entre 0,5 e 120 segundos, ou `null`. É sugestão de duração, não corte automático.
-  - `queries`: buscas que já funcionaram neste beat; a primeira vira a query do `search` sugerido.
-  - `blocked_reason`: texto ou `null`. Preenchido quando o beat depende de um fato que só a pessoa tem (a empresa, a data, o link da página, um arquivo dela). Beat travado sai das duas contas — não é `covered` nem `missing`, aparece em `blocked` — e `status.summary.do` vira pergunta para a pessoa, com `blocking_human: true`. Enquanto ele estiver preenchido, a skill não busca material para esse trecho: escolher uma imagem aproximada ali seria preencher buraco, que é justamente o que ela não faz. Apague a chave (ou volte para `null`) quando a resposta chegar.
-- `coverage` do `brief` (e `summary.brief` do `status`) somam `covered + missing + blocked = beats`. `covered` conta só beat com pelo menos um candidato **não rejeitado**: quando todos os candidatos do trecho foram descartados, ele volta para `missing`.
-- Chaves desconhecidas são ignoradas: dá para anotar o que quiser sem quebrar a leitura.
+- `video.title` and `video.objective`: required. They are the interview's first question and the criterion each beat is judged by.
+- `video.delivery.format`: `native`, `reels` (9:16) or `horizontal` (16:9). If it differs from `video_format` in RULES.md, `brief` warns in `conflicts` — it is not a fatal error, but someone needs to choose before collecting.
+- `rights.posture`: `per_item_evidence` (you check source by source) or `user_declaration`. The second requires a name and a declaration already filled in RULES.md; without them `brief` refuses.
+- `rights.stock_allowed`: whether a generic library (Pexels/Pixabay) may enter this video. The default is `false`: literal material first.
+- `defaults`: what applies to every beat that does not say otherwise — `allowed_sources`, `intent`, `duration_hint_s` and `stock`.
+- `beats[]`: one per passage, in the video's order.
+  - `id`: 1 to 40 characters of lowercase letters, digits and hyphens. It becomes the candidate's `--shot`, and it is how the beat and the material find each other. Unique in the file.
+  - `narration`: the passage's literal narration, or `null`. It goes whole into `preview --narration`.
+  - `target`: required. What needs to appear on screen.
+  - `intent`: `literal` (a named entity) or `illustrative` (a generic idea).
+  - `allowed_sources`: a subset of `youtube`, `instagram`, `tiktok`, `pexels`, `pixabay`, `commons`, `nasa`, `local`.
+  - `stock`: `true` requires at least one library in `allowed_sources`; `false` forbids `pexels`/`pixabay` in the list. Both inconsistencies are errors, not warnings.
+  - `duration_hint_s`: between 0.5 and 120 seconds, or `null`. It is a duration suggestion, not an automatic cut.
+  - `queries`: searches that already worked for this beat; the first becomes the query of the suggested `search`.
+  - `blocked_reason`: text or `null`. Filled in when the beat depends on a fact only the person has (the company, the date, the page link, a file of theirs). A stalled beat leaves both counts — it is neither `covered` nor `missing`, it appears in `blocked` — and `status.summary.do` becomes a question for the person, with `blocking_human: true`. While it is filled in, the skill does not search material for that passage: choosing an approximate image there would be filling a hole, which is exactly what it does not do. Delete the key (or set it back to `null`) when the answer arrives.
+- The `coverage` of `brief` (and `summary.brief` of `status`) add up `covered + missing + blocked = beats`. `covered` counts only a beat with at least one **non-rejected** candidate: when every candidate of the passage was discarded, it goes back to `missing`.
+- Unknown keys are ignored: you can note whatever you want without breaking the read.
 
-## Como o brief vira comando
+## How the brief becomes a command
 
-`gb.py brief --project ...` devolve `summary` primeiro (uma linha, os problemas e o próximo passo), depois cada beat com `resolved` (defaults já aplicados), `commands` (`search`, `resolve` e `preview` prontos, com `--shot`, `--intent` e `--narration`) e `candidates` (o que já foi registrado com aquele `--shot`). Beat que só aceita Instagram, TikTok ou material próprio não tem busca por API: no lugar do `search` vem um `note` dizendo para achar a URL no navegador e usar o `resolve`. `--beat ID` mostra um beat só; `--validate` só confere o arquivo e, quando sobra algo para resolver, não chama o brief de válido. Nenhum outro comando passa a exigir BRIEF.md: ele orienta a coleta, não a bloqueia.
+`gb.py brief --project ...` returns `summary` first (one line, the problems and the next step), then each beat with `resolved` (defaults already applied), `commands` (`search`, `resolve` and `preview` ready, with `--shot`, `--intent` and `--narration`) and `candidates` (what was already registered with that `--shot`). A beat that only accepts Instagram, TikTok or your own material has no API search: in place of `search` comes a `note` saying to find the URL in the browser and use `resolve`. `--beat ID` shows a single beat; `--validate` only checks the file and, when something is left to resolve, does not call the brief valid. No other command starts requiring BRIEF.md: it guides the collection, it does not block it.
 
-`GB_BRIEF_FILE` aponta para outro arquivo quando o brief não mora na pasta do projeto.
+`GB_BRIEF_FILE` points to another file when the brief does not live in the project folder.

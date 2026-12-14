@@ -1,16 +1,15 @@
 """Explicit recovery and bounded correction through the authenticated Storyboard seam."""
 
-import base64
 import json
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from http.client import HTTPMessage
 from threading import Event
 from unittest.mock import patch
-from urllib.error import HTTPError, URLError
+from urllib.error import URLError
 
 import _isolation  # noqa: F401
+import test_ai_flow_public as flow_helpers
 import test_ai_openrouter_public as paid_helpers
 import test_ai_sequences_public as sequence_helpers
 from _media import skip_unless_ffmpeg
@@ -30,11 +29,7 @@ class RecoveryPublicTests(unittest.TestCase):
         media = self.media
         plan = self.flow.prepare()
         media.responses = [
-            {"request_id": "recover-1"},
-            {"status": "done", "video": {"url": "https://media.example.com/1.mp4"}},
             self.flow.clip("red", 6),
-            {"request_id": "recover-2"},
-            {"status": "done", "video": {"url": "https://media.example.com/2.mp4"}},
             self.flow.clip("blue", 2),
         ]
         with patch.dict(os.environ, {"GETBROLLS_AI_TEST_CRASH": "assembly"}):
@@ -75,7 +70,7 @@ class RecoveryPublicTests(unittest.TestCase):
             "by": "Test editor",
         }
         body["signature"] = version_signature(original)
-        media.responses = [{"data": [{"b64_json": base64.b64encode(media.image_bytes).decode()}]}]
+        media.responses = [media.image_bytes]
         status, raw = media.http("/__ai", body)
         self.assertEqual(200, status, raw)
         corrected = json.loads(raw)["job"]
@@ -105,10 +100,7 @@ class RecoveryPublicTests(unittest.TestCase):
         media = self.media
         plan = self.flow.prepare()
         media.responses = [
-            {"request_id": "short"},
             *media.done(),
-            {"request_id": "intact"},
-            {"status": "done", "video": {"url": "https://media.example.com/2.mp4"}},
             self.flow.clip("blue", 2),
         ]
         status, raw = media.http(
@@ -129,8 +121,6 @@ class RecoveryPublicTests(unittest.TestCase):
         }
         before = len([r for r in media.requests if r.method == "POST"])
         media.responses = [
-            {"request_id": "corrected"},
-            {"status": "done", "video": {"url": "https://media.example.com/corrected.mp4"}},
             self.flow.clip("red", 6),
         ]
         status, raw = media.http("/__ai", body)
@@ -161,7 +151,7 @@ class RecoveryPublicTests(unittest.TestCase):
         media = self.media
         for point in ("accepted", "artifact", "committed"):
             with self.subTest(point=point):
-                media.responses = [{"request_id": "resume-" + point}, *media.done()]
+                media.responses = media.done()
                 with patch.dict(os.environ, {"GETBROLLS_AI_TEST_CRASH": point}):
                     status, raw = media.http("/__ai", media.video("interrupted-" + point))
                 self.assertEqual(200, status, raw)
@@ -185,7 +175,7 @@ class RecoveryPublicTests(unittest.TestCase):
 
     def test_native_image_local_handoff_and_unknown_submit_never_use_correction_allowance(self):
         media = self.media
-        media.responses = [{"data": [{"b64_json": base64.b64encode(media.image_bytes).decode()}]}]
+        media.responses = [media.image_bytes]
         with patch.dict(os.environ, {"GETBROLLS_AI_TEST_CRASH": "artifact"}):
             status, raw = media.http("/__ai", {"action": "generate", "beat": "scarcity", "requestId": "local-handoff"})
         self.assertEqual(200, status, raw)
@@ -197,6 +187,34 @@ class RecoveryPublicTests(unittest.TestCase):
         self.assertEqual(200, status, raw)
         self.assertEqual("complete", json.loads(raw)["job"]["state"])
         self.assertEqual(calls, len(media.requests))
+
+    def test_interrupted_antigravity_turn_is_collected_from_its_folder_without_a_new_turn(self):
+        media = self.media
+        media.responses = [media.image_bytes]
+        with patch.dict(os.environ, {"GETBROLLS_AI_TEST_CRASH": "accepted"}):
+            status, raw = media.http("/__ai", {"action": "generate", "beat": "scarcity", "requestId": "agy-lost"})
+        self.assertEqual(200, status, raw)
+        job = json.loads(raw)["job"]
+        self.assertEqual("remote_pending", job["state"], job)
+        self.assertEqual("retrieve", job["recovery"]["action"])
+        calls = len(media.requests)
+        media.server_restart()
+        status, raw = media.http("/__ai", {"action": "resume", "job": job["id"]})
+        self.assertEqual(200, status, raw)
+        self.assertEqual("unknown", json.loads(raw)["job"]["state"], "No retained image: reported, never resent")
+        self.assertEqual(calls, len(media.requests))
+
+        with patch.dict(os.environ, {"GETBROLLS_AI_TEST_CRASH": "accepted"}):
+            status, raw = media.http("/__ai", {"action": "generate", "beat": "scarcity", "requestId": "agy-kept"})
+        job = json.loads(raw)["job"]
+        (media.project / "brolls" / "ai-work" / job["id"] / "antigravity-kept.png").write_bytes(media.image_bytes)
+        status, raw = media.http("/__ai", {"action": "resume", "job": job["id"]})
+        self.assertEqual(200, status, raw)
+        recovered = json.loads(raw)["job"]
+        self.assertEqual("complete", recovered["state"], raw)
+        self.assertEqual(calls, len(media.requests))
+        version = media.ai()["versions"][recovered["result"]]
+        self.assertEqual(media.image_bytes, (media.project / "brolls" / version["path"]).read_bytes())
 
     def test_refresh_reports_corrupt_committed_media_and_server_refuses_uncommitted_files(self):
         media = self.media
@@ -220,7 +238,7 @@ class RecoveryPublicTests(unittest.TestCase):
 
     def test_unknown_submit_is_not_a_download_failure_or_a_content_correction(self):
         media = self.media
-        media.responses = [URLError("lost response")]
+        media.responses = [flow_helpers.LostTurnError()]
         status, raw = media.http("/__ai", {"action": "generate", "beat": "scarcity", "requestId": "unknown-image"})
         self.assertEqual(200, status, raw)
         unknown = json.loads(raw)["job"]
@@ -263,7 +281,7 @@ class RecoveryPublicTests(unittest.TestCase):
             page.rmdir()
             page.write_bytes(saved_page)
         media.server_restart()
-        media.responses = [{"request_id": "initial-authorized-send"}, *media.done()]
+        media.responses = media.done()
         count = len([r for r in media.requests if r.method == "POST"])
         status, raw = media.http("/__ai", {"action": "resume", "job": job["id"]})
         self.assertEqual(200, status, raw)
@@ -274,26 +292,22 @@ class RecoveryPublicTests(unittest.TestCase):
         self.assertEqual(0, complete["correction_count"])
 
     def test_concurrent_recovery_reports_contention_and_refresh_does_not_take_worker_lock(self):
-        from getbrolls import ai_grok
-
         media = self.media
-        media.responses = [{"request_id": "only-one-retriever"}, *media.done()]
         with patch.dict(os.environ, {"GETBROLLS_AI_TEST_CRASH": "accepted"}):
             status, raw = media.http("/__ai", media.video("concurrent-recovery"))
         self.assertEqual(200, status, raw)
         job = json.loads(raw)["job"]
         entered, release = Event(), Event()
 
-        def held_reply(request, **kwargs):
-            if request.method == "GET" and "/videos/" in request.full_url:
-                entered.set()
-                if not release.wait(10):
-                    raise TimeoutError("Synthetic retrieval was not released")
-            return media.reply(request, **kwargs)
+        def held_inbox_check():
+            entered.set()
+            if not release.wait(10):
+                raise TimeoutError("Synthetic retrieval was not released")
 
-        ai_grok._opener.return_value.open.side_effect = held_reply
+        media.retrieve_hook = held_inbox_check
+        media.responses = media.done()
         body = {"action": "resume", "job": job["id"]}
-        count = len([r for r in media.requests if r.method == "POST"])
+        count = media.posts()
         with ThreadPoolExecutor(max_workers=1) as pool:
             first = pool.submit(media.http, "/__ai", body)
             try:
@@ -305,15 +319,14 @@ class RecoveryPublicTests(unittest.TestCase):
             finally:
                 release.set()
             self.assertEqual(200, first.result()[0])
-        self.assertEqual(count, len([r for r in media.requests if r.method == "POST"]))
+        media.retrieve_hook = None
+        self.assertEqual(count, media.posts())
         self.assertEqual("complete", media.ai()["jobs"][job["id"]]["state"])
 
     def test_known_rejection_is_distinct_from_unknown_submit_and_does_not_offer_generation_retry(self):
         media = self.media
         count = len(media.requests)
-        media.responses = [
-            HTTPError("https://api.x.ai/v1/images/generations", 429, "private quota", HTTPMessage(), None)
-        ]
+        media.responses = [flow_helpers.Quota()]
         status, raw = media.http("/__ai", {"action": "generate", "beat": "scarcity", "requestId": "rejected-image"})
         self.assertEqual(200, status, raw)
         job = json.loads(raw)["job"]
@@ -323,12 +336,9 @@ class RecoveryPublicTests(unittest.TestCase):
         self.assertEqual(200, media.http("/__ai", {"action": "resume", "job": job["id"]})[0])
         self.assertEqual(count + 1, len(media.requests))
 
-    def test_processing_response_remains_known_pending_work_until_explicit_recovery(self):
+    def test_handoff_without_a_take_remains_known_pending_work_until_explicit_recovery(self):
         media = self.media
-        media.responses = [{"request_id": "processing"}, {"status": "processing"}]
-        # Yield after one processing response, independently of machine scheduling.
-        with patch("getbrolls.ai_grok.POLL_S", 60):
-            status, raw = media.http("/__ai", media.video("still-processing"))
+        status, raw = media.http("/__ai", media.video("still-processing"))
         self.assertEqual(200, status, raw)
         job = json.loads(raw)["job"]
         self.assertEqual("remote_pending", job["state"], raw)
@@ -336,11 +346,12 @@ class RecoveryPublicTests(unittest.TestCase):
         count = len(media.requests)
         media.responses = media.done()
         self.assertEqual(200, media.http("/__ai", {"action": "resume", "job": job["id"]})[0])
-        self.assertEqual(["GET", "GET"], [r.get_method() for r in media.requests[count:]])
+        self.assertEqual(["GET"], [r.get_method() for r in media.requests[count:]])
+        self.assertEqual("complete", media.ai()["jobs"][job["id"]]["state"])
 
     def test_changed_local_download_recovers_exact_remote_result_without_overwriting_or_regenerating(self):
         media = self.media
-        media.responses = [{"request_id": "same-result"}, *media.done()]
+        media.responses = media.done()
         with patch.dict(os.environ, {"GETBROLLS_AI_TEST_CRASH": "artifact"}):
             status, raw = media.http("/__ai", media.video("local-copy-damaged"))
         self.assertEqual(200, status, raw)
@@ -349,31 +360,26 @@ class RecoveryPublicTests(unittest.TestCase):
         retained = media.project / "brolls/ai-work" / job["id"] / saved["artifact"]
         retained.write_bytes(b"damaged original retained for diagnosis")
         count = len(media.requests)
-        media.responses = media.done()
+        # The editor's take is still in the inbox: the damaged copy is replaced by a fresh copy of it.
         status, raw = media.http("/__ai", {"action": "resume", "job": job["id"]})
         self.assertEqual(200, status, raw)
         recovered = json.loads(raw)["job"]
         self.assertEqual("complete", recovered["state"], raw)
         self.assertEqual(b"damaged original retained for diagnosis", retained.read_bytes())
-        self.assertEqual(["GET", "GET"], [request.method for request in media.requests[count:]])
+        self.assertEqual(["GET"], [request.method for request in media.requests[count:]])
         self.assertEqual(0, recovered["correction_count"])
 
-    def test_partial_sequence_with_unknown_second_submit_keeps_intact_clip_without_automatic_regeneration(self):
+    def test_partial_sequence_waiting_for_second_take_keeps_intact_clip_without_regeneration(self):
         media = self.media
         plan = self.flow.prepare()
-        media.responses = [
-            {"request_id": "intact-first"},
-            {"status": "done", "video": {"url": "https://media.example.com/first.mp4"}},
-            self.flow.clip("red", 6),
-            URLError("Lost second submit response"),
-        ]
+        media.responses = [self.flow.clip("red", 6), None]
         status, raw = media.http(
             "/__ai", {"action": "launch-sequence", "sequence": plan["id"], "signature": plan["signature"]}
         )
         self.assertEqual(200, status, raw)
         original = json.loads(raw)["sequence"]
-        self.assertEqual(["complete", "unknown"], [clip["job"]["state"] for clip in original["clips"]])
-        count = len(media.requests)
+        self.assertEqual(["complete", "remote_pending"], [clip["job"]["state"] for clip in original["clips"]])
+        posts = media.posts()
         media.server_restart()
         media.call(
             "ai-select",
@@ -389,17 +395,18 @@ class RecoveryPublicTests(unittest.TestCase):
         )
         self.assertEqual(200, status, raw)
         recovered = json.loads(raw)["sequence"]
-        self.assertEqual("partial", recovered["state"])
+        self.assertEqual("running", recovered["state"], "A handoff awaiting its take is open work")
+        self.assertIsNone(recovered["version"])
         self.assertEqual(original["clips"][0]["job"]["result"], recovered["clips"][0]["job"]["result"])
-        self.assertEqual("unknown_submit", recovered["clips"][1]["job"]["recovery"]["reason"])
+        self.assertEqual("provider_processing", recovered["clips"][1]["job"]["recovery"]["reason"])
         self.assertEqual(0, recovered["correction_count"])
-        self.assertEqual(count, len(media.requests))
+        self.assertEqual(posts, media.posts(), "Waiting for a take never prepares another handoff")
 
     def test_changed_approved_input_blocks_retrieval_and_read_only_refresh_reports_it_without_locking(self):
         from getbrolls.runtime import project_lock
 
         media = self.media
-        media.responses = [{"request_id": "known-before-input-change"}, *media.done()]
+        media.responses = media.done()
         with patch.dict(os.environ, {"GETBROLLS_AI_TEST_CRASH": "accepted"}):
             status, raw = media.http("/__ai", media.video("changed-input"))
         self.assertEqual(200, status, raw)
@@ -422,11 +429,7 @@ class RecoveryPublicTests(unittest.TestCase):
         media = self.media
         plan = self.flow.prepare()
         media.responses = [
-            {"request_id": "first"},
-            {"status": "done", "video": {"url": "https://media.example.com/first.mp4"}},
             self.flow.clip("red", 6),
-            {"request_id": "second"},
-            {"status": "done", "video": {"url": "https://media.example.com/second.mp4"}},
             self.flow.clip("blue", 2),
         ]
         status, raw = media.http(
@@ -448,8 +451,6 @@ class RecoveryPublicTests(unittest.TestCase):
         job = original["clips"][1]["job"]
         source = media.ai()["versions"][job["result"]]
         media.responses = [
-            {"request_id": "fixed"},
-            {"status": "done", "video": {"url": "https://media.example.com/fixed.mp4"}},
             self.flow.clip("green", 2),
         ]
         status, raw = media.http(

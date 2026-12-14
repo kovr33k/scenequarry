@@ -1,8 +1,8 @@
-"""Brief editorial do usuário: Markdown com um único bloco JSON, validado à mão.
+"""The user's editorial brief: Markdown with a single JSON block, validated by hand.
 
-Mesmo contrato de `rules.py`: nada de YAML, nada de execução de código, erros em
-português dizendo o que fazer. O brief descreve o vídeo e os beats; cada beat vira
-comando pronto (`search`/`resolve`/`preview`) e se liga ao candidato pelo `--shot`.
+Same contract as `rules.py`: no YAML, no code execution, errors
+in plain language saying what to do. The brief describes the video and the beats; each beat becomes a
+ready command (`search`/`resolve`/`preview`) and links to the candidate through `--shot`.
 """
 
 import json
@@ -14,10 +14,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CLI = ROOT / "scripts" / "gb.py"
 
-# O id do beat também é valor de `--shot`, então usa um alfabeto mais estreito que ele.
+# The beat id is also a `--shot` value, so it uses a narrower alphabet than that.
 BEAT_ID_RE = re.compile(r"[a-z0-9-]{1,40}")
 FORMATS = ("native", "reels", "horizontal")
 INTENTS = ("literal", "illustrative")
+# Visual route of a beat (references/visual-routes.md): one base layer, optionally with
+# authored graphics over it. "pending" means the managing agent has not decided yet.
+ROUTES = ("pending", "footage", "graphics", "ai", "footage+graphics", "ai+graphics")
 POSTURES = ("per_item_evidence", "user_declaration")
 SOURCES = (
     "archive",
@@ -63,10 +66,10 @@ SEARCHABLE = (
 MIN_HINT_S = 0.5
 MAX_HINT_S = 120
 
-# Teto de palavras da query sugerida, igual ao de `search`: fonte de vídeo casa por
-# palavra, e o `target` é escrito para gente ler, não para a API procurar.
+# Word ceiling of the suggested query, the same as `search`: a video source matches by
+# word, and the `target` is written for people to read, not for the API to search.
 QUERY_MAX_TOKENS = 6
-# Fontes que publicam foto, na ordem em que valem a tentativa para um beat de imagem.
+# Sources that publish photos, in the order they are worth trying for an image beat.
 STILL_SOURCES = (
     "commons",
     "nasa",
@@ -79,9 +82,9 @@ STILL_SOURCES = (
     "mapillary",
     "telegram",
 )
-# O `target` fala de um quadro parado, não de um vídeo: a busca tem que pedir imagem.
+# The `target` talks about a still frame, not a video: the search has to ask for an image.
 STILL_WORDS = ("foto", "fotografia", "imagem", "print", "still", "captura de tela", "screenshot", "retrato")
-# Palavras que não estreitam busca nenhuma; sair com elas só gasta espaço do teto.
+# Words that narrow no search at all; going out with them only spends space under the ceiling.
 QUERY_STOPWORDS = frozenset(
     [
         "a",
@@ -146,12 +149,12 @@ QUERY_STOPWORDS = frozenset(
 
 
 def read_json_block(path, missing, syntax, not_object=None):
-    """Lê `path` e devolve o único bloco ```json nele, já decodificado.
+    """Reads `path` and returns the single ```json block in it, already decoded.
 
-    `missing` e `syntax` são as mensagens (já prontas, em português) para os
-    casos de zero/mais de um bloco e de JSON malformado, respectivamente. Se
-    `not_object` for informado, o resultado também precisa ser um objeto
-    (dict), senão essa mensagem é levantada.
+    `missing` and `syntax` are the messages (already written) for the
+    cases of zero/more than one block and of malformed JSON, respectively. If
+    `not_object` is given, the result also has to be an object
+    (dict), otherwise that message is raised.
     """
     raw = Path(path).read_text(encoding="utf-8")
     blocks = re.findall(r"```json\s*\n(.*?)\n```", raw, re.DOTALL)
@@ -167,35 +170,35 @@ def read_json_block(path, missing, syntax, not_object=None):
 
 
 def brief_path(project):
-    """Arquivo que vale para este projeto: GB_BRIEF_FILE vence o BRIEF.md da pasta."""
+    """The file that counts for this project: GB_BRIEF_FILE wins over the folder's BRIEF.md."""
     override = os.environ.get("GB_BRIEF_FILE")
     path = Path(override) if override else Path(project) / "BRIEF.md"
-    # Caminho absoluto: a resposta é lida de outra pasta que não a do projeto.
+    # Absolute path: the answer is read from a folder other than the project's.
     return path.expanduser().resolve()
 
 
 def load_brief(project):
-    """Lê o BRIEF.md do projeto e devolve o JSON cru, sem validar o conteúdo."""
+    """Reads the project's BRIEF.md and returns the raw JSON, without validating the content."""
     path = brief_path(project)
     if not path.exists():
         if os.environ.get("GB_BRIEF_FILE"):
             raise ValueError(
-                "GB_BRIEF_FILE aponta para um arquivo que não existe: corrija o caminho "
-                "ou apague essa variável para usar o BRIEF.md da pasta do trabalho."
+                "GB_BRIEF_FILE points to a file that does not exist: fix the path "
+                "or delete that variable to use the BRIEF.md of the work folder."
             )
         raise ValueError(
-            "Este projeto ainda não tem BRIEF.md. Rode `/scenequarry-brief` para fazer a "
-            "entrevista, ou `init-brief --project ...` para criar o modelo e preencher."
+            "This project has no BRIEF.md yet. Run `/scenequarry-brief` to do the "
+            "interview, or `init-brief --project ...` to create the template and fill it in."
         )
     return read_json_block(
         path,
         missing=(
-            "O BRIEF.md precisa de exatamente um bloco ```json — apague os blocos extras "
-            "ou rode `init-brief` numa pasta limpa para começar de um modelo."
+            "BRIEF.md needs exactly one ```json block — delete the extra blocks "
+            "or run `init-brief` in a clean folder to start from a template."
         ),
         syntax=(
-            "O bloco json do BRIEF.md está com erro de digitação (vírgula ou aspas "
-            "sobrando). Conserte essa linha e rode `brief --validate` de novo."
+            "The BRIEF.md json block has a typo (a stray comma or "
+            "quote). Fix that line and run `brief --validate` again."
         ),
     )
 
@@ -205,8 +208,7 @@ def _text(value, field, required=True):
         return None
     if not isinstance(value, str) or (required and not value.strip()):
         raise ValueError(
-            f'Em BRIEF.md, "{field}" tem que ser um texto entre aspas'
-            + ("." if not required else " e não pode ficar vazio.")
+            f'In BRIEF.md, "{field}" has to be a text in quotes' + ("." if not required else " and cannot be empty.")
         )
     return value
 
@@ -216,20 +218,20 @@ def _number(value, field, low, high, required=True):
         return None
     if type(value) not in (int, float) or isinstance(value, bool) or not low <= value <= high:
         raise ValueError(
-            f'Em BRIEF.md, "{field}" tem que ser um número entre {low} e {high}' + ("." if required else " (ou null).")
+            f'In BRIEF.md, "{field}" has to be a number between {low} and {high}' + ("." if required else " (or null).")
         )
     return value
 
 
 def _flag(value, field):
     if not isinstance(value, bool):
-        raise ValueError(f'Em BRIEF.md, "{field}" tem que ser true ou false.')
+        raise ValueError(f'In BRIEF.md, "{field}" has to be true or false.')
     return value
 
 
 def _choice(value, field, options):
     if value not in options:
-        raise ValueError(f'Em BRIEF.md, "{field}" tem que ser ' + " ou ".join(f'"{o}"' for o in options) + ".")
+        raise ValueError(f'In BRIEF.md, "{field}" has to be ' + " or ".join(f'"{o}"' for o in options) + ".")
     return value
 
 
@@ -241,7 +243,9 @@ def _sources(value, field):
         or len(set(value)) != len(value)
     ):
         raise ValueError(
-            f'Em BRIEF.md, "{field}" só aceita, sem repetir, uma lista destas fontes: ' + ", ".join(SOURCES) + "."
+            f'In BRIEF.md, "{field}" only accepts, without repeats, a list of these sources: '
+            + ", ".join(SOURCES)
+            + "."
         )
     return list(value)
 
@@ -250,7 +254,7 @@ def _queries(value, field):
     if value is None:
         return []
     if not isinstance(value, list) or any(not isinstance(v, str) or not v.strip() for v in value):
-        raise ValueError(f'Em BRIEF.md, "{field}" tem que ser uma lista de frases de busca entre aspas.')
+        raise ValueError(f'In BRIEF.md, "{field}" has to be a list of search phrases in quotes.')
     return list(value)
 
 
@@ -258,20 +262,20 @@ def _dictionary(data, field):
     value = data.get(field)
     if not isinstance(value, dict):
         raise ValueError(
-            f'Em BRIEF.md, "{field}" tem que ser um bloco entre chaves com as chaves descritas em docs/BRIEF.md.'
+            f'In BRIEF.md, "{field}" has to be a block in braces with the keys described in docs/BRIEF.md.'
         )
     return value
 
 
 def resolve_beat(defaults, beat, position):
-    """Beat com os buracos preenchidos pelos defaults do brief; nada de campo extra."""
+    """Beat with the gaps filled by the brief's defaults; no extra fields."""
     where = f"beats[{position}]"
     identifier = _text(beat.get("id"), f"{where}.id") or ""
     if not BEAT_ID_RE.fullmatch(identifier):
         raise ValueError(
-            f'Em BRIEF.md, o id do beat "{identifier}" não serve: use de 1 a 40 '
-            "caracteres com letras minúsculas, números e hífen (ele também vira o "
-            "valor de --shot)."
+            f'In BRIEF.md, the beat id "{identifier}" does not work: use 1 to 40 '
+            "characters with lowercase letters, digits and hyphens (it also becomes the "
+            "--shot value)."
         )
     sources = (
         _sources(beat["allowed_sources"], f"{where}.allowed_sources")
@@ -282,14 +286,14 @@ def resolve_beat(defaults, beat, position):
     banks = [s for s in sources if s in STOCK_SOURCES]
     if stock and not banks:
         raise ValueError(
-            f'O beat "{identifier}" está com "stock": true, mas nenhuma fonte de banco '
-            "em allowed_sources. Acrescente pexels ou pixabay, ou marque stock como false."
+            f'Beat "{identifier}" has "stock": true, but no stock library source '
+            "in allowed_sources. Add pexels or pixabay, or set stock to false."
         )
     if not stock and banks:
         raise ValueError(
-            f'O beat "{identifier}" permite ' + " e ".join(banks) + ' com "stock": false. '
-            "Marque stock como true se o material de banco pode entrar, ou tire essas "
-            "fontes de allowed_sources."
+            f'Beat "{identifier}" allows ' + " and ".join(banks) + ' with "stock": false. '
+            "Set stock to true if stock material may come in, or remove those "
+            "sources from allowed_sources."
         )
     return {
         "id": identifier,
@@ -307,17 +311,23 @@ def resolve_beat(defaults, beat, position):
         ),
         "queries": _queries(beat.get("queries"), f"{where}.queries"),
         "notes": _text(beat.get("notes"), f"{where}.notes", required=False),
-        # Beat travado: falta um fato que só a pessoa tem (a empresa, a data, o link,
-        # o material dela). Não é "sem candidato ainda" — é pergunta em aberto, e por
-        # isso ele sai da conta de cobertura em vez de virar mais uma busca.
+        # Stalled beat: a fact only the person has is missing (the company, the date, the link,
+        # their material). It is not "no candidate yet" — it is an open question, and that is
+        # why it leaves the coverage count instead of becoming one more search.
         "blocked_reason": _text(beat.get("blocked_reason"), f"{where}.blocked_reason", required=False),
+        "route": _choice(beat.get("route") or "pending", f"{where}.route", ROUTES),
+        "route_reason": _text(beat.get("route_reason"), f"{where}.route_reason", required=False),
+        "chapter": _text(beat.get("chapter"), f"{where}.chapter", required=False),
+        "conclusions": [c for c in beat.get("conclusions") or [] if isinstance(c, str)],
+        "source_sha256": _text(beat.get("source_sha256"), f"{where}.source_sha256", required=False),
+        "text_changed_from": _text(beat.get("text_changed_from"), f"{where}.text_changed_from", required=False),
     }
 
 
 def validate_brief(data, rules=None):
-    """Devolve (brief normalizado, conflitos). Erro = brief inutilizável; conflito = aviso."""
+    """Returns (normalized brief, conflicts). Error = unusable brief; conflict = warning."""
     if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
-        raise ValueError('Em BRIEF.md, "version" tem que ser o número 1. Ajuste essa linha.')
+        raise ValueError('In BRIEF.md, "version" has to be the number 1. Fix that line.')
     video = _dictionary(data, "video")
     delivery = _dictionary(video, "delivery")
     rights = _dictionary(data, "rights")
@@ -346,47 +356,47 @@ def validate_brief(data, rules=None):
     raw_beats = data.get("beats")
     if not isinstance(raw_beats, list) or not raw_beats or any(not isinstance(b, dict) for b in raw_beats):
         raise ValueError(
-            'Em BRIEF.md, "beats" tem que ser uma lista com pelo menos um beat; cada beat precisa de "id" e "target".'
+            'In BRIEF.md, "beats" has to be a list with at least one beat; each beat needs "id" and "target".'
         )
     beats, seen = [], set()
     for position, raw in enumerate(raw_beats):
         resolved = resolve_beat(defaults, raw, position)
         if resolved["id"] in seen:
             raise ValueError(
-                f'O id de beat "{resolved["id"]}" aparece repetido em BRIEF.md. Cada beat '
-                "precisa de um id único, porque ele vira o --shot do candidato."
+                f'The beat id "{resolved["id"]}" is repeated in BRIEF.md. Each beat '
+                "needs a unique id, because it becomes the candidate's --shot."
             )
         seen.add(resolved["id"])
         beats.append({"id": resolved["id"], "resolved": resolved})
     conflicts = []
     if not rights["stock_allowed"] and any(b["resolved"]["stock"] for b in beats):
         conflicts.append(
-            'O brief diz "rights.stock_allowed": false, mas há beat com "stock": true. '
-            "Confirme com a pessoa antes de buscar em banco."
+            'The brief says "rights.stock_allowed": false, but there is a beat with "stock": true. '
+            "Confirm with the person before searching stock libraries."
         )
     if isinstance(rules, dict):
         target = rules.get("video_format")
         if target in FORMATS and target != video["delivery"]["format"]:
-            # A mensagem tem que caber numa ação: sem o comando literal, agentes leram
-            # isto como "o brief está inválido" e pararam o fluxo inteiro num aviso.
+            # The message has to fit in one action: without the literal command, agents read
+            # this as "the brief is invalid" and stopped the whole flow on a warning.
             conflicts.append(
-                f'O brief entrega em "{video["delivery"]["format"]}" e o RULES.md está em '
-                f'"{target}". Não é erro do brief; é um default do RULES.md que ninguém '
-                "alinhou ainda. Resolva com um destes dois, e siga: "
-                f"`init-rules --format {video['delivery']['format']} --force --project <projeto>` "
-                "alinha a regra ao brief (é o caso quando a pessoa nomeou a plataforma), "
-                f'ou troque "video.delivery.format" para "{target}" no BRIEF.md.'
+                f'The brief delivers in "{video["delivery"]["format"]}" and RULES.md is in '
+                f'"{target}". It is not a brief error; it is a RULES.md default nobody '
+                "aligned yet. Resolve it with one of these two, and go on: "
+                f"`init-rules --format {video['delivery']['format']} --force --project <project>` "
+                "aligns the rule to the brief (the case when the person named the platform), "
+                f'or change "video.delivery.format" to "{target}" in BRIEF.md.'
             )
-    # RULES.md ilegível ou ausente não é declaração preenchida: a postura que transfere
-    # responsabilidade para uma pessoa nunca passa por falta de arquivo para conferir.
+    # An unreadable or missing RULES.md is not a filled-in declaration: the stance that transfers
+    # responsibility to a person never passes for lack of a file to check.
     copyright_block = (rules or {}).get("copyright") or {}
     if rights["posture"] == "user_declaration" and any(
         not (copyright_block.get(key) or "").strip() for key in ("responsible_person", "declaration")
     ):
         raise ValueError(
-            'O brief assume "user_declaration", mas o RULES.md não tem nome e declaração '
-            'legíveis. Rode `init-rules --mode user_declaration --responsible "NOME" '
-            '--declaration "frase" --force` antes de seguir.'
+            'The brief assumes "user_declaration", but RULES.md has no readable name and '
+            'declaration. Run `init-rules --mode user_declaration --responsible "NAME" '
+            '--declaration "sentence" --force` before going on.'
         )
     return (
         {"version": 1, "video": video, "rights": rights, "defaults": defaults, "beats": beats},
@@ -395,12 +405,12 @@ def validate_brief(data, rules=None):
 
 
 def search_query(beat, limit=QUERY_MAX_TOKENS):
-    """Termos que vão para a fonte: entidade + ação, nunca a frase inteira do `target`.
+    """Terms that go to the source: entity + action, never the whole `target` sentence.
 
-    `target` descreve o que precisa aparecer na tela ("print da página de preços do
-    concorrente com o valor destacado"); mandar isso para a API devolve zero item,
-    porque busca de vídeo casa por palavra. A primeira `queries[]` do beat, quando
-    existe, é escolha da pessoa e passa inteira.
+    `target` describes what needs to appear on screen ("screenshot of the competitor's
+    pricing page with the value highlighted"); sending that to the API returns zero items,
+    because video search matches by word. The beat's first `queries[]`, when it
+    exists, is the person's choice and goes through whole.
     """
     if beat.get("queries"):
         return beat["queries"][0]
@@ -410,7 +420,7 @@ def search_query(beat, limit=QUERY_MAX_TOKENS):
 
 
 def wants_a_still(beat):
-    """O beat pede um quadro parado? `target`/`notes` dizem, e o asset_type confirma."""
+    """Does the beat ask for a still frame? `target`/`notes` say so, and the asset_type confirms."""
     if str(beat.get("asset_type") or "").startswith("image"):
         return True
     haystack = " ".join(str(beat.get(key) or "") for key in ("target", "notes")).lower()
@@ -418,11 +428,11 @@ def wants_a_still(beat):
 
 
 def missing_provider_keys(beat):
-    """Fontes deste beat que esta máquina não tem chave para consultar.
+    """Sources of this beat this machine has no key to query.
 
-    Banco de imagem só responde com chave de API. Sem ela o problema não é o beat
-    estar mal descrito — é o ambiente, e a pergunta certa é pela chave, não pela
-    empresa ou pela data.
+    An image library only answers with an API key. Without it the problem is not the beat
+    being badly described — it is the environment, and the right question is about the key, not about the
+    company or the date.
     """
     from .providers import KEYS
 
@@ -434,36 +444,36 @@ def missing_provider_keys(beat):
 
 
 def stock_only(beat):
-    """Beat que só pode ser atendido por banco (pexels/pixabay), e por mais nada."""
+    """A beat that can only be served by a stock library (pexels/pixabay), and by nothing else."""
     return bool(beat["allowed_sources"]) and set(beat["allowed_sources"]) <= set(STOCK_SOURCES)
 
 
 def provider_unavailable(beat):
-    """Falta chave para toda fonte permitida deste beat: é ambiente, não conteúdo."""
+    """A key is missing for every allowed source of this beat: it is environment, not content."""
     blocked = {entry["provider"] for entry in missing_provider_keys(beat)}
     return bool(beat["allowed_sources"]) and set(beat["allowed_sources"]) <= blocked
 
 
 def unavailable_phrase(entries):
-    """Uma frase só: qual provedor falta, qual variável e onde ela mora."""
-    names = " e ".join(dict.fromkeys(entry["provider"] for entry in entries))
-    keys = " e ".join(dict.fromkeys(entry["env_key"] for entry in entries))
+    """A single sentence: which provider is missing, which variable and where it lives."""
+    names = " and ".join(dict.fromkeys(entry["provider"] for entry in entries))
+    keys = " and ".join(dict.fromkeys(entry["env_key"] for entry in entries))
     return (
-        f"A única fonte permitida para este trecho é {names}, e ela não está "
-        f"disponível neste ambiente: falta a chave de API. Coloque {keys} no arquivo "
-        "`.env` da skill (ou no ambiente) e eu busco na hora. Enquanto a chave não "
-        "existir, nenhuma busca aqui é possível — não é falta de informação sua."
+        f"The only source allowed for this clip is {names}, and it is not "
+        f"available in this environment: the API key is missing. Put {keys} in the skill's "
+        "`.env` file (or in the environment) and I search right away. While the key does not "
+        "exist, no search here is possible — it is not missing information on your side."
     )
 
 
 def provider_warnings(beats):
-    """Avisos de ambiente do brief: chave de provedor que falta aqui, beat por beat.
+    """Environment warnings of the brief: a provider key missing here, beat by beat.
 
-    Não invalida o brief — o arquivo está certo; quem não está pronto é a máquina.
+    It does not invalidate the brief — the file is right; what is not ready is the machine.
     """
     return [
-        f'O provedor {entry["provider"]} exigido pelo beat "{beat["id"]}" não está '
-        f"configurado neste ambiente: coloque {entry['env_key']} no `.env` da skill."
+        f'Provider {entry["provider"]} required by beat "{beat["id"]}" is not '
+        f"configured in this environment: put {entry['env_key']} in the skill's `.env`."
         for beat in beats
         for entry in missing_provider_keys(beat["resolved"])
     ]
@@ -474,21 +484,21 @@ def _cli_prefix():
 
 
 def beat_commands(project, beat):
-    """search/resolve/inspect/preview prontos para este beat, com --shot, --intent e --narração.
+    """search/resolve/inspect/preview ready for this beat, with --shot, --intent and --narration.
 
-    Beat sem fonte pesquisável por API (só instagram/tiktok/local) não ganha `search`:
-    no lugar dele vai um `note` explicando que o caminho é `resolve --url/--file`.
+    A beat without an API-searchable source (only instagram/tiktok/local) gets no `search`:
+    in its place goes a `note` explaining that the path is `resolve --url/--file`.
     """
     project = shlex.quote(str(Path(project).expanduser().resolve()))
     prefix = f"{_cli_prefix()} "
     still = wants_a_still(beat)
-    # Um beat de foto no YouTube devolve vídeo, sempre: a fonte de imagem vem antes,
-    # e a busca sai com `--media image` para o acervo não responder só com vídeo.
+    # A photo beat on YouTube returns video, always: the image source comes first,
+    # and the search goes out with `--media image` so the archive does not answer only with video.
     provider = next((s for s in beat["allowed_sources"] if still and s in STILL_SOURCES), None) or next(
         (s for s in beat["allowed_sources"] if s in SEARCHABLE), None
     )
     query = search_query(beat)
-    origin = "--file ARQUIVO" if beat["allowed_sources"] == ["local"] else "--url URL_PUBLICA"
+    origin = "--file FILE" if beat["allowed_sources"] == ["local"] else "--url PUBLIC_URL"
     narration = f" --narration {shlex.quote(beat['narration'])}" if beat.get("narration") else ""
     commands = {}
     if provider:
@@ -498,13 +508,13 @@ def beat_commands(project, beat):
             + f"search --project {project} --provider {provider} "
             + f"--query {shlex.quote(query)}{media} --intent {beat['intent']} --shot {beat['id']}"
         )
-    # Banco de imagem não tem página para colar: sugerir `resolve --url` num beat que
-    # só aceita pexels/pixabay manda a pessoa procurar um link que não existe.
+    # A stock library has no page to paste: suggesting `resolve --url` on a beat that
+    # only accepts pexels/pixabay sends the person to look for a link that does not exist.
     if not stock_only(beat):
         commands["resolve"] = prefix + f"resolve --project {project} {origin} --shot {beat['id']}"
-    # Sem --start/--end: o intervalo real sai do que a pessoa viu na fonte, não de um
-    # palpite do brief; `duration_hint_s` fica em `resolved` como sugestão.
-    # Analisar vem antes de pré-visualizar: a fonte diz a duração e onde está o assunto.
+    # No --start/--end: the real range comes from what the person saw at the source, not from a
+    # brief guess; `duration_hint_s` stays in `resolved` as a suggestion.
+    # Analyzing comes before previewing: the source tells the duration and where the subject is.
     commands["inspect"] = (
         prefix
         + f"inspect --project {project} --candidate ID --query "
@@ -512,31 +522,31 @@ def beat_commands(project, beat):
     )
     commands["preview"] = prefix + f"preview --project {project} --candidate ID" + narration
     if not provider:
-        # Instagram, TikTok e material próprio não têm busca por API: entram por URL/arquivo.
+        # Instagram, TikTok and own material have no API search: they come in by URL/file.
         commands["note"] = (
-            "X Search usa o OAuth retido: escolha from_date e to_date explícitos antes de executar "
-            "search --provider x com esses --catalog-filter, conforme docs/GUIDE.md. "
-            "O brief não inventa datas. A URL original e a mídia importada continuam no resolve acima."
+            "X Search uses the retained OAuth: choose explicit from_date and to_date before running "
+            "search --provider x with those --catalog-filter, as in docs/GUIDE.md. "
+            "The brief does not invent dates. The original URL and the imported media stay in the resolve above."
             if "x" in beat["allowed_sources"]
-            else "Nenhuma fonte deste beat é pesquisável por API ("
+            else "No source of this beat is searchable by API ("
             + ", ".join(beat["allowed_sources"])
-            + "): descubra a URL no navegador e registre com o resolve acima."
+            + "): find the URL in the browser and register it with the resolve above."
         )
     absent = missing_provider_keys(beat)
     if absent and provider_unavailable(beat):
-        # Problema de ambiente, não de brief: some com o `search` que só daria erro e
-        # troca a nota por aquela que diz o que de fato destrava o trecho.
+        # An environment problem, not a brief one: it drops the `search` that would only error and
+        # swaps the note for the one that says what actually unblocks the clip.
         commands.pop("search", None)
         commands["note"] = unavailable_phrase(absent)
     return commands
 
 
 def beat_progress(beats, items):
-    """Candidatos vivos por beat: o vínculo é `c["shot"] == beat.id`.
+    """Live candidates per beat: the link is `c["shot"] == beat.id`.
 
-    Rejeitado não conta como material do beat. Contar dava "5 beats cobertos, 0 sem
-    material" num projeto em que todos os candidatos daquele trecho tinham sido
-    descartados — e o beat seguia sem nada para mostrar a quem decide.
+    A rejected one does not count as the beat's material. Counting it gave "5 beats covered, 0 without
+    material" in a project where all candidates of that clip had been
+    discarded — and the beat went on with nothing to show to whoever decides.
     """
     return {
         beat["id"]: [

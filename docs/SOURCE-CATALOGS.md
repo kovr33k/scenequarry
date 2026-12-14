@@ -31,7 +31,7 @@ Operational CLI instructions remain in [GUIDE.md](GUIDE.md); provider selection 
 | Mapillary | Images of a particular street or place | Client token and geographic search | Geographic image search, URL/preview |
 | Telegram | Posts and attachments in selected public channels | Telethon, application credentials, user session | Bounded public whitelist route; one dated video acquisition/preview sample in QUALITY |
 | GDELT TV | Locating a television segment and time reference | Public TV search API; separate linked original | Implemented; dated caption/locator sample, restricted original |
-| X | Public posts, exact quotations, attached media | Retained xAI X Search through agreed Grok OAuth | Bounded OAuth discovery; separate original viewing and manual media/capture import |
+| X | Public posts, exact quotations, attached media | Post found in an authorized browser; no search route | URL registration; separate original viewing and manual media/capture import |
 | EC Audiovisual Service | EU events, speeches, stockshots, institutional photos | AV Portal client endpoint, then portal backend | Implemented; one decoded shot sample |
 | UN Web TV | UN meetings, briefings, speeches | UN Transcripts API; catalog/direct links for older video | Implemented; transcript/player metadata and a decoded 1280×720 working window; editing original not cleared |
 | UN Audiovisual Library | UN historical footage and high-quality originals | Browser attempt/import, asset URL/ID and supplied original | URL/browser; original request remains manual |
@@ -153,12 +153,9 @@ Implemented as `gdelt_tv` with shared planned-query accounting and explicit Arch
 
 ## X
 
-- **Retained route:** bounded CLI discovery through native `x_search` using the previously agreed Grok OIDC mode. The current client's selected `grok-4.7` pair, expiry/refresh, installed version and proxy headers are validated without switching model, account mode or API billing. One native call per request shares planned query limits; completed results can replay/resume without another inference. Other selected models stay unverified. `x-access` remains local diagnostics without inference or refresh. See [commands](GUIDE.md#providers--mapillary-telegram-and-x-access) and the dated [CLI/media observation](archive/quality-evidence-through-2026-10-07.md#catalog-acceptance-follow-up--2026-10-05-2132-candidate).
-- **Search:** use supported account/date filters and preserve the post URLs returned. Confirm exact quotations against the original post.
-- **Acquisition:** original-post retrieval, screenshot capture, and media download are separate operations. X Search is not a downloader; Grok OAuth does not substitute for credentials of a separate X API integration.
-- **Access:** verify supported model/tool, login, expiry, and refresh/re-login independently. Preserve the chosen OAuth mode rather than silently switching to API billing or a different model. Provider subscription limits still apply.
-- **Keep:** original post/account identity and citation evidence; search-reported date, original language and excerpts remain explicitly unverified until original viewing. Attached-media identity stays unknown until a separately verified operation establishes it. One public sample was viewed in the browser, acquired separately with yt-dlp and explicitly imported; this does not enable automatic remote X media acquisition. Keep translations and styled quotation cards separate from the original.
-- **Reference:** [xAI X Search](https://docs.x.ai/developers/tools/x-search). The subscription/OAuth route above is retained from project-specific research, not established solely by the public API guide.
+- **Route:** no search. The former Grok OAuth X Search and the `x-access` diagnostic were removed (2026-12-10); `search --provider x` is refused. Find the post in an authorized browser and register it with `resolve --url`. See [commands](GUIDE.md#providers--mapillary-telegram-and-x-access).
+- **Acquisition:** original-post viewing, screenshot capture, and media download are separate operations. Import what was actually viewed as a local original with `--original-for`; automatic remote X media acquisition is not implemented.
+- **Keep:** original post/account identity. Post text, date, language and attached media stay unverified until the original is viewed. Confirm exact quotations against the original post; keep translations and styled quotation cards separate from the original.
 
 ## EC Audiovisual Service
 
@@ -249,7 +246,7 @@ Implemented with shared locale/query accounting, public timed-transcript inspect
 - **Critical pairing:** match Reel ID/manifest/asset identity and duration. Preloaded recommendations may supply unrelated streams; the first two MP4 requests are not sufficient evidence. `blob:` is not a downloadable source URL.
 - **Fragment handoff:** reserve before browser discovery, import the observed canonical Reel, then link the collector MP4 with `resolve --original-for` and matching `--source-url`/observed pair conditions. A bounded 2026-10-06 sample completed capture, pairing, merge, full decoding, inspect, viewed preview and common review; human approval/rights remain separate.
 - **Keep:** canonical Reel URL, account, caption/context/date, and selected representation. Signed CDN URLs/configs remain private and may need recapture after expiry. The capture tool must actually expose the required responses; the pair collector does not discover them itself.
-- **References:** [current browser/acquisition procedure](GUIDE.md#instagram--navegadorplaywright-dois-streams-e-mp4), [Agent Reach access option](https://github.com/Panniantong/Agent-Reach/blob/main/docs/README_en.md#supported-platforms).
+- **References:** [current browser/acquisition procedure](GUIDE.md#instagram--browserplaywright-two-streams-and-mp4), [Agent Reach access option](https://github.com/Panniantong/Agent-Reach/blob/main/docs/README_en.md#supported-platforms).
 
 ## TikTok
 
@@ -258,7 +255,7 @@ Implemented with shared locale/query accounting, public timed-transcript inspect
 - **Profile discovery detail:** the current guide records `https://www.tiktok.com/embed/@USER` as a way to discover recent post IDs when the ordinary logged-out profile grid is empty or challenged. Check this route for the actual profile; it is not a guaranteed universal bypass or a global search API.
 - **Acquisition:** yt-dlp on the full post URL; resolve gathers title, handle, creator, and duration when the metadata request succeeds. Individual posts may require a session or be inaccessible.
 - **Keep:** post ID, canonical page, account, date/context, source language, and conditions. A discovered embed/post address is not reuse authorization.
-- **Reference:** [current TikTok procedure](GUIDE.md#provedor--tiktok).
+- **Reference:** [current TikTok procedure](GUIDE.md#provider--tiktok).
 
 ## Shared catalog result information
 

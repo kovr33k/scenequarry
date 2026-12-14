@@ -1,40 +1,40 @@
 ---
 name: scenequarry-review
-description: Monta o Storyboard local, entrega a URL para a pessoa decidir e importa as decisões salvas.
+description: Builds the local Storyboard, hands over the URL for the person to decide, and imports the saved decisions.
 ---
 
-# Mandar as prévias para revisão
+# Send the previews for review
 
-Use quando os candidatos já têm prévia e alguém precisa aprovar. Vale principalmente quando quem revisa **não é** a pessoa que está no chat.
+Use when the candidates already have previews and someone has to approve. Especially when the reviewer **is not** the person in the chat.
 
-1. Gere o Storyboard com as prévias já existentes:
-
-```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" review --project <projeto>
-```
-
-2. Suba a página em segundo plano, para não travar a conversa:
+1. Build the Storyboard from the existing previews:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --background --project <projeto>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" review --project <project>
 ```
 
-3. Entregue ao usuário a URL que o comando devolveu (por padrão `http://127.0.0.1:8767/review.html`) e diga, em uma linha, o que ele faz lá: olhar cada trecho, clicar em **Aprovar**, **Pedir ajuste** ou **Reprovar**, e clicar em **Salvar decisões** no fim. Avise que abrir o arquivo direto do disco, sem esta URL, pode desligar o salvamento. Então **pare e espere** a pessoa dizer que salvou.
-
-4. Quando ela avisar, importe:
+2. Serve the page in the background, so the conversation does not hang:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" import-review --by "NOME DA PESSOA" --project <projeto>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --background --project <project>
 ```
 
-Sem `--file`, ele pega sozinho o arquivo mais recente de `brolls/reviews/`. `--by` é o nome real de quem decidiu — nunca o seu, nunca "usuário".
+3. Give the user the URL the command returned (by default `http://127.0.0.1:8767/review.html`) and say, in one line in the user's language, what they do there: look at each clip, click **Approve**, **Request changes** or **Reject**, and click **Save decisions** at the end. Warn that opening the file straight from disk, without this URL, can turn saving off. Then **stop and wait** for the person to say they saved.
 
-5. A resposta traz o que foi aplicado e `skipped[]` com o motivo de cada item pulado (`stale_epoch` = o intervalo mudou depois da decisão; `signature_mismatch` = o trecho não é mais o mesmo). Repasse os pulados ao usuário e regenere a prévia dos que precisarem.
-
-6. Pare o servidor quando terminar:
+4. When they say so, import:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --stop --project <projeto>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" import-review --by "REVIEWER NAME" --project <project>
 ```
 
-Se a pessoa que decide está no próprio chat, você não precisa do board: descreva os contact sheets, pergunte "aprova todos, ou quais?" e registre os IDs que você mostrou com `approve --candidate ID1 --candidate ID2 … --by NOME --channel chat --statement "frase exata"` (`--all` só quando mostrou todos). Silêncio nunca é aprovação.
+Without `--file`, it picks the latest file in `brolls/reviews/` by itself. `--by` is the real name of whoever decided — never yours, never "user".
+
+5. The response lists what was applied and `skipped[]` with each skipped item's reason (`stale_epoch` = the interval changed after the decision; `signature_mismatch` = the clip is no longer the same). Pass the skipped ones on to the user and regenerate the previews that need it.
+
+6. Stop the server when done:
+
+```sh
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --stop --project <project>
+```
+
+When the person who decides is in the chat, you do not need the board: describe the contact sheets, ask "approve all, or which ones?" and record the IDs you showed with `approve --candidate ID1 --candidate ID2 … --by NAME --channel chat --statement "exact words"` (`--all` only when you showed them all). Silence is never approval.

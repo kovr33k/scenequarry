@@ -248,6 +248,24 @@ class SearchChains(unittest.TestCase):
         self.assertEqual(["commons", "youtube"], [entry["catalog"] for entry in rows["closing"]["catalogs"]])
         self.assertEqual("Narração original do encerramento", rows["closing"]["context"]["narration"])
 
+    def test_plan_without_catalogs_shows_the_saved_chain(self):
+        plan_chain(self.project, ["archive", "commons"])
+        before = (self.project / "brolls" / "manifest.json").read_bytes()
+        shown = call(self.project, "search-plan", "--shot", "opening")
+        self.assertEqual(
+            ["archive", "commons"], [entry["catalog"] for entry in shown["search_progress"][0]["catalogs"]]
+        )
+        self.assertEqual(before, (self.project / "brolls" / "manifest.json").read_bytes())
+
+    def test_search_help_says_planned_queries_need_an_assessment(self):
+        import contextlib
+        import io
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            parse_args(["search", "--help"])
+        self.assertIn("search-assess", out.getvalue())
+
     def test_plan_errors_reject_bad_chains_without_saving(self):
         with self.assertRaisesRegex(OperationError, "one to five"):
             call(self.project, "search-plan", "--shot", "opening")
@@ -438,7 +456,7 @@ class SearchChains(unittest.TestCase):
                 with self.assertRaisesRegex(OperationError, "Three suitable distinct"):
                     action()
             provider.assert_not_called()
-        with self.assertRaisesRegex(OperationError, "Aprovação humana"):
+        with self.assertRaisesRegex(OperationError, "Human approval"):
             call(self.project, "fetch", "--candidate", confirmed[0])
         self.assertEqual(3, len(stored(self.project)["confirmations"]))
 
@@ -574,7 +592,7 @@ class SearchChains(unittest.TestCase):
         plan_chain(self.project, ["archive", "nasa"])
         with (
             patch.object(providers, "search", side_effect=KeyboardInterrupt),
-            self.assertRaisesRegex(OperationError, "interrompida"),
+            self.assertRaisesRegex(OperationError, "interrupted"),
         ):
             planned(self.project, "factory")
         with patch.object(providers, "search") as provider:
@@ -597,7 +615,7 @@ class SearchChains(unittest.TestCase):
             planned(self.project, "second wording")
         with (
             patch.object(providers, "search", side_effect=KeyboardInterrupt),
-            self.assertRaisesRegex(OperationError, "interrompida"),
+            self.assertRaisesRegex(OperationError, "interrupted"),
         ):
             planned(self.project, "third wording")
         reloaded = Ledger(self.project, recover=False).data["search_plans"]["opening"]
@@ -747,7 +765,7 @@ class SearchChains(unittest.TestCase):
             planned(self.project, "five")
         with (
             patch.object(providers, "search", side_effect=KeyboardInterrupt),
-            self.assertRaisesRegex(OperationError, "interrompida"),
+            self.assertRaisesRegex(OperationError, "interrupted"),
         ):
             planned(self.project, "six")
         reloaded = Ledger(self.project, recover=False).data["search_plans"]["opening"]
