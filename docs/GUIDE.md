@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-12
+updated: 2026-12-21
 tags: [scenequarry, guide, installation, providers, storyboard, graphics, ai]
 ---
 
@@ -1154,7 +1154,7 @@ Every content record has integer `schema_version: 1`, `kind`, bounded `title` an
 
 For a map, save a selected WGS84 GeoJSON FeatureCollection under `graphics-data/`, with unique string feature ids. Declare its `data_ref`, actual `data_sha256`, ordered `[west,south,east,north]` `bounds` and contained `focus`, plus one `layers` entry per beat (`feature_id`, `label_point`, `geometry`, `treatment`). Embedded geometry must exactly match the selected file. Polygon rings are closed, bounded to 10000 points per layer; MultiPolygon holes are retained. Antimeridian-crossing bounds are refused. The editable equirectangular camera interpolates to the focus; it is not an area or distance measurement. Declare `geography`, `recognized`, `claim` or `illustrative` from the actual evidence. Claims receive dashed amber outlines. Hollow Point markers are illustrative, never actual facilities. Research the legal/reference-date basis before calling a border recognized; a de facto dataset does not supply that conclusion.
 
-For custom authoring, save one locally authored, reviewed JSX entry exporting `AuthorScene`. Declare its `source_ref`, actual `source_sha256` and editable JSON `data`; the framework passes the saved scene, local beat frames and other frozen props. The entry is executable authoring code, not a sandbox: review imports and side effects, use the installed React/Remotion runtime and frozen local assets, and keep credentials and originals out of it. `references/graphics/ProcessScene.jsx` and `RelationshipScene.jsx` are editable starting examples with four-stage and three-node layouts. Copy an example explicitly into the project's `graphics-data/` before editing it. They remain custom compositions, not generalized process/network templates. Qualitative motion is labelled conceptual; record source-backed labels and arrow meaning without unsupported ratios, speeds, equipment layouts or amounts.
+For manual custom authoring, save one locally authored, reviewed JSX entry exporting `AuthorScene`. Declare its `source_ref`, actual `source_sha256` and editable JSON `data`; the framework passes the saved scene, local beat frames and other frozen props. The entry is executable authoring code, not a sandbox: review imports and side effects, use the installed React/Remotion runtime and frozen local assets, and keep credentials and originals out of it. `references/graphics/ProcessScene.jsx` and `RelationshipScene.jsx` are editable starting examples with four-stage and three-node layouts. Copy an example explicitly into the project's `graphics-data/` before editing it. They remain custom compositions, not generalized process/network templates. Qualitative motion is labelled conceptual; record source-backed labels and arrow meaning without unsupported ratios, speeds, equipment layouts or amounts.
 
 Attach the selected data/code as `--asset-ref` at assignment and register its content-bound `--material-use` declaration with `rendered_use`, `raw_redistribution`, `evidence` and `conditions`. This editable route requires explicit permitted finished-video use and raw code/data redistribution; an unknown or restricted raw dataset is refused rather than copied into props/source packages. Other media/effects retain their independent held-asset workflow. Preserve provenance, reference dates and terms in graphics facts. Source input changes require explicit rebinding of the actual hash and permission; continuation never adopts occupied foreign files.
 
@@ -1255,7 +1255,7 @@ Review generation may use local FFmpeg to cache a representative poster from eac
 
 `graphics-continue --project <PROJECT> [--occurrence <ID> | --request <ID>]` explicitly inspects assignments one at a time under the existing writer lock. `--request` selects the exact saved reference request or its fixed shared targets as described in [reference recovery](#recover-interrupted-reference-work). Without it, existing assignment continuation remains available. It reuses a complete version only after checking frozen artifacts, current assignment/timing/context/style, data bytes, template sources, worker and runtime/profile dependencies. It never submits or polls narration analysis. Unchanged transcript analysis stays saved; known pending or unknown paid outcomes still use the separate narration commands and never trigger blind resubmission.
 
-A verified render interrupted during publication can finish the same version without executing the worker again. An interruption before a durable verified result retains the partial files and reports `repair_required`; it does not call them complete. A foreign publication destination or changed snapshot is preserved and reported. Local changes create a new version only for their dependent occurrence. `graphics-style` appends a shared revision and updates pending assignments to it; old versions and approvals remain historical. A changed version always needs fresh human approval.
+A verified render interrupted during publication can finish the same version without executing the worker again. An interruption before a durable verified result retains the partial files and reports `repair_required`; it does not call them complete. A foreign publication destination or changed snapshot is preserved and reported. Local changes create a new version only for their dependent occurrence. Documentary `graphics-style` revisions update all assignments. Private pack changes update only custom assignments; old versions and approvals remain historical. A changed version always needs fresh human approval.
 
 Save partial work with `graphics-checkpoint --occurrence <ID> --stage research|authoring|waiting|error --outcome "<actual outcome>" --ref graphics-data/<file> --project <PROJECT>`. Research/authoring needs actual saved files; their hashes and assignment context appear in `status.graphics.items[].work`. A checkpoint preserves work and evidence, rather than executing an arbitrary source file or proving a finished render. Waiting/error checkpoints and unresolved questions pause only that occurrence. Resume after explicitly updating the assignment or saving the next work stage.
 
@@ -1526,3 +1526,38 @@ The main flow is `python3 scripts/gb.py <subcommand>` (see [Editorial flow](#edi
 - `vertical.sh <in>` reformats an existing clip to 9:16 with a blurred background; it has no equivalent in `gb.py`.
 
 Dependencies: `yt-dlp` + FFmpeg. Using these scripts skips the record in `events.jsonl`, the review signature and `permit`; prefer `gb.py` for any material going to `clips/` or to the Storyboard.
+
+## Private style packs and external authoring
+
+Use a private local folder containing `style.json` and its declared files. Follow the [pack schema](../schemas/graphics-style.schema.json). A minimal synthetic manifest is shown below.
+
+```json
+{
+  "schema_version": 1,
+  "id": "example",
+  "colors": {"background": "#101010", "accent": "#FFC000"},
+  "fonts": [],
+  "text_sizes": {"title": 96, "body": 48},
+  "rules": ["rules/layout.md"],
+  "logos": {}
+}
+```
+
+List rules in reading order. A font face needs `family`, numeric `weight`, `style`, `file` and a local `license` text file. Logos map named tokens to PNG, JPEG, WebP or SVG files. Use relative slash-separated paths. File names may use non-Latin letters. Links, junctions, remote assets, duplicate faces and case collisions are rejected. The limits are 256 KiB per text file, 16 MiB per binary and 64 MiB total.
+
+For every font and logo, add a `terms` entry keyed by its exact manifest path. Record actual `rendered_use`, `raw_redistribution`, `conditions` and a nonempty `evidence` array. Rendering and authoring require permitted rendered use and either permitted or restricted redistribution. Supply only license documents that may be included in delivery. The bundled default font license covers only that font.
+
+```powershell
+python scripts/gb.py graphics-style --project PROJECT --pack PRIVATE_PACK
+python scripts/gb.py graphics-style --project PROJECT --refresh
+python scripts/gb.py graphics-author --project PROJECT --occurrence OCC --material-use $declaration
+python scripts/gb.py graphics-render --project PROJECT --occurrence OCC
+```
+
+The first command remembers the folder in private project configuration and snapshots original bytes under `brolls/graphics-data/styles/`. Refresh only when the external folder changes. Identical bytes reuse the active revision. Rendering uses the snapshot even if the original folder disappears. Only custom scenes receive `props.style` with colors, text sizes, font faces and local logo paths. Rules stay out of props. An ordinary documentary revision returns all assignments to that style.
+
+External authoring is optional and requires the pinned graphics installation, Node and an authenticated author agent: `agy` for the default model or Claude Code (`claude`) for `claude-*` models. Read [external authoring security](SECURITY.md#external-graphics-authoring) first. Set `$declaration` to the operator's JSON material-use declaration with `ref` equal to `graphics-data/AuthorScene.jsx`, both `rendered_use` and `raw_redistribution` explicitly permitted, genuine `evidence` and `conditions`. Omit the hash. The CLI binds the permission to the actual attempt file and computed SHA-256. Inspect the new JSX before the render command.
+
+Pass `--request ID` for an authorized saved revision. The default `--model gemini-4-neon-high` uses a 540-second print timeout per turn. When the finished scene fails validation, the CLI returns the error once to the same agent conversation and validates the corrected files. Each turn is a separate saved run with its own usage. A timeout, an interruption, an agent error or missing local tools are never retried. Use `--timeout` in seconds or `--agent-command` for a test executable. A `claude-*` model runs at high effort through Claude Code without a shell, project instructions or plugins; its quota is not recorded. No automatic fallback occurs. A maintainer can explicitly select a different model. Each run records the handoff hash, model, quota snapshots, available metrics and private diagnostics. Failure preserves bounded partial outputs and leaves the prior scene binding intact. For a failed render with unchanged meaning, use `--repair` when authoring and rendering. The repair continues the conversation that wrote the scene and passes it the render error. It starts a new conversation when the model changed, the conversation was not saved or the last attempt failed. At most two repair renders are allowed.
+
+Keep the normal approval and selection workflow. Delivery includes permitted visual assets, license documents and the frozen runtime manifests. Private rule documents, agent logs and installed modules stay out. Install the recorded dependencies with `npm ci --ignore-scripts` in the delivered package. Run `python rerender.py --check --browser-executable PREPARED_BROWSER` and supply `--held-ref REF=FILE` for each restricted original from `separately-held.json`. Remove `--check` to render. Use only local map data. WebGL and map scenes still need an offline visual trial.

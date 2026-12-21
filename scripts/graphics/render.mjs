@@ -1,5 +1,6 @@
-import {bundle} from "@remotion/bundler";
-import {ensureBrowser, renderMedia, selectComposition} from "@remotion/renderer";
+import path from "node:path";
+import {createRequire} from "node:module";
+import {fileURLToPath} from "node:url";
 import fs from "node:fs";
 import process from "node:process";
 
@@ -10,6 +11,48 @@ function arg(name) {
   }
   return process.argv[index + 1];
 }
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const runtime = fs.existsSync(path.join(here, "node_modules")) ? here : path.dirname(here);
+
+function validateScene(file, generated) {
+  const {parse} = createRequire(import.meta.url)("@babel/parser");
+  const pins = JSON.parse(fs.readFileSync(path.join(here, "package.json"), "utf8")).dependencies;
+  const allowed = Object.keys(pins).filter(name => !["@remotion/bundler", "@remotion/renderer"].includes(name));
+  const ast = parse(fs.readFileSync(file, "utf8"), {sourceType: "module", plugins: ["jsx"]});
+  const hooks = new Set();
+  let exported = false;
+  function visit(node) {
+    if (!node || typeof node !== "object") return;
+    if (node.type === "ExportNamedDeclaration") {
+      const decl = node.declaration;
+      if (decl?.id?.name === "AuthorScene" || decl?.declarations?.some(d => d.id.name === "AuthorScene") ||
+          node.specifiers.some(s => s.exported.name === "AuthorScene")) exported = true;
+    }
+    if (node.type === "ImportDeclaration" || node.type?.startsWith("Export")) {
+      const source = node.source?.value;
+      if (source !== undefined && !allowed.includes(source) &&
+          !/^world-atlas\/[a-z0-9-]+\.json$/.test(source)) throw Error("Unsupported scene import: " + source);
+    }
+    if (["Import", "ImportExpression", "MetaProperty"].includes(node.type) ||
+        (node.type === "Identifier" && ["require", "module", "eval", "Function", "fetch", "WebSocket", "XMLHttpRequest", "__webpack_require__"].includes(node.name)) ||
+        (node.type === "StringLiteral" && /^(https?:|file:|\/\/)/i.test(node.value) && node.value !== "http://www.w3.org/2000/svg")) {
+      throw Error("Dynamic loading or remote resources are forbidden");
+    }
+    if (node.type === "CallExpression") hooks.add(node.callee.name);
+    Object.values(node).forEach(visit);
+  }
+  visit(ast.program);
+  if (!exported || (generated && (!hooks.has("useCurrentFrame") || !hooks.has("useVideoConfig"))))
+    throw Error("Expected named AuthorScene and frame-driven hooks");
+}
+
+if (arg("--validate-scene")) {
+  validateScene(arg("--validate-scene"), true);
+  process.exit(0);
+}
+const {bundle} = await import("@remotion/bundler");
+const {ensureBrowser, renderMedia, selectComposition} = await import("@remotion/renderer");
 
 function refuseDownload() {
   throw new Error(
@@ -192,6 +235,7 @@ if (!jobPath) {
 delete process.env.GB_GRAPHICS_PREPARE_BROWSER;
 
 const job = JSON.parse(fs.readFileSync(jobPath, "utf8"));
+if (job.composition === "CustomScene") validateScene(path.join(path.dirname(job.entry), "AuthorScene.jsx"), false);
 const requested = job.browserExecutable || null;
 if (requested && !fs.existsSync(requested)) {
   throw new Error(
@@ -207,6 +251,10 @@ if (!status.path || status.type === "no-browser" || status.type === "version-mis
 const serveUrl = await bundle({
   entryPoint: job.entry,
   publicDir: job.publicDir,
+  webpackOverride: config => ({
+    ...config,
+    resolve: {...config.resolve, modules: [path.join(runtime, "node_modules")]},
+  }),
 });
 
 const composition = await selectComposition({

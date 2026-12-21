@@ -22,6 +22,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TypeGuard
 
+from . import graphics_style
 from .config import tool_path
 from .ledger import digest
 from .media import run as media_run
@@ -72,14 +73,7 @@ FRAME_ROUNDING = "half_up_nonnegative"
 PIXEL_FORMAT = "yuv420p"
 COLOR_SPACE = "bt709"
 IMAGE_FORMAT = "png"
-PINNED = {
-    "remotion": "4.0.534",
-    "@remotion/renderer": "4.0.534",
-    "@remotion/bundler": "4.0.534",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "@fontsource/ibm-plex-sans": "5.3.0",
-}
+PINNED = json.loads((PACKAGE_ROOT / "package.json").read_text(encoding="utf-8"))["dependencies"]
 FONT_FILES = (
     "ibm-plex-sans-latin-400-normal.woff",
     "ibm-plex-sans-latin-700-normal.woff",
@@ -411,6 +405,10 @@ def _validate_graphics_payload(graphics, project_id=None):
     from .graphics_reference_context import validate as validate_reference_states
 
     validate_reference_states(graphics)
+    if "author_runs" in graphics or any("author_run_id" in version for version in versions.values()):
+        from .graphics_author import validate_runs
+
+        validate_runs(graphics)
 
 
 def _validate_profile(profile):
@@ -430,6 +428,7 @@ def _validate_profile(profile):
 def _validate_style_record(revision):
     if not isinstance(revision, dict) or not _is_int(revision.get("revision")):
         raise ValueError
+    graphics_style.validate(revision)
     if revision["revision"] < 1:
         raise ValueError
     if revision.get("family") != "documentary":
@@ -1076,6 +1075,11 @@ def classify_material_use(root, version, items=None):
     _classify_facts_sources(ctx, frozen)
     _classify_audio_effects(ctx, frozen)
     _classify_background(ctx, frozen)
+    for asset in graphics_style.assets(version.get("style") or {}):
+        if asset["raw_redistribution"] == "restricted":
+            ctx["separately_held"].append(asset)
+        else:
+            ctx["permitted_raw"].append(asset)
     return {
         "reasons": _unique(ctx["reasons"]),
         "permitted_raw": ctx["permitted_raw"],
@@ -1382,6 +1386,7 @@ def _validate_fingerprints(version, assignment, style, props):
     font_keys = FONT_FILES if runtime["kind"] == "remotion" else ()
     _validate_hash_map(fingerprints.get("fonts"), font_keys)
     _validate_inputs_map(fingerprints.get("inputs"), _assignment_input_refs(assignment))
+    graphics_style.validate_frozen(fingerprints, style, assignment, props)
     _validate_optional_fingerprints(fingerprints, version, assignment)
 
 
@@ -2335,7 +2340,7 @@ def graphics_content_payload(version):
         "style_sha256": fingerprints.get("style_sha256"),
         "props_sha256": fingerprints.get("props_sha256"),
     }
-    for key in ("audio", "facts", "background", "alignment", "references"):
+    for key in ("audio", "facts", "background", "alignment", "references", "style_files"):
         value = fingerprints.get(key)
         if value is not None:
             payload[key] = value
@@ -2471,6 +2476,7 @@ def _declared_fingerprint_files(version):
     declared = []
     declared.extend(_declared_source_files(fingerprints))
     declared.extend(_declared_font_files(fingerprints))
+    declared.extend(graphics_style.declared(fingerprints.get("style_files", [])))
     declared.extend(_declared_input_files(fingerprints))
     declared.extend(_declared_runtime_files(fingerprints))
     declared.extend(_declared_audio_files(fingerprints))
@@ -4554,11 +4560,25 @@ def style_command(ledger, args):
     existing = bool(ledger.data.get("items"))
     graphics = _graphics(ledger)
     graphics["profile"] = _profile_for_write(graphics, getattr(args, "confirm_fps", None), existing_project=existing)
+    pack = getattr(args, "pack", None)
+    extra = {}
+    if pack or getattr(args, "refresh", False):
+        extra = graphics_style.snapshot(ledger.root, pack)
+        current = _ensure_style(graphics)
+        if current.get("pack_sha256") == extra["pack_sha256"]:
+            return {
+                "style": current,
+                "current_style_revision": current["revision"],
+                "profile": graphics["profile"],
+                "approved": False,
+            }
     record = _append_style(
         graphics, note=getattr(args, "note", None), family=getattr(args, "family", None) or "documentary"
     )
+    record.update(extra)
     for occurrence in graphics["occurrences"].values():
-        occurrence["style_revision"] = record["revision"]
+        if not extra or occurrence["template"] == "custom":
+            occurrence["style_revision"] = record["revision"]
     ledger.save("graphics-style")
     return {
         "style": record,
@@ -4648,6 +4668,8 @@ def assign_command(ledger, args):
     graphics = _graphics(ledger)
     graphics["profile"] = _profile_for_write(graphics, getattr(args, "confirm_fps", None), existing_project=existing)
     style = _ensure_style(graphics, note=getattr(args, "style_note", None))
+    if template != "custom" and "pack_sha256" in style:
+        style = next(item for item in reversed(graphics["style_revisions"]) if "pack_sha256" not in item)
     occ_id = args.occurrence
     previous = graphics["occurrences"].get(occ_id)
     if previous and previous.get("scene_id") != scene_id:
@@ -5487,6 +5509,9 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
 
     screen = screen_language(ledger.root.parent)
     props = localize(_clip_props(occ, graphics["profile"]["fps"]), occ["template"], screen["language"])
+    if "pack_sha256" in style:
+        list(graphics_style.assets(style))
+        props["style"] = graphics_style.props(style)
     input_hashes = {rel: digest(path) for rel, path in ref_pairs}
     mapping = _input_mapping(ref_pairs, input_hashes)
     if "material_use" in occ:
@@ -5538,6 +5563,17 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
         "diagnostics": None,
         "approval": None,
     }
+    if "pack_sha256" in style:
+        fingerprints["style_files"] = style["files"]
+    for run in reversed(graphics.get("author_runs", [])):
+        if (
+            run["status"] == "success"
+            and run["occurrence_id"] == occ["occurrence_id"]
+            and run["source_ref"] == _as_dict(occ.get("scene_content")).get("source_ref")
+            and run["source_sha256"] == source_hashes.get("AuthorScene.jsx")
+        ):
+            record["author_run_id"] = run["id"]
+            break
     if audio_record is not None and _audio_duration_repair_reasons(occ):
         raise ValueError(
             "Scene duration changed after audio was attached. Run graphics-audio for "
@@ -5554,6 +5590,8 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
         source_dir = version_dir / "source"
         font_dir = version_dir / "inputs" / "fonts"
         public_fonts = version_dir / "public" / "fonts"
+        if "pack_sha256" in style:
+            graphics_style.freeze(ledger.root, version_dir, style)
         for name in source_names:
             _copy_checked(source_paths[name], source_dir / name, source_hashes[name])
         if kind == "remotion":

@@ -56,13 +56,14 @@ SUMMARIES = {
     "serve": "Serve brolls/review.html on 127.0.0.1 to open the Storyboard in the browser",
     "deliver": "Organize collected clips, approved graphics and permitted reviewed AI coverage in entrega/",
     "graphics-doctor": "Diagnose the optional local Remotion graphics runtime without changing a project",
-    "graphics-style": "Record a proposed documentary graphics style revision; does not approve a scene",
+    "graphics-style": "Record a documentary style or import a private custom-scene pack without approving a scene",
     "graphics-assign": "Register an explicit graphics occurrence from original scenario fields",
     "graphics-render": "Render one graphics occurrence into a new immutable version for review",
     "graphics-continue": "Continue saved graphics sequentially, verifying dependencies and reusing intact results",
     "graphics-checkpoint": "Save actual research, authoring or waiting work without declaring a finished render",
     "graphics-timeline": "Save editable dated milestones and narration-clock emphasis for one timeline occurrence",
     "graphics-content": "Save selected geographic data or editable authored custom scene content",
+    "graphics-author": "Author one custom scene with an external model and explicit source permissions",
     "graphics-handoff": "Save one specialist context packet for host delegation or recovery; never launch an agent",
     "graphics-approve": "Record an explicit human approval of one complete graphics version; render is not approval",
     "graphics-select": "Select an existing complete graphics version without rewriting frozen files",
@@ -192,6 +193,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         "graphics-checkpoint",
         "graphics-timeline",
         "graphics-content",
+        "graphics-author",
         "graphics-handoff",
         "graphics-approve",
         "graphics-select",
@@ -770,6 +772,9 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             g.add_argument("--file", help="Local file already authorized for import")
             g.add_argument("--un-asset-id", help="Observed UN Audiovisual Library Asset ID; imports a request locator")
         if name == "graphics-style":
+            source = p.add_mutually_exclusive_group()
+            source.add_argument("--pack", help="Private directory containing style.json")
+            source.add_argument("--refresh", action="store_true", help="Reimport the configured private pack")
             p.add_argument(
                 "--family",
                 default="documentary",
@@ -887,6 +892,24 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             )
             p.add_argument("--outcome", required=True, help="Actual saved work or pending question; not an approval")
             p.add_argument("--ref", action="append", help="Existing confined graphics-data/, previews/ or clips/ file")
+        if name == "graphics-author":
+            p.add_argument("--occurrence", required=True, help="Assigned custom occurrence id")
+            p.add_argument("--request", help="Exact unprocessed revision request authorized in chat")
+            p.add_argument(
+                "--model",
+                default="gemini-4-neon-high",
+                help="Model for this scene; claude-* runs through Claude Code (default: %(default)s)",
+            )
+            p.add_argument(
+                "--agent-command", help="Agent executable (default: claude for claude-* models, otherwise agy)"
+            )
+            p.add_argument("--timeout", type=int, default=540, help="Agent timeout in seconds for each turn")
+            p.add_argument(
+                "--repair", action="store_true", help="Repair a failed render without changing its narrative meaning"
+            )
+            p.add_argument(
+                "--material-use", required=True, help="Explicit JSON permission for graphics-data/AuthorScene.jsx"
+            )
         if name == "graphics-handoff":
             p.add_argument("--occurrence", required=True, help="One occurrence delegated or restored by the agent host")
             p.add_argument(

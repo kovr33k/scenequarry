@@ -5,11 +5,24 @@
   "type": "module",
   "description": "Optional Remotion renderer for scenequarry graphics. Not required for collection.",
   "dependencies": {
-    "remotion": "4.0.534",
-    "@remotion/renderer": "4.0.534",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/oswald": "5.3.1",
+    "@react-three/fiber": "9.8.2",
     "@remotion/bundler": "4.0.534",
+    "@remotion/gsap": "4.0.534",
+    "@remotion/renderer": "4.0.534",
+    "@remotion/three": "4.0.534",
+    "d3": "7.9.2",
+    "flubber": "0.4.2",
+    "gsap": "3.15.1",
+    "maplibre-gl": "6.23.0",
+    "pmtiles": "4.5.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "@fontsource/ibm-plex-sans": "5.3.0"
+    "remotion": "4.0.534",
+    "three": "0.187.0",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
   }
 }

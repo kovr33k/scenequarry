@@ -860,16 +860,6 @@ def _graphics_origin_dates(version, dest_root):
     return stamp, stamp
 
 
-GRAPHICS_RUNTIME_PINS = {
-    "remotion": "4.0.534",
-    "@remotion/renderer": "4.0.534",
-    "@remotion/bundler": "4.0.534",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "@fontsource/ibm-plex-sans": "5.3.0",
-}
-
-
 RERENDER_ADAPTER = '''#!/usr/bin/env python3
 """Package-local rerender adapter. Frozen originals stay in brolls/graphics/.
 
@@ -995,6 +985,15 @@ def _add_rel(bucket, rel):
         bucket.append(rel)
 
 
+def _style_rel(item):
+    rel = item.get("frozen_ref") or ""
+    if not rel.startswith(("public/fonts/style/", "public/style/")):
+        return None
+    if any(not part or part.endswith(".") or not all(c.isascii() and (c.isalnum() or c in "._-") for c in part) for part in rel.split("/")):
+        return None
+    return rel[len("public/"):]
+
+
 def _reconstruction_rels(held, fingerprints, props):
     by_ref = {}
     for item in held:
@@ -1006,6 +1005,7 @@ def _reconstruction_rels(held, fingerprints, props):
         bucket = by_ref.setdefault(ref, [])
         _add_rel(bucket, _frozen_cue_rel(item))
         _add_rel(bucket, _frozen_media_rel(item))
+        _add_rel(bucket, _style_rel(item))
         extra = item.get("frozen_refs")
         if isinstance(extra, list):
             for frozen in extra:
@@ -1199,16 +1199,6 @@ def _resolve_browser(path):
     return real
 
 
-_PINNED_RUNTIME = {
-    "remotion": "4.0.534",
-    "@remotion/renderer": "4.0.534",
-    "@remotion/bundler": "4.0.534",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "@fontsource/ibm-plex-sans": "5.3.0",
-}
-
-
 def _pin_version(value):
     return str(value or "").strip().lstrip("=^~")
 
@@ -1226,7 +1216,7 @@ def _installed_version(name):
 
 
 def _expected_pins(runtime):
-    expected = dict(_PINNED_RUNTIME)
+    expected = {}
     pins = runtime.get("pins") if isinstance(runtime.get("pins"), dict) else {}
     for name, version in pins.items():
         pinned = _pin_version(version)
@@ -1290,7 +1280,7 @@ def _held_errors(held, mapping):
             errors.append(
                 "--held-ref " + str(ref) + " sha256 " + actual + " does not match separately-held.json " + str(expected)
             )
-        if item.get("frozen_ref") is not None and _frozen_cue_rel(item) is None and _frozen_media_rel(item) is None:
+        if item.get("frozen_ref") is not None and _frozen_cue_rel(item) is None and _frozen_media_rel(item) is None and _style_rel(item) is None:
             errors.append(
                 "separately-held frozen_ref must be public/audio/<cue-file> or public/media/<file> "
                 "for reconstruction: " + str(item.get("frozen_ref"))
@@ -1366,6 +1356,16 @@ def _preflight(config, props, held, held_map, browser, output):
     for ref, dests in rels_by_ref.items():
         if ref in held_map:
             reconstructable.extend(dests)
+    for item in (fingerprints or {}).get("style_files", []):
+        role = item["role"]
+        if role not in ("font", "logo", "license"):
+            continue
+        rel = ("fonts/style/" if role == "font" else "style/") + item["ref"]
+        if rel in reconstructable and role != "license":
+            continue
+        target = _confined(("inputs/" if role == "license" else "public/") + rel, "style asset")
+        if not target.is_file() or _digest(target) != item["sha256"]:
+            errors.append("Missing or changed style asset: " + rel)
     errors.extend(_cue_gap_errors(props, public_dir, reconstructable))
     errors.extend(_background_gap_errors(props, public_dir, reconstructable))
     runtime_errors, pins, installed = _runtime_errors(kind, worker_path, browser, runtime)
@@ -1585,7 +1585,7 @@ def _graphics_rerender_config(version):
             "inputs_package_json": "inputs/package.json" if remotion else None,
             "inputs_package_lock": "inputs/package-lock.json" if remotion else None,
             "node_modules": "node_modules" if remotion else None,
-            "pins": dict(GRAPHICS_RUNTIME_PINS) if remotion else None,
+            "pins": dict(runtime.get("pinned") or {}) if remotion else None,
             "install": {
                 "command": "npm ci --ignore-scripts",
                 "cwd": ".",
@@ -1872,6 +1872,17 @@ def _graphics_binary_copies(ledger, version, material):
         for item in material.get("separately_held") or []
         if isinstance(item, dict) and isinstance(item.get("ref"), str)
     }
+    from .graphics_style import assets, declared
+
+    style_assets = {a["ref"]: a["frozen_ref"] for a in assets(version.get("style") or {})}
+    restricted = {style_assets[ref] for ref in held_refs if ref in style_assets}
+    for item in fingerprints.get("style_files", []):
+        if item["role"] in ("manifest", "rule"):
+            continue
+        paths = list(declared([item]))
+        if any(path in restricted for path, _ in paths):
+            continue
+        copies.extend((path, version_dir / path) for path, _ in paths)
     audio_copies, audio_by_ref = _permitted_fingerprint_asset_copies(
         _as_dict(fingerprints.get("audio")).get("assets"), version_dir, held_refs, "public/audio/"
     )
@@ -1883,6 +1894,8 @@ def _graphics_binary_copies(ledger, version, material):
     inputs = _as_dict(fingerprints.get("inputs"))
     for entry in material.get("permitted_raw") or []:
         rel = entry.get("ref")
+        if rel in style_assets:
+            continue
         frozen = _frozen_path_for_permitted_ref(rel, inputs, audio_by_ref, media_by_ref)
         if not isinstance(frozen, str):
             raise ValueError("Permitted raw ref is missing its frozen path: " + str(rel))

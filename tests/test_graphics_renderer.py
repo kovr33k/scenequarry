@@ -18,6 +18,14 @@ class PreparedBrowserTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "render.mjs").write_bytes((ROOT / "scripts/graphics/render.mjs").read_bytes())
+            (root / "source").mkdir()
+            (root / "source/AuthorScene.jsx").write_text("export const AuthorScene = () => null;")
+            (root / "package.json").write_text('{"dependencies":{}}')
+            parser = root / "node_modules/@babel/parser"
+            parser.mkdir(parents=True)
+            (parser / "index.js").write_text(
+                "exports.parse = () => ({program: {type:'ExportNamedDeclaration', specifiers:[{exported:{name:'AuthorScene'}}]}});"
+            )
             browser = root / "prepared-browser.exe"
             browser.write_bytes(b"Synthetic prepared-browser path; no executable is launched.")
             modules = {
@@ -71,3 +79,31 @@ export async function renderMedia(options) {
             observed = json.loads((root / "observed.json").read_text())
             self.assertEqual(str(browser), observed["selectedBrowser"])
             self.assertEqual("CustomScene", observed["id"])
+
+    @unittest.skipUnless(shutil.which("node"), "Node required")
+    def test_font_loader_waits_for_every_face_and_cancels_on_failure(self):
+        source = (ROOT / "scripts/graphics/src/LocalFonts.jsx").read_text()
+        loader = source[source.index("export function loadFaces") : source.index("export function StyleFonts")]
+        script = (
+            """let events=[];
+const delayRender=()=>events.push("wait");
+const continueRender=()=>events.push("continue");
+const cancelRender=()=>events.push("cancel");
+const staticFile=path=>path;
+const document={fonts:{add:face=>events.push(face.family)}};
+class FontFace {
+  constructor(family,url){this.family=family;this.url=url;}
+  async load(){if(this.url.includes("missing")) throw Error("missing");return this;}
+}
+"""
+            + loader
+            + """
+loadFaces([{family:"First",src:"one.woff2"},{family:"Second",src:"two.woff"}]);
+await new Promise(resolve=>setImmediate(resolve));
+loadFaces([{family:"Missing",src:"missing.woff2"}]);
+await new Promise(resolve=>setImmediate(resolve));
+console.log(JSON.stringify(events));
+"""
+        )
+        done = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, check=True)
+        self.assertEqual(["wait", "First", "Second", "continue", "wait", "cancel"], json.loads(done.stdout))
