@@ -1743,6 +1743,10 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         cmd in ("search-plan", "search-browser", "search-import") or getattr(args, "planned", False)
     )
     ledger = Ledger(args.project, recover=not plan_dry_run)
+    if cmd == "visuals-export":
+        from getbrolls.visuals_export import export_command
+
+        return export_command(ledger, args)
     if cmd in (
         "graphics-style",
         "graphics-assign",

@@ -47,6 +47,7 @@ SUMMARIES = {
     "import-beats": "Import beats from an approved beats.json into BRIEF.md, keeping authored route and target fields",
     "dossier-videos": "List videos and clip timecodes the scenario's dossier cites, per beat, plus the case's topic videos",
     "voice-timing": "Read Voiceover's voice.json: each beat's narration-clock window and word times; read-only",
+    "visuals-export": "Write visuals.json for the episode assembler: each beat's clips and graphics on the voice clock",
     "remember": "Record an approved or rejected reference in the project memory",
     "references": "Consult the project's memorized references",
     "learn": "Keep a search, preference or useful clip in the cross-project library",
@@ -168,6 +169,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         "import-beats",
         "dossier-videos",
         "voice-timing",
+        "visuals-export",
         "remember",
         "references",
         "learn",
@@ -507,10 +509,13 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 help="Search the case's topic videos by title and transcript; returns time-coded transcript hits",
             )
             p.add_argument("--limit", type=int, default=20, help="Maximum topic videos or search hits (default 20)")
-        if name == "voice-timing":
+        if name in ("voice-timing", "visuals-export"):
             p.add_argument(
                 "--voice", help="voice.json (default: <episode>/voice/voice.json next to the imported beat file)"
             )
+        if name == "visuals-export":
+            p.add_argument("--out", help="File to write (default: visuals.json in the episode folder)")
+        if name == "voice-timing":
             p.add_argument("--beat", action="append", help="Only this beat id; repeatable")
         if name == "browser-plan":
             p.add_argument("--url", required=True, help="Public URL of the page to capture")

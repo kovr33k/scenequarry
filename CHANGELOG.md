@@ -12,6 +12,8 @@ tags: [scenequarry]
 
 - Removed AI image and video generation. Existing projects retain their saved data and delivered media. Legacy beat routes load as pending or graphics without rewriting BRIEF.md. The last generation implementation is available at `ai-generation-last`.
 
+- New `visuals-export` writes `visuals.json` for the episode assembler: every voiced beat's clips and graphics, placed on the spoken words they were chosen for, with approved files kept apart from drafts.
+
 - Graphics v2 (#115) adds private style snapshots for custom scenes and opt-in `graphics-author` with explicit source permissions, isolated attempts, quota records and validated JSX. A rejected scene returns once to the same agent conversation with its error, and `--repair` continues that conversation after a failed render. `claude-*` models run through Claude Code with the same behavior. Frozen and delivered jobs resolve the pinned renderer dependencies and support separately held style assets.
 
 - Storyboard by beat: with BRIEF beats, `review` lays the page out per beat in script order (voice window, text, route, voice player, up to three proposed clips, the beat's graphic); other candidates and the agent's search log fold inside each beat, the clip viewer opens as a dialog, and an approved clip can be marked primary for its beat (`review.primary`).

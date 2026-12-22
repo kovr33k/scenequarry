@@ -5280,6 +5280,72 @@
         }
       ]
     },
+    "visuals-export": {
+      "help": "Write visuals.json for the episode assembler: each beat's clips and graphics on the voice clock",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "voice",
+          "help": "voice.json (default: <episode>/voice/voice.json next to the imported beat file)",
+          "nargs": null,
+          "option_strings": [
+            "--voice"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "out",
+          "help": "File to write (default: visuals.json in the episode folder)",
+          "nargs": null,
+          "option_strings": [
+            "--out"
+          ],
+          "required": false
+        }
+      ]
+    },
     "voice-timing": {
       "help": "Read Voiceover's voice.json: each beat's narration-clock window and word times; read-only",
       "options": [

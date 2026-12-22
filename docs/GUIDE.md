@@ -334,6 +334,14 @@ python scripts/gb.py graphics-assign ... --timing explicit --voice-beat b014 --p
 
 Voiceover owns the episode's word timings and writes them to `<episode>/voice/voice.json`. `voice-timing` only reads that file (default: the `voice/` folder next to the beat file BRIEF.md was imported from; `--voice` overrides) and returns, per BRIEF beat, its window on the narration clock (`start_s`/`end_s`, the episode's voice layout) and word times on the same clock. A take made from older beat text (a different `text_sha256`) is `stale` and gives no timing; an unvoiced beat is `not_voiced`; a take Voiceover's check flagged is listed so you listen before relying on its word times. `graphics-assign --timing explicit --voice-beat <id>` takes `--start/--end` from that beat; use the word times for timeline milestones (`at_s`) or a tighter explicit interval. Inworld narration analysis (`narration-match`) remains for projects without Voiceover.
 
+### Pictures for the episode assembler
+
+```powershell
+python scripts/gb.py visuals-export --project <project>
+```
+
+`visuals-export` writes `visuals.json` (format 1) into the episode folder, or to `--out`: which clip or graphic goes under which words of each voiced beat. A clip starts on the first word of the narration line it was chosen for; clips chosen for the same line share its time, the primary clip first, and the last picture runs through the pause after the beat. A picture never stays under 1.5 s because of crowding: clips without room are listed in `no_room`. A beat with approved clips exports only those; otherwise its previewed candidates are exported. `approved` is true only for a clip that is approved, collected and verified, or a graphic that passes the delivery checks. Everything else is a draft cut from the local preview source, which the assembler places only when asked for a draft. The result also lists voiced beats without pictures, beats voiced from older text and candidates whose file is not on this computer. The command never changes a decision or the project's records.
+
 ## Sources and transports
 
 | Source | Discovery | Acquisition |
