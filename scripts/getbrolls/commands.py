@@ -1792,6 +1792,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         "graphics-checkpoint",
         "graphics-timeline",
         "graphics-content",
+        "graphics-author",
         "graphics-handoff",
         "graphics-approve",
         "graphics-select",
@@ -1852,6 +1853,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             timeline_command,
             timing_resolve_command,
         )
+        from .graphics_author import author_command
         from .graphics_continuation import checkpoint_command, continue_command, handoff_command
         from .graphics_reference_context import scope_command as reference_scope_command
         from .graphics_references import apply_command as reference_apply_command
@@ -1867,6 +1869,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
             "graphics-checkpoint": checkpoint_command,
             "graphics-timeline": timeline_command,
             "graphics-content": content_command,
+            "graphics-author": author_command,
             "graphics-handoff": handoff_command,
             "graphics-approve": approve_command,
             "graphics-select": select_command,

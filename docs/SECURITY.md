@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-12
+updated: 2026-12-21
 tags: [scenequarry]
 ---
 
@@ -25,3 +25,9 @@ The review does not authenticate who clicked: import requires human attribution 
 No telemetry: the skill sends data to no service of its own. There is no author endpoint, usage collection or automatic error report; all traffic goes to the source you chose or to the official dependency registries.
 
 To report vulnerabilities, use GitHub's private report under **Security → Report a vulnerability**, enabled in this repository. Do not publish secrets or client data in public issues. No contact address is assumed in this package.
+
+## External graphics authoring
+
+Treat the configured executable, its account and every generated JSX file as a code execution boundary. Review packet text, prompts, reference analysis, rules and permitted assets for secrets and permission to send them to the model. Never put secrets in these inputs. The CLI starts each attempt in a new temporary directory, filters inherited environment variables and supplies a reduced packet, local contract, optional style and permitted files. The project pointer, complete handoff, output attempts and diagnostic logs stay private. A retry or repair sends the error text, without URLs and absolute paths, to the saved agent conversation, which the provider keeps under its own retention rules. Quota output and model responses may themselves contain sensitive text. Keep them out of shared reports.
+
+A working directory provides no operating-system isolation. An agent may still read other files, access an existing login, execute tools or contact the network. Run it under a separate restricted account or sandbox with only the attempt directory and required provider access. Treat rule documents and model output as untrusted. Review the JSX and editable data before running or distributing them. Check for private text copied into outputs. Static JSX parsing limits imports and detects common dynamic loaders but cannot prove safe execution or deterministic rendering. Sandbox the renderer separately, restrict file access to the frozen inputs and pinned runtime, and deny external network access while allowing local rendering. Apply the same controls to delivered rerenders.

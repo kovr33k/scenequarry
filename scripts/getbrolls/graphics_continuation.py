@@ -157,15 +157,20 @@ def _repair_meaning_changed(previous, current):
         content = assignment.get("scene_content")
         if assignment.get("template") != "custom" or not isinstance(content, dict):
             continue
+        old_ref = content["source_ref"]
+        content["source_ref"] = "authored-code-repair"
+        assignment["asset_refs"] = [
+            "authored-code-repair" if ref == old_ref else ref for ref in assignment.get("asset_refs", [])
+        ]
         content["source_sha256"] = "authored-code-repair"
         for entry in assignment.get("material_use") or []:
-            if entry["ref"] == content["source_ref"]:
+            if entry["ref"] == old_ref:
+                entry["ref"] = "authored-code-repair"
                 entry["sha256"] = "authored-code-repair"
     return _assignment_changed(old, new)
 
 
-def register_render_attempt(graphics, occurrence, record, *, repair):
-    """Reserve a repair before execution. Continuation never resets this allowance."""
+def check_repair(graphics, occurrence, *, repair):
     latest = next(
         (v for v in reversed(list(graphics["versions"].values())) if v["occurrence_id"] == occurrence["occurrence_id"]),
         None,
@@ -178,9 +183,15 @@ def register_render_attempt(graphics, occurrence, record, *, repair):
     )
     if repair and not same_failed:
         raise ValueError("--repair requires a failed scene with unchanged narrative meaning and assignment.")
-    if same_failed:
-        if len(work["repairs"]) >= REPAIR_LIMIT:
-            raise ValueError("The two scene-code repair attempts are exhausted; partial work and diagnostics retained.")
+    if same_failed and len(work["repairs"]) >= REPAIR_LIMIT:
+        raise ValueError("The two scene-code repair attempts are exhausted; partial work and diagnostics retained.")
+    return work if same_failed else None
+
+
+def register_render_attempt(graphics, occurrence, record, *, repair):
+    """Reserve a repair before execution. Continuation never resets this allowance."""
+    work = check_repair(graphics, occurrence, repair=repair)
+    if work is not None:
         work["repairs"].append({"version": record["id"], "at": now()})
         occurrence["work"] = work
 

@@ -24,14 +24,14 @@ CUSTOM_DATA_LIMIT = 64000
 SOURCE_JSON_LIMIT = 2000000
 
 
-def _text(value, limit=140):
+def _text(value, limit=140, name="text"):
     if (
         not isinstance(value, str)
         or not value.strip()
         or len(value) > limit
         or any(ord(c) < FIRST_PRINTABLE for c in value)
     ):
-        raise ValueError("Scene text must be bounded nonempty single-line text.")
+        raise ValueError(f"Scene {name} must be nonempty single-line text of at most {limit} characters.")
 
 
 def _number(value):
@@ -104,7 +104,7 @@ def validate_scene(record):
     if record.get("kind") not in KINDS:
         raise ValueError("Scene kind must be map or custom.")
     for key in ("title", "caption"):
-        _text(record.get(key))
+        _text(record.get(key), name=key)
     _validate_beats(record.get("beats"))
     if record["kind"] == "map":
         _validate_map(record)
@@ -122,7 +122,7 @@ def _validate_beats(beats):
         if not isinstance(beat, dict) or set(beat) != {"id", "label", "fact_id", "at_s"}:
             raise ValueError("Each beat needs id, label, fact_id and narration-clock at_s.")
         for key in ("id", "label", "fact_id"):
-            _text(beat[key], 100 if key == "label" else 80)
+            _text(beat[key], 100 if key == "label" else 80, "beat " + key)
         if beat["id"] in ids or _number(beat["at_s"]) <= previous:
             raise ValueError("Scene beats must have unique ids and increasing narration times.")
         ids.add(beat["id"])
@@ -294,11 +294,17 @@ def content_command(ledger, args):
     if occurrence["template"] not in KINDS:
         raise ValueError("graphics-content requires --template map or custom.")
     record = normalize_scene(ledger.root, g.load_bounded_json_file(ledger.root, args.file), occurrence["timing"])
+    apply_content(ledger.root, occurrence, record)
+    ledger.save("graphics-content")
+    return {"occurrence": occurrence, "profile": graphics["profile"]}
+
+
+def apply_content(root, occurrence, record):
+    from . import graphics as g
+
     if record["kind"] != occurrence["template"]:
         raise ValueError("Content kind must match the occurrence template.")
     _source_permission(occurrence, record)
     occurrence["scene_content"] = record
-    g._apply_facts_display(ledger.root, occurrence)
+    g._apply_facts_display(root, occurrence)
     occurrence["stage"] = "authoring"
-    ledger.save("graphics-content")
-    return {"occurrence": occurrence, "profile": graphics["profile"]}

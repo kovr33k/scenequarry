@@ -2009,6 +2009,120 @@
         }
       ]
     },
+    "graphics-author": {
+      "help": "Author one custom scene with an external model and explicit source permissions",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "occurrence",
+          "help": "Assigned custom occurrence id",
+          "nargs": null,
+          "option_strings": [
+            "--occurrence"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "request",
+          "help": "Exact unprocessed revision request authorized in chat",
+          "nargs": null,
+          "option_strings": [
+            "--request"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": "gemini-4-neon-high",
+          "dest": "model",
+          "help": "Model for this scene; claude-* runs through Claude Code (default: %(default)s)",
+          "nargs": null,
+          "option_strings": [
+            "--model"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "agent_command",
+          "help": "Agent executable (default: claude for claude-* models, otherwise agy)",
+          "nargs": null,
+          "option_strings": [
+            "--agent-command"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": 540,
+          "dest": "timeout",
+          "help": "Agent timeout in seconds for each turn",
+          "nargs": null,
+          "option_strings": [
+            "--timeout"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "repair",
+          "help": "Repair a failed render without changing its narrative meaning",
+          "nargs": 0,
+          "option_strings": [
+            "--repair"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "material_use",
+          "help": "Explicit JSON permission for graphics-data/AuthorScene.jsx",
+          "nargs": null,
+          "option_strings": [
+            "--material-use"
+          ],
+          "required": true
+        }
+      ]
+    },
     "graphics-background": {
       "help": "Attach confined project video or photograph background to one graphics occurrence from bounded --file JSON",
       "options": [
@@ -2977,7 +3091,7 @@
       ]
     },
     "graphics-style": {
-      "help": "Record a proposed documentary graphics style revision; does not approve a scene",
+      "help": "Record a documentary style or import a private custom-scene pack without approving a scene",
       "options": [
         {
           "action": "_HelpAction",
@@ -3003,6 +3117,30 @@
             "--project"
           ],
           "required": true
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "pack",
+          "help": "Private directory containing style.json",
+          "nargs": null,
+          "option_strings": [
+            "--pack"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "refresh",
+          "help": "Reimport the configured private pack",
+          "nargs": 0,
+          "option_strings": [
+            "--refresh"
+          ],
+          "required": false
         },
         {
           "action": "_StoreAction",

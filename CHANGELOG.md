@@ -2,13 +2,15 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-10
+updated: 2026-12-21
 tags: [scenequarry]
 ---
 
 # Changelog
 
 ## Unreleased
+
+- Graphics v2 (#115) adds private style snapshots for custom scenes and opt-in `graphics-author` with explicit source permissions, isolated attempts, quota records and validated JSX. A rejected scene returns once to the same agent conversation with its error, and `--repair` continues that conversation after a failed render. `claude-*` models run through Claude Code with the same behavior. Frozen and delivered jobs resolve the pinned renderer dependencies and support separately held style assets.
 
 - Storyboard by beat: with BRIEF beats, `review` lays the page out per beat in script order (voice window, text, route, voice player, up to three proposed clips, the beat's graphic and AI still); other candidates and the agent's search log fold inside each beat, the clip viewer opens as a dialog, and an approved clip can be marked primary for its beat (`review.primary`).
 - Storyboard uses a dark theme (contrast checked: body text ≥ 4.5:1); printing still uses white paper.
