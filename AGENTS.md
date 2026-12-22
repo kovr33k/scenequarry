@@ -17,7 +17,7 @@ In the GeoSpoiler project this repository lives at `tools/scenequarry`; the shar
 | I need to | Destination |
 |---|---|
 | Operate the skill (collect, preview, review, deliver) | [SKILL.md](SKILL.md) — operating contract and canonical source; in the Claude Code plugin the discovered skill is the mirror [skills/scenequarry/SKILL.md](skills/scenequarry/SKILL.md). |
-| Decide footage, motion graphics or AI per beat; use dossier videos; run AI stills and Flow video | [references/visual-routes.md](references/visual-routes.md) |
+| Choose footage or motion graphics per beat and use dossier videos | [references/visual-routes.md](references/visual-routes.md) |
 | Install in Codex | Clone the repository, present it through [agents/openai.yaml](agents/openai.yaml) and invoke with `$scenequarry`. |
 | Install in Claude Code as a skill | Clone the repository into the agent's skills folder and invoke with `/scenequarry`. |
 | Install in Claude Code as a plugin | `/plugin marketplace add kovr33k/scenequarry`, invoke with `/scenequarry:scenequarry` and prepare the environment with [`/scenequarry-setup`](commands/scenequarry-setup.md). |
@@ -51,8 +51,7 @@ Use the skill folder as the base for scripts and an explicit `--project` for the
 - TikTok uses a full URL found in the browser and yt-dlp. Never claim global keyword search is implemented in the CLI.
 - X has no search route: a post found in the browser is imported by URL, and its media or screenshot enters as a locally supplied original.
 - A named literal source wins when the line names a person, product or fact. Prefer 1080p when available; confirm real dimensions, never upscale to fake quality.
-- Each beat carries a visual route (footage, graphics, AI, or a combination) chosen by the [rubric](references/visual-routes.md). AI never depicts a real identifiable person and is always marked generated.
-- AI stills run on subscriptions only: GPT through Codex (default) or Antigravity through `agy` (text-only stills). AI video goes through the Google Flow handoff: the editor generates, the CLI imports one take. A paid OpenRouter launch happens only on the author's explicit request; no route falls back to paid billing.
+- Each beat carries a visual route (footage, graphics or both) chosen by the [rubric](references/visual-routes.md).
 - `preview` may fetch working media before the editorial decision. `--reference-only` is an explicit choice. `fetch` publishes the final cut after the human decision and recorded use conditions.
 - Never invent narration, author, license or approval. `approve` records an explicit decision already received. Preserve origin, hash, interval and context; relevant changes invalidate review.
 - The Bash helpers use the YouTube VIDEO_ID and do not write the ledger automatically. They are optional on macOS/Linux; on native Windows, use the equivalent main-CLI commands. Import helper results into the common flow when you need the record/review.

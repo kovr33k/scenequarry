@@ -1,7 +1,7 @@
 """Storyboard laid out by script beats.
 
 Each BRIEF beat, in script order, shows its voice window and text, a voice player,
-up to three clips the agent proposed, the beat's graphics and AI still, and folds
+up to three clips the agent proposed, the beat's graphics, and folds
 everything else (more candidates, the agent's search log). Clicking a clip card opens
 the shared clip viewer; decisions still go through the review panel.
 """
@@ -24,7 +24,7 @@ def _clock(seconds):
 
 
 def beat_for_window(windows, start_s, ids):
-    """The beat whose voice window holds `start_s` (graphics and AI start inside their beat)."""
+    """The beat whose voice window holds `start_s` (graphics start inside their beat)."""
     for beat_id in ids:
         window = windows.get(beat_id)
         if window and window[0] - 0.5 <= start_s < window[1]:
@@ -145,16 +145,6 @@ def _graphics(ledger, windows, ids):
     return out
 
 
-def _ai(ledger):
-    ai = ledger.data.get("ai")
-    versions = ai.get("versions") if isinstance(ai, dict) else None
-    out = {}
-    for version in (versions or {}).values():
-        if isinstance(version, dict) and version.get("kind") == "image" and isinstance(version.get("path"), str):
-            out[version.get("beat")] = version
-    return out
-
-
 def _graphics_block(entries):
     from .rendering import safe_preview_url
 
@@ -179,18 +169,6 @@ def _graphics_block(entries):
     return "".join(parts)
 
 
-def _ai_block(version):
-    from .rendering import safe_preview_url
-
-    path = safe_preview_url(version.get("path"))
-    if not path:
-        return ""
-    return (
-        f'<figure class="beat-ai"><img loading="lazy" src="{_esc(path)}" alt="AI still">'
-        '<figcaption><span>AI still</span><button type="button" data-ai-open>Review</button></figcaption></figure>'
-    )
-
-
 def beat_board(ledger, index_of):
     """(board_html, unassigned_html) or None when the project has no BRIEF beats.
 
@@ -207,7 +185,6 @@ def beat_board(ledger, index_of):
     windows = {k: (v["start_s"], v["end_s"]) for k, v in voice.items() if v.get("status") == "voiced"}
     suitable, search_logs = _suitable_order(ledger)
     graphics = _graphics(ledger, windows, ids)
-    ai = _ai(ledger)
     by_beat = {}
     for c in ledger.data["items"]:
         by_beat.setdefault(c.get("shot"), []).append(c)
@@ -251,7 +228,7 @@ def beat_board(ledger, index_of):
         cards = "".join(
             _card(index_of[c["id"]], c, bool((c.get("review") or {}).get("primary"))) for c in proposed[:PICKS_SHOWN]
         )
-        tiles = cards + _graphics_block(graphics.get(beat_id, [])) + (_ai_block(ai[beat_id]) if beat_id in ai else "")
+        tiles = cards + _graphics_block(graphics.get(beat_id, []))
         parts.append(
             f'<div class="beat-picks">{tiles}</div>'
             if tiles

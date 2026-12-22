@@ -322,6 +322,14 @@ class DeclaredKeys(unittest.TestCase):
             with patch.dict(os.environ, {}, clear=False):
                 config.load_env(env_file)
 
+    def test_retired_settings_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
+            path = Path(tmp) / "settings.txt"
+            names = ("OPENROUTER_API_KEY", "GETBROLLS_AGY_BIN", "GETBROLLS_AGY_HOME", "GEMINI_API_KEY", "XAI_API_KEY")
+            path.write_text("\n".join(f"{key}=unused" for key in names), encoding="utf-8")
+            config.load_env(path)
+            self.assertFalse(set(names).intersection(os.environ))
+
     def test_private_openrouter_env_file_loads_without_breaking_read_only_commands(self):
         file_key, exported_key = "synthetic-file-media-key", "synthetic-exported-media-key"
         with tempfile.TemporaryDirectory() as tmp:
@@ -333,7 +341,7 @@ class DeclaredKeys(unittest.TestCase):
                     if exported:
                         os.environ["OPENROUTER_API_KEY"] = exported
                     config.load_env(env_file)
-                    self.assertEqual(exported or file_key, os.environ["OPENROUTER_API_KEY"])
+                    self.assertEqual(exported, os.environ.get("OPENROUTER_API_KEY"))
                     project = Path(tmp) / ("exported" if exported else "file-only")
                     (project / "brolls").mkdir(parents=True)
                     result = run_cli("--env-file", env_file, "status", project=project)

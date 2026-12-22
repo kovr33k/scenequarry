@@ -488,12 +488,6 @@ def _status_graphics_next(counts):
             "There are graphics that still need action (explicit timing, questions, material "
             "use or human approval) before delivery."
         )
-    if counts.get("ai_undelivered"):
-        return "There is approved AI coverage to organize into entrega/ with deliver: video, separate voice-over and timing."
-    if counts.get("ai_pending"):
-        return "The AI coverage still needs action: check media, profile, timing, approval and usage conditions in the Storyboard."
-    if counts.get("ai_present") and not counts.get("candidates"):
-        return "The current AI coverage is organized in entrega/. Acceptance in Resolve stays separate."
     return None
 
 
@@ -543,15 +537,6 @@ def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
 
 def _has_preview(c):
     return any((c.get("preview") or {}).get(key) for key in PREVIEW_ARTIFACTS)
-
-
-def _has_ai_choices(data):
-    ai = data.get("ai")
-    return (
-        isinstance(ai, dict)
-        and bool(ai.get("plan"))
-        and any(isinstance(beat, dict) and beat.get("active") for beat in (ai.get("beats") or {}).values())
-    )
 
 
 def rules_from_flags(template, mode, responsible, declaration, video_format=None):
@@ -1250,14 +1235,6 @@ def deliver_report(ledger, rules, dry_run=False):
         )
     if report["removed"]:
         line += " " + _count(len(report["removed"]), "orphan link removed", "orphan links removed") + "."
-    if report.get("ai"):
-        line += f" AI: {len(report['ai'])} with video, separate voice-over, timing and provenance."
-    if report.get("ai_skipped"):
-        line += (
-            " AI not delivered: "
-            + ", ".join(f"{row['beat']} ({', '.join(row['reasons'])})" for row in report["ai_skipped"])
-            + "."
-        )
     if report["kept"]:
         line += " Left untouched what you created there: " + ", ".join(report["kept"]) + "."
     # Same ladder as `status` and `brief`: the person hears the same sentence in any command.
@@ -1265,17 +1242,12 @@ def deliver_report(ledger, rules, dry_run=False):
 
 
 def _graphics_flow_counts(ledger):
-    from .ai_delivery import progress as ai_progress
     from .graphics import graphics_delivery_progress
 
     progress = graphics_delivery_progress(ledger.data, ledger.root)
-    ai = ai_progress(ledger)
     return {
         "graphics_undelivered": progress.get("undelivered") or 0,
         "graphics_pending": progress.get("pending_action") or 0,
-        "ai_present": ai["present"],
-        "ai_undelivered": ai["undelivered"],
-        "ai_pending": ai["pending_action"],
     }
 
 
@@ -1401,7 +1373,6 @@ def _flow_next(ledger, rules):
 
 def status_report(ledger, rules=None, rules_error=None, queue=None):
     """Where the project stands, per stage. Read-only: writes nothing."""
-    from .ai import public_status as ai_status
     from .fragment_search import progress
     from .graphics import graphics_status
     from .narration import narration_status
@@ -1415,13 +1386,6 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
     review_page = ledger.root / "review.html"
     brief = brief_state(ledger.root.parent, rules, items)
     line = _status_line({"counts": counts})
-    ai = ai_status(ledger.data, ledger.root)
-    ai_delivery = ai.get("delivery") or {}
-    if ai_delivery.get("present"):
-        line += (
-            f" AI: {ai_delivery['delivered']} delivered, {ai_delivery['undelivered']} ready for deliver, "
-            f"{ai_delivery['pending_action']} with pending action."
-        )
     if ledger.recovered:
         line += " There is a pending interrupted write; the next writing command will complete it."
     if queue and queue.get("error"):
@@ -1452,11 +1416,7 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
             )
         ),
         # Same warning as `review`: the page exists but has nothing to review.
-        "warnings": (
-            [EMPTY_STORYBOARD]
-            if review_page.is_file() and not counts["previews"] and not _has_ai_choices(ledger.data)
-            else []
-        ),
+        "warnings": ([EMPTY_STORYBOARD] if review_page.is_file() and not counts["previews"] else []),
         # `None` while there is no valid brief to count (absent or invalid).
         "brief": (
             None
@@ -1506,7 +1466,6 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
         "queue": queue,
         "graphics": graphics_status(ledger.data, ledger.root),
         "narration": narration_status(ledger.data, ledger.root),
-        "ai": ai,
         "review_page": str(review_page) if review_page.is_file() else None,
         "journal": {
             **status_journal(ledger.root),
@@ -1809,34 +1768,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         "graphics-background",
         "narration-match",
         "graphics-timing-resolve",
-        "ai-plan",
-        "ai-select",
-        "ai-generate-still",
-        "ai-generate-comparison",
-        "ai-approve",
-        "ai-timing",
-        "ai-timing-resolve",
-        "ai-generate-video",
-        "ai-resume",
-        "ai-material-use",
     ):
-        if cmd.startswith("ai-"):
-            from . import ai as ai_commands
-            from .ai_delivery import use_command
-
-            return {
-                "ai-plan": ai_commands.plan_command,
-                "ai-select": ai_commands.select_command,
-                "ai-generate-still": ai_commands.generate_still_command,
-                "ai-generate-comparison": ai_commands.generate_comparison_command,
-                "ai-approve": ai_commands.approve_command,
-                "ai-timing": ai_commands.timing_command,
-                "ai-timing-resolve": ai_commands.timing_resolve_command,
-                "ai-generate-video": ai_commands.generate_video_command,
-                "ai-resume": ai_commands.resume_command,
-                "ai-material-use": use_command,
-            }[cmd](ledger, args)
-
         from .graphics import (
             approve_command,
             assign_command,
@@ -2265,7 +2197,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         return result
     if cmd == "review":
         page = render(ledger, ready_only=args.ready_only)
-        if not any(_has_preview(c) for c in ledger.data["items"]) and not _has_ai_choices(ledger.data):
+        if not any(_has_preview(c) for c in ledger.data["items"]):
             # Publishing a page with nothing to decide sends the person to open a URL
             # for nothing. The warning appears here and in `status`, with the same code.
             record_warning("EMPTY_STORYBOARD", EMPTY_STORYBOARD)

@@ -8,6 +8,8 @@ from pathlib import Path
 # suggests would be refused by `preview` right after. A range equal to the ceiling is valid.
 CAP_EPSILON = 1e-6
 
+RETIRED_KEYS = {"GEMINI_API_KEY", "XAI_API_KEY", "OPENROUTER_API_KEY", "GETBROLLS_AGY_BIN", "GETBROLLS_AGY_HOME"}
+
 KEYS = {
     "GB_GIF_SCOPE",
     "GB_RULES_FILE",
@@ -30,15 +32,9 @@ KEYS = {
     "TELEGRAM_API_HASH",
     "TELEGRAM_SESSION",
     "BROLL_TELEGRAM_CHANNELS",
-    "GEMINI_API_KEY",
-    "XAI_API_KEY",
-    "OPENROUTER_API_KEY",
     "INWORLD_API_KEY",
     # Researcher root for dossier-videos (case materials and the video library).
     "GB_RESEARCHER_ROOT",
-    # Antigravity CLI override and its home (where agy saves generated images).
-    "GETBROLLS_AGY_BIN",
-    "GETBROLLS_AGY_HOME",
     # Seconds a command waits while another command uses the same project.
     "GB_LOCK_WAIT_S",
     "GB_PREVIEW_MODE",
@@ -99,6 +95,8 @@ def load_env(path):
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip()
+        if key in RETIRED_KEYS:
+            continue
         if key not in KEYS:
             raise ValueError(
                 f".env: unknown variable on line {number}: {key}. Accepted: " + ", ".join(sorted(KEYS)) + "."

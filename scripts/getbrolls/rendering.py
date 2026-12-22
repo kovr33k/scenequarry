@@ -423,13 +423,12 @@ def _search_preface(ledger, *, compact=False):
 
 
 def _page(ledger, story_items, index_of, *, ready_only):
-    from .ai import storyboard_section as ai_storyboard_section
     from .beat_board import beat_board
     from .graphics import storyboard_section as graphics_storyboard_section
     from .narration import storyboard_section as narration_storyboard_section
     from .storyboard import render_page
 
-    boards = graphics_storyboard_section(ledger) + narration_storyboard_section(ledger) + ai_storyboard_section(ledger)
+    boards = graphics_storyboard_section(ledger) + narration_storyboard_section(ledger)
     by_beat = beat_board(ledger, index_of)
     if not by_beat:
         return render_page(story_items, extra_html=_search_preface(ledger, compact=ready_only) + boards)

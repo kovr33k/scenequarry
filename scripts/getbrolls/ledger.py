@@ -100,7 +100,6 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
         raise ValueError(
             "Invalid or incompatible manifest.json. Preserve the file and restore a valid copy; no data was reset."
         ) from None
-    from .ai_state import validate_ai
     from .fragment_search import validate_plans
     from .graphics import validate_graphics
     from .narration import validate_narration
@@ -108,7 +107,8 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
     validate_plans(data)
     validate_graphics(data)
     validate_narration(data)
-    validate_ai(data)
+    if "ai" in data and not isinstance(data["ai"], dict):
+        raise ValueError("The legacy ai field in manifest.json must be an object.")
     return data
 
 

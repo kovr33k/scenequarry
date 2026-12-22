@@ -99,6 +99,35 @@ class StatusCommandTests(unittest.TestCase):
     def call(self, *args):
         return run_cli(self, *args)
 
+    def test_legacy_generation_data_is_opaque(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Ledger(tmp)
+            opaque = {"versions": ["private-marker", None], "beats": 17}
+            ledger.data["ai"] = opaque
+            ledger.save("ai-plan")
+            files = [
+                Path(tmp, name)
+                for name in ("entrega/ai/beat/version/ORIGEM.md", "brolls/ai-work/file", "brolls/previews/ai-old/file")
+            ]
+            for path in files:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"keep")
+            settings = Path(tmp, "empty.txt")
+            settings.touch()
+            for command in ("status", "review", "deliver"):
+                result = self.call("--env-file", settings, command, "--project", tmp)
+                self.assertNotIn("ai", result)
+                self.assertNotIn("private-marker", json.dumps(result))
+            self.assertNotIn("private-marker", (ledger.root / "review.html").read_text("utf-8"))
+            reopened = Ledger(tmp)
+            reopened.save("review")
+            self.assertEqual(opaque, Ledger(tmp).data["ai"])
+            for path in files:
+                self.assertEqual(b"keep", path.read_bytes())
+            reopened.data["ai"] = []
+            with self.assertRaisesRegex(ValueError, "object"):
+                reopened.save("review")
+
     def test_status_counts_and_lists_every_stage(self):
         with tempfile.TemporaryDirectory() as tmp:
             fixture(tmp)

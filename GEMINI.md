@@ -16,7 +16,7 @@ Add to your `~/.gemini/GEMINI.md` (create the file if it does not exist), replac
 
 ```md
 ## SceneQuarry
-Use to collect B-roll, cutaways, inserts or supporting images for a video or Reel, and to choose per beat between real footage, motion graphics and AI visuals — searches YouTube, Instagram, TikTok and other catalogs, Storyboard previews for human review, and delivery with recorded source and license.
+Use to collect B-roll, cutaways, inserts or supporting images for a video or Reel, and to choose per beat between real footage and motion graphics — searches YouTube, Instagram, TikTok and other catalogs, Storyboard previews for human review, and delivery with recorded source and license.
 @/absolute/path/to/scenequarry/SKILL.md
 ```
 
