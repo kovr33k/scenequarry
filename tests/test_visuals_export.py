@@ -63,7 +63,7 @@ class ExportTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.episode = Path(temp.name).resolve() / "episode"
-        self.project = self.episode / "get-brolls"
+        self.project = self.episode / "pictures"
         self.project.mkdir(parents=True)
         beats_file = self.episode / "beats.json"
         beats_file.write_text(
@@ -134,7 +134,7 @@ class ExportTests(unittest.TestCase):
         self.add("chosen", TEXT, "approved", fetched=True)
         _, data = self.export()
         self.assertEqual(
-            [("get-brolls/brolls/clips/chosen.mp4", 0.0, True)],
+            [("pictures/brolls/clips/chosen.mp4", 0.0, True)],
             [(v["file"], v["source_in_s"], v["approved"]) for v in data["visuals"]],
         )
 
