@@ -30,8 +30,9 @@ ENCODERS = 4
 # One colour description for all pieces: where it changes, players and filters start the film anew.
 COLOUR = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
 SHORT_S = 0.5
-# A model that is given nine minutes at once does not finish within its ten.
-WATCH_PART_S, WATCHERS = 150, 3
+# Given nine minutes at once, a model does not finish within its ten. The same five minutes cost it
+# a third less of its limit in stretches of 75 seconds than of 150, for as many remarks.
+WATCH_PART_S, WATCHERS = 75, 3
 FRAMES_PER_SHEET = 24
 SHEET_COLUMNS = 6
 

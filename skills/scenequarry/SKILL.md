@@ -55,7 +55,7 @@ Give every beat a `route` — `footage`, `graphics` or `footage+graphics` — an
 2. `chapter-plan` gives every line footage, a graphic or a named gap, and searches only for the gaps. Tell the person which gaps stay open.
 3. `chapter-fragments` checks the real seconds and prepares up to three options per place.
 4. `chapter-graphics` prepares the planned scenes (once before it: `graphics-style --confirm-fps <editing fps>`, with `--pack <folder>` for the person's own style); `--author N` has a model write N of them. Ask before spending on more than the person agreed to.
-5. `chapter-draft` plays the chapter through and lists its problems. Fix what you can, then go to Step 5: the chapter player opens the Storyboard.
+5. `chapter-draft` plays the chapter through and lists its problems. Use `--no-watch` while pictures still change; have a model watch the finished chapter once, because that costs a noticeable part of its weekly limit. Its remarks are hints: check a doubtful one against the source before replacing a picture. Fix what you can, then go to Step 5: the chapter player opens the Storyboard.
 
 These steps need no confirmation of the found videos: they fetch small working copies only. Details: [Chapter picture plan](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#chapter-picture-plan). The rest of this step and Step 4 are for single beats, for projects without chapters, and for gaps that need another source.
 

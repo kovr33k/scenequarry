@@ -164,8 +164,8 @@ class DraftTests(unittest.TestCase):
 
     def test_a_long_chapter_is_watched_in_short_stretches_without_the_empty_ones(self):
         shown = [{"file": "x"}] * 3 + [None] + [{"file": "x"}] * 3
-        film = [({"id": str(n)}, picture, n * 60.0, 60.0) for n, picture in enumerate(shown)]
-        # Two minutes fit into a stretch, three do not.
+        film = [({"id": str(n)}, picture, n * 30.0, 30.0) for n, picture in enumerate(shown)]
+        # One minute fits into a stretch, a minute and a half does not.
         self.assertEqual(["01", "23", "45", "6"], ["".join(row[0]["id"] for row in p) for p in draft._parts(film)])
         self.assertEqual([], draft._parts(film[3:4]))
 
