@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-21
+updated: 2026-12-23
 tags: [scenequarry]
 ---
 
@@ -20,6 +20,7 @@ The review does not authenticate who clicked: import requires human attribution 
 |---|---|---|
 | Installation | PyPI (the set pinned in `requirements.txt`), the npm registry (`package-lock.json`), an optional Chrome/browser in a separate step | Only the dependency downloads. `npm ci --ignore-scripts` downloads no browser and runs no package scripts. |
 | Execution | YouTube, TikTok and Instagram CDNs through yt-dlp/curl; the Pexels, Pixabay, Wikimedia Commons and NASA APIs | The requested URL, the search terms and, when there is one, the key of the chosen library. |
+| Chapter commands (`chapter-gather`, `-plan`, `-fragments`, `-draft`) | OpenAI through your signed-in Codex CLI; for the draft, Google through your signed-in Antigravity CLI | The narration of the chapter, titles and publishers of the dossier conclusions behind it, frames, titles and subtitles of the found public videos; for the draft, the small film with the voice. No keys, project paths or decisions. |
 | Never leaves | Projects, imported originals, review JSON, keys, `.env`, sessions and signed CDN pairs | They stay on the local disk; the skill sends none of this information to third parties. |
 
 No telemetry: the skill sends data to no service of its own. There is no author endpoint, usage collection or automatic error report; all traffic goes to the source you chose or to the official dependency registries.

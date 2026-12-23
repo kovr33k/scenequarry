@@ -193,6 +193,11 @@ python3 scripts/gb.py doctor   # verifies tools and names what is missing
 ```text
 python3 scripts/gb.py import-beats ...     # turn an approved beats.json into BRIEF.md beats
 python3 scripts/gb.py dossier-videos ...   # list the videos the scenario's dossier cites, per beat
+python3 scripts/gb.py chapter-gather ...   # find and view everything a chapter could show
+python3 scripts/gb.py chapter-plan ...     # footage, a graphic or a gap for every line
+python3 scripts/gb.py chapter-fragments ...  # check the real fragments, up to three per place
+python3 scripts/gb.py chapter-graphics ... # timed graphics scenes with facts from the dossier
+python3 scripts/gb.py chapter-draft ...    # watch the chapter through and list its problems
 python3 scripts/gb.py search ...    # search candidates in the chosen source
 python3 scripts/gb.py preview ...   # build GIF/contact sheet for the range
 python3 scripts/gb.py review ...    # assemble the brolls/review.html storyboard

@@ -25,6 +25,7 @@ Version 0.1.0 begins SceneQuarry's own release sequence. Dated 2.x evidence desc
 - [Editorial flow](#editorial-flow)
 - [Project state and progress](#project-state-and-progress)
 - [Scenario beats and dossier videos](#scenario-beats-and-dossier-videos)
+- [Chapter picture plan](#chapter-picture-plan)
 - [Sources and transports](#sources-and-transports)
 - [Catalog selection, access, and researched special routes](SOURCE-CATALOGS.md)
 - [Archive.org and resumable fragment search](#provider--archiveorg-and-fragment-search)
@@ -135,7 +136,7 @@ Copying `.env.example` to `.env` is optional (`cp .env.example .env` on macOS; `
 
 #### Explicit tool paths
 
-Four optional variables pin where each tool is, useful when there is more than one installation on the machine, when the agent's `PATH` differs from yours or when the venv lives outside the skill folder. They apply through the process environment, the skill's `.env` or `python3 scripts/gb.py --env-file PATH <subcommand> …`, like the other `GB_*`.
+Five optional variables pin where each tool is, useful when there is more than one installation on the machine, when the agent's `PATH` differs from yours or when the venv lives outside the skill folder. They apply through the process environment, the skill's `.env` or `python3 scripts/gb.py --env-file PATH <subcommand> …`, like the other `GB_*`.
 
 | Variable | Pins | Default discovery when absent |
 |---|---|---|
@@ -143,8 +144,9 @@ Four optional variables pin where each tool is, useful when there is more than o
 | `GB_VENV_PATH` | The `.venv` folder used to locate yt-dlp | `.venv/` at the skill root |
 | `GB_FFMPEG_PATH` | The FFmpeg executable | `ffmpeg` on the `PATH` |
 | `GB_FFPROBE_PATH` | The ffprobe executable | `ffprobe` on the `PATH` |
+| `GB_WHISPER_PYTHON` | A Python with faster-whisper, for [videos without subtitles](#gather-and-view) | none: their speech is not searched |
 
-Precedence: the explicit variable beats discovery. Absent or empty, the behaviour is exactly the previous one. The value is resolved to an absolute path before any validation, so a relative pin does not change meaning with the current folder. Set and pointing to a nonexistent path, to something that is not an executable file, without execute permission or — in the case of `GB_VENV_PATH` — that is not a directory, the command fails naming the variable and the path, instead of silently falling back to discovery. `GB_VENV_PATH` pointing to a venv **without** yt-dlp also fails naming the variable, the folder and the layouts it looked in: the pin is a promise, not a suggestion, and there is no silent fallback to the `PATH`. `doctor` lists the active pins in `tool_paths`, one line per variable, shows `{}` when none is set and publishes in `resolved` the absolute executable actually used per tool. An invalid pin does not bring `doctor` down: it appears in `summary.missing` with the error message, so the diagnosis stays readable. There is no variable for the Python interpreter: the skill does not re-invoke Python anywhere.
+Precedence: the explicit variable beats discovery. Absent or empty, the behaviour is exactly the previous one. The value is resolved to an absolute path before any validation, so a relative pin does not change meaning with the current folder. Set and pointing to a nonexistent path, to something that is not an executable file, without execute permission or — in the case of `GB_VENV_PATH` — that is not a directory, the command fails naming the variable and the path, instead of silently falling back to discovery. `GB_VENV_PATH` pointing to a venv **without** yt-dlp also fails naming the variable, the folder and the layouts it looked in: the pin is a promise, not a suggestion, and there is no silent fallback to the `PATH`. `doctor` lists the active pins in `tool_paths`, one line per variable, shows `{}` when none is set and publishes in `resolved` the absolute executable actually used per tool. An invalid pin does not bring `doctor` down: it appears in `summary.missing` with the error message, so the diagnosis stays readable. There is no variable for the Python interpreter of the skill itself: it does not re-invoke Python anywhere.
 
 ```sh
 GB_FFMPEG_PATH=/opt/homebrew/bin/ffmpeg python3 scripts/gb.py doctor
@@ -340,7 +342,47 @@ Voiceover owns the episode's word timings and writes them to `<episode>/voice/vo
 python scripts/gb.py visuals-export --project <project>
 ```
 
-`visuals-export` writes `visuals.json` (format 1) into the episode folder, or to `--out`: which clip or graphic goes under which words of each voiced beat. A clip starts on the first word of the narration line it was chosen for; clips chosen for the same line share its time, the primary clip first, and the last picture runs through the pause after the beat. A picture never stays under 1.5 s because of crowding: clips without room are listed in `no_room`. A beat with approved clips exports only those; otherwise its previewed candidates are exported. `approved` is true only for a clip that is approved, collected and verified, or a graphic that passes the delivery checks. Everything else is a draft cut from the local preview source, which the assembler places only when asked for a draft. The result also lists voiced beats without pictures, beats voiced from older text and candidates whose file is not on this computer. The command never changes a decision or the project's records.
+`visuals-export` writes `visuals.json` (format 1) into the episode folder, or to `--out`: which clip or graphic goes under which words of each voiced beat. A clip starts on the first word of the narration line it was chosen for; clips chosen for the same line share its time, the primary clip first, and the last picture runs through the pause after the beat. A picture never stays under 1.5 s because of crowding: clips without room are listed in `no_room`. A beat with approved clips exports only those; otherwise its previewed candidates are exported. In a [planned chapter](#chapter-picture-plan) every place exports one clip: the primary, else an approved one, else the best checked option; options and scenes left from an older plan stay out unless they were approved. Planned pictures start where their place does. `approved` is true only for a clip that is approved, collected and verified, or a graphic that passes the delivery checks. Everything else is a draft cut from the local preview source, which the assembler places only when asked for a draft. The result also lists voiced beats without pictures, beats voiced from older text and candidates whose file is not on this computer. The command never changes a decision or the project's records.
+
+## Chapter picture plan
+
+An imported scenario with chapters is worked one chapter at a time. Five commands take a chapter from its text to a film the author can judge; `--chapter <id>` repeats for several, and without it every chapter is taken. Everything they write lives in `brolls/chapter/` and in the usual project records.
+
+```powershell
+python scripts/gb.py chapter-gather --chapter por-que-ahora --project <project>
+python scripts/gb.py chapter-plan --chapter por-que-ahora --project <project>
+python scripts/gb.py chapter-fragments --chapter por-que-ahora --project <project>
+python scripts/gb.py graphics-style --confirm-fps 30 --pack <style folder> --project <project>
+python scripts/gb.py chapter-graphics --chapter por-que-ahora --author 2 --project <project>
+python scripts/gb.py serve --background --project <project>
+python scripts/gb.py chapter-draft --chapter por-que-ahora --project <project>
+```
+
+They need a signed-in [Codex CLI](https://developers.openai.com/codex/cli); watching the draft and authoring scenes use the Antigravity CLI (`agy`). The models get no shell, no project path and no API keys. Every call adds its tokens to `chapter/usage.jsonl`, and each command returns the totals in `models`. The commands run for minutes and take the project lock only while they save, so the Storyboard stays usable.
+
+### Gather and view
+
+`chapter-gather` names the people, places and events of the chapter, then collects videos in this order: the ones the dossier cites, `--url` links, videos under Creative Commons, searches for official recordings, other searches (`--searches`, default 40; `--limit`, default 200 videos). For each video it builds one overview picture from YouTube's own storyboard, with no video download. Re-uploads are recognised by their frames; the copy with a free licence, then a verified channel, then more lines stays. The viewing model describes up to six shots per video and says who published it. A video without a storyboard is listed in `not_viewable`.
+
+Lines that quote somebody are also searched in speech: subtitles in any language, or local recognition when a video has none and `GB_WHISPER_PYTHON` names a Python with faster-whisper. The match is by meaning, because the script is usually a translation. Running the command again only adds what is new.
+
+### Plan and fill the gaps
+
+`chapter-plan` gives the planning model (`--model`, `--effort`) the narration with its real lengths and the numbered shots of the catalogue. For every line it returns footage, a graphic or a gap with queries. Code checks the answer: shots must exist and be used once, places last 1.5 to 9 s, at most two speaking people follow each other, and a number or quote for a graphic must stand in the narration. Wrong lines go back once; what remains wrong is a `PLAN_CHECK` warning. Then every gap is searched twice at most and filled only when a viewed video shows the very thing. `open_gaps` lists the rest. An existing plan is kept unless you pass `--replace`; `--file` takes a plan written elsewhere through the same checks.
+
+### Check the real fragments
+
+`chapter-fragments` fetches a few seconds around each planned shot in a small size, finds the cuts, and has the stretch viewed again. Fitting stretches become ordinary candidates with a preview, up to three per place, clean ones first; captions, computer animation and merely related footage are marked. A text slide or an animation covered by text is not offered as footage. A place whose every option failed becomes a gap again. Decisions already made are never touched. `fetch` later downloads the approved seconds in full quality.
+
+### Graphics of the plan
+
+`chapter-graphics` joins neighbouring graphics of a beat into scenes of up to 14 s, times them on the voice and attaches the script's claims with their wording and publishers from the dossier. A place that needs one number, date or quoted sentence is filled from a template in `scripts/graphics/cards/` and rendered; neighbours that are all such cards stay apart, because then none of them needs an author. The others wait: `--author N` has `--model` write up to N of them, with one repair and then the `--fallback` model. Set the look and the editing frame rate once before the first run: `graphics-style --confirm-fps 30 --pack <folder>`, see [private style packs](#private-style-packs-and-external-authoring).
+
+### Watch the chapter
+
+With a plan, the [Storyboard](#storyboard-by-beat) opens with the **chapter player**: the voice and the pictures in order, a strip with every place, and its options beside the picture. Space plays, the arrows move, 1 to 3 choose. A choice is an approval plus the primary mark, saved and imported like every other decision.
+
+`chapter-draft` writes `chapter/drafts/<chapter>.mp4`, a 360-line film of the voice with the chosen (else the best) pictures, and lists its problems: places without a picture, repeated footage, pictures shorter than their line, overlong shots, too many speaking people, computer animation. Then a model watches the film with its sound, in stretches of up to two and a half minutes; where it cannot, still frames are checked instead. `--no-watch` keeps to the checks by code. The draft approves nothing.
 
 ## Sources and transports
 
@@ -399,7 +441,7 @@ The installer includes pinned `curl-cffi` and its dependencies for yt-dlp's TikT
 
 Find the URL through the browser; no global TikTok keyword search is implemented. Shortened links must be opened in the browser to obtain the canonical URL. The extractor's existence does not guarantee access to every video; test the real URL and record any session requirement/unavailability. See [Quality and evidence](QUALITY.md) for this version's evidence.
 
-Since 2.4.0, `resolve --url` of a TikTok post makes **one** metadata request to yt-dlp (`--dump-single-json --skip-download`) and already writes `title`, `creator.name`, `creator.handle` (the `@user`) and `media.duration_s`. Before that the candidate came in as `TikTok · <id>` with null authorship and duration, and checkpoint C2 — "title, channel, duration" — had nothing to list. The request is optional by construction: if the page refuses (private post, blocked region, 429), the candidate is registered all the same, with the fields empty and a warning in the diagnosis.
+Since 2.4.0, `resolve --url` of a TikTok post makes **one** metadata request to yt-dlp (`--dump-single-json --skip-download`) and already writes `title`, `creator.name`, `creator.handle` (the `@user`) and `media.duration_s`. Before that the candidate came in as `TikTok · <id>` with null authorship and duration, and a shortlist — "title, channel, duration" — had nothing to show. The request is optional by construction: if the page refuses (private post, blocked region, 429), the candidate is registered all the same, with the fields empty and a warning in the diagnosis.
 
 **How to find a profile's recent posts.** The public grid of `tiktok.com/@user` does not work for a visitor: it loads through JavaScript behind a session check, and a logged-out visitor gets an empty page or a challenge. The route that works without a session is the embed page — `https://www.tiktok.com/embed/@user` —, which lists the profile's recent posts with each one's id in the HTML. Open that page in the browser, collect the ids of interest and build each one's canonical URL (`https://www.tiktok.com/@user/video/<id>`) to pass to `resolve --url`. The usual still holds: the embed page is a starting point to find the address, not a usage authorization — the post's conditions go through `permit`, as with any other source.
 

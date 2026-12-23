@@ -1732,6 +1732,26 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         from getbrolls.voice_timing import voice_timing
 
         return voice_timing(args)
+    if cmd == "chapter-gather":
+        from getbrolls.chapter_catalog import gather_command
+
+        return gather_command(args)
+    if cmd == "chapter-plan":
+        from getbrolls.chapter_plan import plan_command
+
+        return plan_command(args)
+    if cmd == "chapter-fragments":
+        from getbrolls.chapter_fragments import fragments_command
+
+        return fragments_command(args)
+    if cmd == "chapter-graphics":
+        from getbrolls.chapter_graphics import graphics_command
+
+        return graphics_command(args)
+    if cmd == "chapter-draft":
+        from getbrolls.chapter_draft import draft_command
+
+        return draft_command(args)
     if cmd in ("learn", "library"):
         # The library is personal and lives outside the project: it does not depend on its
         # rules nor go through the format gate.
@@ -2464,6 +2484,14 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         if src:
             if digest(src) != c["local_sha256"]:
                 raise ValueError("Local original changed: import it again and approve the new version.")
+        elif c.get("draft"):
+            # A planned fragment was reviewed from a small copy; only now is the approved interval worth full quality.
+            from .social import download_segment
+
+            temp = ledger.root / "previews" / ("download-" + id_stem(c["id"]) + ".mp4")
+            temp.unlink(missing_ok=True)
+            download_segment(c["source_url"], temp, c["segment"]["start_s"], c["segment"]["end_s"])
+            src = temp
         else:
             # Re-resolve from the provider to refresh temporary variant URLs.
             fresh = providers.refresh(c)
@@ -2519,7 +2547,7 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
                 temp.unlink(missing_ok=True)
             raise ValueError(_already_collected(rel))
         try:
-            offset = c.get("local_start_s", 0)
+            offset = c["segment"]["start_s"] if temp and c.get("draft") else c.get("local_start_s", 0)
             start = c["segment"]["start_s"] - offset
             end = c["segment"]["end_s"] - offset
             from .social import SEGMENT_END_SLACK_S

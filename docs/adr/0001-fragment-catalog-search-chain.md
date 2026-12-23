@@ -2,11 +2,13 @@
 type: decision
 status: accepted
 created: 2026-10-03
-updated: 2026-11-12
+updated: 2026-12-23
 tags: [scenequarry, catalogs, search, planning]
 ---
 
 # Plan a catalog search chain for each scenario fragment
+
+> For imported scenarios with chapters, [ADR 0002](0002-chapter-picture-plan.md) gathers and views footage for the whole chapter first. The chain below stays for single beats and for gaps that need another catalog.
 
 The managing agent chooses a separate ordered search chain for each search fragment. Each initial chain contains 1-5 catalogs, normally 2-3, with a concrete reason for including each catalog and the material expected there. Search follows the selected order, making source priorities depend on the fragment while keeping the route explicit.
 

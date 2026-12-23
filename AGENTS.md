@@ -2,7 +2,7 @@
 type: instructions
 status: current
 created: 2026-09-15
-updated: 2026-12-10
+updated: 2026-12-23
 tags: [scenequarry, documentation]
 ---
 
@@ -18,6 +18,7 @@ In the GeoSpoiler project this repository lives at `tools/scenequarry`; the shar
 |---|---|
 | Operate the skill (collect, preview, review, deliver) | [SKILL.md](SKILL.md) — operating contract and canonical source; in the Claude Code plugin the discovered skill is the mirror [skills/scenequarry/SKILL.md](skills/scenequarry/SKILL.md). |
 | Choose footage or motion graphics per beat and use dossier videos | [references/visual-routes.md](references/visual-routes.md) |
+| Plan and collect the pictures of a whole chapter | [Chapter picture plan](docs/GUIDE.md#chapter-picture-plan) and its decision record, [ADR 0002](docs/adr/0002-chapter-picture-plan.md) |
 | Install in Codex | Clone the repository, present it through [agents/openai.yaml](agents/openai.yaml) and invoke with `$scenequarry`. |
 | Install in Claude Code as a skill | Clone the repository into the agent's skills folder and invoke with `/scenequarry`. |
 | Install in Claude Code as a plugin | `/plugin marketplace add kovr33k/scenequarry`, invoke with `/scenequarry:scenequarry` and prepare the environment with [`/scenequarry-setup`](commands/scenequarry-setup.md). |
@@ -74,7 +75,7 @@ Run commands on the same project serially. Preserve originals, events and journa
 - **`main` is production.** The plugin installed by skill users follows `main`, and every release users download comes from a commit on that branch: behavior changes arrive by PR with green Windows CI, `./scripts/preflight.ps1` runs before any `git tag` under the gates and CI reuse described in CONTRIBUTING, there is no direct push to `main`, and an observable behavior change requires a CHANGELOG entry and backward compatibility. The maintained validation uses a single Windows job; the current Python version and checks are in `.github/workflows/test.yml`.
 - Update the matching `docs/GUIDE.md` section together with the code of the affected route. The guide is the product's single operational reference.
 - Fix the cause and add a regression test for a bug. Never write tests that require removing an existing capability.
-- `status` is the only read-only command: it opens the ledger with `recover=False`, creates no `brolls/` tree and takes no exclusive project lock. When touching it, keep that contract — no pending recovery, format sync or writes to report. Write commands stay serialized by the lock.
+- `status` is the only read-only command: it opens the ledger with `recover=False`, creates no `brolls/` tree and takes no exclusive project lock. When touching it, keep that contract — no pending recovery, format sync or writes to report. Write commands stay serialized by the lock; the long `chapter-*` commands (`SELF_LOCKING_COMMANDS`) take it only while they save.
 - A `GB_*_PATH` pin is a promise, not a hint: resolve it to an absolute path and fail naming the variable and path instead of falling back to discovery. The exception is `doctor`, which turns an invalid pin into a `summary.missing` item to keep diagnosing.
 - Use synthetic media and mocks in automated tests. Network trials stay outside the source and record public URL, version used, result, dimensions/duration and limits.
 - Validate documented commands with `--help` and relative links. Operational documents with frontmatter keep `type`, `status`, `created`, `updated` and `tags`; in SKILL those fields live under `metadata`.

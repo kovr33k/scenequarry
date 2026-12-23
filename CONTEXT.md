@@ -2,7 +2,7 @@
 type: reference
 status: current
 created: 2026-10-03
-updated: 2026-12-10
+updated: 2026-12-23
 tags: [scenequarry, catalogs, motion-graphics, domain-model]
 ---
 
@@ -59,6 +59,26 @@ _Avoid_: Viewed video, preview frame, repeated identical query
 **Search pass**:
 Traversal of one planned search chain for a search fragment.
 _Avoid_: Search query, catalog
+
+**Chapter catalogue**:
+Every video found for the chapters of a scenario, each viewed whole and described shot by shot, before any picture is planned.
+_Avoid_: Search results, approved clips
+
+**Picture plan**:
+The order of pictures over the narration of a chapter, made of places.
+_Avoid_: Edit, timeline, storyboard
+
+**Place**:
+One stretch of narration in a picture plan with one kind of picture: footage, a graphic or a gap.
+_Avoid_: Beat, clip, scene
+
+**Gap**:
+A place whose words call for real footage that nothing in the chapter catalogue shows.
+_Avoid_: Graphics place, rejected option
+
+**Draft of a chapter**:
+A small throwaway film of the voice with the pictures chosen so far, made to find problems before the edit. It approves nothing.
+_Avoid_: Episode edit, delivery
 
 ## Motion graphics language
 

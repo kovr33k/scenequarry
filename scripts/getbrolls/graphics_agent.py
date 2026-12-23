@@ -142,6 +142,18 @@ def _metrics(response, args):
     return conversation, *values
 
 
+def look(work, prompt, model, timeout=600):
+    """(answer text, usage) of one question about the files in `work`; the agent gets no shell."""
+    argv = ["agy", "-p", prompt, "--model", model, "--mode", "accept-edits", "--new-project"]
+    argv += ["--output-format", "json", "--print-timeout", f"{timeout}s"]
+    result = _call(work, argv, timeout + 5)
+    response = json.loads(result.stdout) if result.returncode == 0 else {}
+    if not isinstance(response, dict) or not isinstance(response.get("response"), str):
+        raise ValueError(f"{model} gave no answer.")
+    usage = response.get("usage")
+    return response["response"], usage if isinstance(usage, dict) else {}
+
+
 def invoke(work, args, run, diagnostics):
     """Run one turn. `args.resume` is empty or holds the conversation id, the error and what it already consumed."""
     exe = args.agent_command or "agy"

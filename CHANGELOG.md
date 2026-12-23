@@ -2,13 +2,17 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-22
+updated: 2026-12-23
 tags: [scenequarry]
 ---
 
 # Changelog
 
 ## Unreleased
+
+- Chapter picture plan ([ADR 0002](docs/adr/0002-chapter-picture-plan.md)): `chapter-gather` finds and views the footage a whole chapter could use from YouTube storyboards, without downloading it, and finds the exact seconds where a quoted person speaks; `chapter-plan` lays footage, graphics and gaps over every line and searches only for the gaps; `chapter-fragments` fetches small copies, cuts them at real cuts, checks them and offers up to three per place; `chapter-graphics` turns the planned graphics into timed scenes with facts from the dossier, number and quote cards from templates, and `--author N` for the rest; `chapter-draft` plays the chapter with its voice and reports holes, repeats and weak places. The Storyboard opens with a chapter player: voice and pictures in order, one choice per place. The list of found videos no longer waits for a confirmation before viewing; approval, permission, `fetch` and delivery stay with the person.
+
+- `fetch` of a planned fragment downloads the approved interval in full quality at that moment; `visuals-export` places one clip per planned place; one primary clip per place instead of per beat in a planned chapter.
 
 - Removed AI image and video generation. Existing projects retain their saved data and delivered media. Legacy beat routes load as pending or graphics without rewriting BRIEF.md. The last generation implementation is available at `ai-generation-last`.
 

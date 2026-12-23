@@ -502,6 +502,7 @@ def render(ledger, *, ready_only=False):
             {
                 "id": c["id"],
                 "shot": c.get("shot"),
+                "place": c.get("place"),
                 "signature": signature(c),
                 "state": "pending",
                 "title": c["title"],

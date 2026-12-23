@@ -251,6 +251,9 @@ READ_ONLY_COMMANDS = ("status", "serve", "brief", "doctor", "graphics-doctor", "
 # Read-only (command, action) pairs, beyond the whole commands above: `queue --action status`
 # only consults queue.json (same contract as `status`), it must never take the exclusive lock.
 READ_ONLY_ACTIONS = {("queue", "status")}
+# Long commands that search, download and ask models for minutes. They take the lock themselves,
+# only for the moment they save, so the Storyboard and other commands keep working meanwhile.
+SELF_LOCKING_COMMANDS = ("chapter-gather", "chapter-plan", "chapter-fragments", "chapter-graphics", "chapter-draft")
 
 
 def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wraps every command with locking, logging and the audit trail
@@ -270,7 +273,8 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
     result = None
     failure = None
     try:
-        with project_lock(None if read_only else project, timeout=command_lock_wait(), announce=True):
+        unlocked = read_only or args.command in SELF_LOCKING_COMMANDS
+        with project_lock(None if unlocked else project, timeout=command_lock_wait(), announce=True):
             result = execute(args)
             event["status"] = "success"
             if event["warnings"] and isinstance(result, dict):

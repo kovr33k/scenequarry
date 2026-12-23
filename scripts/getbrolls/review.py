@@ -49,12 +49,12 @@ def legacy_review_epoch(candidate):
 
 
 def _one_primary_per_beat(changes, items, skip):
-    """Two primary clips for one beat is ambiguous: keep both decisions, drop both marks."""
+    """Two primary clips for one beat (or one place of a planned beat) is ambiguous: keep both decisions, drop both marks."""
     updated = {c["id"]: c for c in changes}
     marked = {}
     for c in (updated.get(row["id"], row) for row in items):
         if (c.get("review") or {}).get("primary"):
-            marked.setdefault(c.get("shot"), []).append(c)
+            marked.setdefault(c.get("place") or c.get("shot"), []).append(c)
     for shot, clips in marked.items():
         if len(clips) < 2:  # noqa: PLR2004 - one primary per beat is the rule itself
             continue
@@ -103,6 +103,8 @@ def enhance(page, ledger, records):
     )
     css = (ASSETS / "review.css").read_text(encoding="utf-8")
     js = (ASSETS / "review.js").read_text(encoding="utf-8")
+    if "data-chapter-player" in page:
+        js += (ASSETS / "player.js").read_text(encoding="utf-8")
     return page.replace("</style>", css + "</style>").replace(
         "</body>",
         "<script>window.GETBROLLS_REVIEW=" + payload + ";</script><script>" + js + "</script></body>",

@@ -41,7 +41,9 @@ def lay_out(clips, window_ms):
     """Place clips as (clip, start_ms, end_ms); return the ones left without room too.
 
     Each clip has `line_ms` (None when its line is not in the beat) and `length_ms`. Clips
-    of one line split the time until the next line; a short source passes its rest on.
+    of one line split the time until the next line; a short source passes its rest on. The first
+    clip covers the beat from its start, unless the plan gave it its own `place`: another picture
+    comes before it.
     """
     groups = []
     for clip in sorted(clips, key=lambda c: c["line_ms"] or 0):
@@ -49,7 +51,7 @@ def lay_out(clips, window_ms):
         if groups and start - groups[-1][0] < MIN_SHOW_MS:
             groups[-1][1].append(clip)
         else:
-            groups.append((start if groups else 0, [clip]))
+            groups.append((start if groups or clip.get("place") else 0, [clip]))
     placed, left_out = [], []
     for index, (start, members) in enumerate(groups):
         end = groups[index + 1][0] if index + 1 < len(groups) else window_ms
@@ -74,6 +76,8 @@ def _clip_source(root, c):
     elif c.get("local_path"):
         path, approved = Path(c["local_path"]), False
         source_in = max(0.0, (start or 0.0) - (c.get("local_start_s") or 0.0))
+    elif c.get("draft"):
+        path, source_in, approved = root / c["draft"]["path"], 0.0, False
     else:
         return None
     if not path.is_file():
@@ -85,19 +89,33 @@ def _clip_source(root, c):
     return path, source_in, math.floor((end - start) * 1000), approved
 
 
-def _footage(ledger, voiced):
+def _place_start_ms(place, voiced):
+    """Where a planned place starts in its beat: on its words, else where the plan put it."""
+    start = phrase_start_ms(place["line"], voiced[place["beat"]]["words"])
+    return round(place["start_s"] * 1000) if start is None else start
+
+
+def _footage(ledger, voiced, places):
     """Clip rows per beat. A beat with approved clips shows only those."""
+    from .chapter_fragments import belongs
+
     rows, missing = {}, []
+    places = {place["id"]: place for place in places}
     for c in ledger.data["items"]:
         beat, status = c.get("shot"), (c.get("approval") or {}).get("status")
         prepared = status == "approved" or c.get("state") == "awaiting_approval"
         if beat not in voiced or status == "rejected" or not prepared:
+            continue
+        # An option of an older plan counts only when the person approved it.
+        current = not c.get("place") or (c["place"] in places and belongs(c, places[c["place"]]))
+        if not current and status != "approved":
             continue
         source = _clip_source(ledger.root, c)
         if source is None:
             missing.append(c["id"])
             continue
         path, source_in, length, ready = source
+        planned = c.get("place") and current
         rows.setdefault(beat, []).append(
             {
                 "id": c["id"],
@@ -107,12 +125,22 @@ def _footage(ledger, voiced):
                 "ready": ready,
                 "decided": status == "approved",
                 "primary": bool((c.get("review") or {}).get("primary")),
-                "line_ms": phrase_start_ms(c.get("narration"), voiced[beat]["words"]),
+                "place": c.get("place"),
+                "rank": c.get("place_rank") or 0,
+                "line_ms": _place_start_ms(places[c["place"]], voiced)
+                if planned
+                else phrase_start_ms(c.get("narration"), voiced[beat]["words"]),
             }
         )
     for beat, clips in rows.items():
-        decided = [clip for clip in clips if clip["decided"]]
-        rows[beat] = sorted(decided or clips, key=lambda clip: not clip["primary"])
+        ranked = sorted(clips, key=lambda clip: (not clip["primary"], not clip["decided"], clip["rank"]))
+        planned = {}
+        for clip in ranked:
+            if clip["place"]:
+                planned.setdefault(clip["place"], clip)
+        # One clip for each planned place, and whatever else was approved for the beat.
+        decided = [clip for clip in ranked if clip["decided"] and not clip["place"]]
+        rows[beat] = [*planned.values(), *decided] or ranked
     return rows, missing
 
 
@@ -126,15 +154,22 @@ def _graphic_beat(occ, voiced):
     return next(((beat, 0) for beat in voiced if ident.startswith(beat)), None)
 
 
-def _graphics(ledger, voiced):
+def _graphics(ledger, voiced, places):
+    """Graphic rows per beat. A planned scene starts where its first place does."""
     from .graphics import version_readiness
 
     graphics = ledger.data.get("graphics") or {}
     rows, missing = {}, []
+    planned = {p["graphic"]: p for p in reversed(places) if p.get("graphic") and p["beat"] in voiced}
+    planned_beats = {p["beat"] for p in places}
     for occ in (graphics.get("occurrences") or {}).values():
         version = (graphics.get("versions") or {}).get(occ.get("current_version")) or {}
         artifact = version.get("artifact") if version.get("status") == "complete" else None
-        found = _graphic_beat(occ, voiced) if artifact else None
+        place = planned.get(occ["occurrence_id"])
+        if place:
+            found = place["beat"], _place_start_ms(place, voiced)
+        else:
+            found = _graphic_beat(occ, voiced) if artifact else None
         if not artifact or not found or not (ledger.root / artifact["path"]).is_file():
             missing.append(occ["occurrence_id"])
             continue
@@ -142,6 +177,9 @@ def _graphics(ledger, voiced):
             ledger.root, version, occ, ledger.data.get("project_id"), ledger.data["items"], data=ledger.data
         )
         beat, start = found
+        # A scene of an older plan counts only when the person approved it.
+        if not place and beat in planned_beats and not ready.get("deliverable"):
+            continue
         rows.setdefault(beat, []).append(
             {
                 "id": "graphic:" + occ["occurrence_id"],
@@ -150,6 +188,7 @@ def _graphics(ledger, voiced):
                 "length_ms": math.floor(artifact["duration_s"] * 1000),
                 "ready": bool(ready.get("deliverable")),
                 "line_ms": start,
+                "place": place and place["id"],
             }
         )
     return rows, missing
@@ -184,10 +223,16 @@ def _voiced_beats(project, voice):
 
 
 def export_command(ledger, args):
+    from .chapter_plan import plan
+
+    places = plan(ledger.root.parent)["places"]
     voice, voiced, stale = _voiced_beats(ledger.root.parent, args.voice)
     out = Path(args.out).expanduser().resolve() if args.out else voice.parent.parent / "visuals.json"
     visuals, crowded, missing = [], [], []
-    for kind, (rows, absent) in (("broll", _footage(ledger, voiced)), ("graphic", _graphics(ledger, voiced))):
+    for kind, (rows, absent) in (
+        ("broll", _footage(ledger, voiced, places)),
+        ("graphic", _graphics(ledger, voiced, places)),
+    ):
         missing += absent
         for beat, clips in rows.items():
             placed, left_out = lay_out(clips, voiced[beat]["window_ms"])

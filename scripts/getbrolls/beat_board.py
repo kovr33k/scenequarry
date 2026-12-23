@@ -189,7 +189,10 @@ def beat_board(ledger, index_of):
     for c in ledger.data["items"]:
         by_beat.setdefault(c.get("shot"), []).append(c)
 
-    parts = ['<section class="beat-board" aria-label="Storyboard by beat"><h2>Beats</h2>']
+    from .chapter_player import chapter_player
+
+    parts = [chapter_player(ledger, voice, index_of)]
+    parts.append('<section class="beat-board" aria-label="Storyboard by beat"><h2>Beats</h2>')
     for number, beat in enumerate(beats, start=1):
         beat_id = beat["id"]
         clips = by_beat.get(beat_id, [])
