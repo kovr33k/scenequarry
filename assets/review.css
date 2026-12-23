@@ -129,8 +129,3 @@ a.source-link-card:hover{border-color:var(--accent)}
   .print-notes img{display:inline-block;vertical-align:top;width:auto;max-width:240px;height:auto;max-height:260px;object-fit:contain;margin:0 10px 10px 0}
   .print-notes a{color:black}
 }
-
-/* Keep frozen paid-launch details readable on narrow Storyboard cards. */
-[data-ai-paid]{margin-top:var(--s4);border-top:1px solid var(--line);padding-top:var(--s3)}
-[data-ai-paid] button{margin:var(--s1) var(--s2) var(--s1) 0}
-[data-ai-paid] pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto;font:var(--text-xs)/1.5 var(--mono)}

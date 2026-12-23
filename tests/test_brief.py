@@ -521,6 +521,20 @@ class StockOnlyBeatWithoutKeyTests(unittest.TestCase):
 
 
 class BriefCommandTests(unittest.TestCase):
+    def test_retired_routes_are_read_once_without_rewriting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = copy.deepcopy(VALID)
+            data["beats"][0]["route"] = "ai"
+            data["beats"][1]["route"] = "ai+graphics"
+            path = write_brief(tmp, data)
+            before = path.read_bytes()
+            with self.assertWarnsRegex(UserWarning, "abertura.*reacao-publico"):
+                brief, _ = loaded(brief_module.load_brief(tmp))
+            self.assertEqual(["pending", "graphics"], [b["resolved"]["route"] for b in brief["beats"]])
+            result = run_cli("brief", "--validate", project=tmp)
+            self.assertEqual(1, str(result["warnings"]).count("LEGACY_ROUTES"))
+            self.assertEqual(before, path.read_bytes())
+
     def test_both_subcommands_are_summarised_and_take_project(self):
         for name in ("init-brief", "brief"):
             self.assertIn(name, SUMMARIES)

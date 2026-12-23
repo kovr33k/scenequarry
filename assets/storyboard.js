@@ -1,5 +1,5 @@
 (() => {
-  // Beat board: "Review" on a beat's graphic or AI still jumps to its card in the boards below.
+  // Beat board: "Review" on a beat's graphic jumps to its card in the boards below.
   document.querySelectorAll("[data-graphics-open]").forEach((button) =>
     button.addEventListener("click", () => {
       const cards = [...document.querySelectorAll(".graphics-card")];
@@ -18,9 +18,6 @@
     tile.addEventListener("pointerenter", () => video.play().catch(() => {}));
     tile.addEventListener("pointerleave", () => video.pause());
   });
-  document.querySelectorAll("[data-ai-open]").forEach((button) =>
-    button.addEventListener("click", () => document.querySelector(".ai-board")?.scrollIntoView({ block: "start" })),
-  );
   const templates = [...document.querySelectorAll("template[data-shot]")];
   const select = document.getElementById("select"),
     viewer = document.getElementById("viewer"),

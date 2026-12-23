@@ -8,7 +8,7 @@ tags: [scenequarry, catalogs, motion-graphics, domain-model]
 
 # SceneQuarry domain language
 
-Domain terms used when designing searches, authored graphics and AI production for scenario fragments. Catalog-specific routes are described in [SOURCE-CATALOGS.md](docs/SOURCE-CATALOGS.md); user-facing wording is covered by [glossary.md](references/glossary.md).
+Domain terms used when designing searches and authored graphics for scenario fragments. Catalog-specific routes are described in [SOURCE-CATALOGS.md](docs/SOURCE-CATALOGS.md); user-facing wording is covered by [glossary.md](references/glossary.md).
 
 ## Language
 
@@ -17,7 +17,7 @@ A meaningful unit of original scenario text used to plan its visual treatment an
 _Avoid_: Search query, fixed-duration clip, generated asset
 
 **Visual route**:
-The chosen way to show a narrative beat: real footage, a graphics scene, an AI-generated asset, or footage or an AI asset with graphics over it. A proposal with a stated reason that the author can override.
+The chosen way to show a narrative beat: real footage, a graphics scene or footage with graphics over it. A proposal with a stated reason that the author can override.
 _Avoid_: Provider, catalog, search chain
 
 **Dossier video**:
@@ -105,53 +105,3 @@ _Avoid_: Graphics approval, completed revision
 **Graphics sound effect**:
 A sound selected for a visual event in a graphics scene, with its timing and level belonging to that scene version.
 _Avoid_: Voice-over, background music
-
-## AI production language
-
-**AI-generated asset**:
-A model-generated image or video proposed as visual material for a scenario fragment.
-_Avoid_: Documentary source, graphics scene
-
-**AI still approval**:
-A human editorial decision accepting a specific AI-generated image as the visual input for video production.
-_Avoid_: Graphics approval, video approval, generation success
-
-**AI visual style**:
-The agreed project-wide appearance that guides AI-generated assets, including realism, palette and lighting.
-_Avoid_: Individual image prompt, graphics template, provider preset
-
-**AI image revision request**:
-A natural-language request to change a selected AI-generated image, stating what is unsatisfactory or what should change.
-_Avoid_: Image approval, completed edit, new unrelated concept
-
-**AI sequence**:
-An ordered set of one or more AI-generated clips intended to cover a scenario fragment's narration interval.
-_Avoid_: Single provider response, complete chapter, narration recording
-
-**AI scene alternative**:
-A distinct visual treatment of a scenario fragment offered for editorial selection.
-_Avoid_: Consecutive shot, approved video, saved revision
-
-**AI economy mode**:
-A scene-comparison mode that presents textual alternatives before generating the chosen image.
-_Avoid_: Lower image quality, cheaper provider, API billing mode
-
-**AI image comparison mode**:
-A scene-comparison mode that presents alternatives as generated images for visual selection.
-_Avoid_: Video approval, automatic animation, consecutive shots
-
-**AI reference**:
-An image or video supplied with editorial instructions to guide an AI scene's appearance, content or motion.
-_Avoid_: Approved animation input, documentary evidence, automatic media inclusion
-
-**Antigravity still**:
-An AI-generated image produced through the author's Antigravity subscription from a text description only, used when the default subscription route is unavailable.
-_Avoid_: Reference-guided revision, paid API image
-
-**Flow handoff**:
-A prepared hand-over in which the editor generates one clip in Google Flow from an approved AI still and returns the chosen take for import and review.
-_Avoid_: Automatic video generation, approved clip
-
-**AI generation job**:
-A bounded request to produce a specified AI image or clip from identified scene inputs.
-_Avoid_: Editorial approval, scene alternative, resumed download

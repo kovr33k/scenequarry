@@ -20,7 +20,7 @@ FORMATS = ("native", "reels", "horizontal")
 INTENTS = ("literal", "illustrative")
 # Visual route of a beat (references/visual-routes.md): one base layer, optionally with
 # authored graphics over it. "pending" means the managing agent has not decided yet.
-ROUTES = ("pending", "footage", "graphics", "ai", "footage+graphics", "ai+graphics")
+ROUTES = ("pending", "footage", "graphics", "footage+graphics")
 POSTURES = ("per_item_evidence", "user_declaration")
 SOURCES = (
     "archive",
@@ -178,7 +178,7 @@ def brief_path(project):
 
 
 def load_brief(project):
-    """Reads the project's BRIEF.md and returns the raw JSON, without validating the content."""
+    """Reads the project's BRIEF.md and returns the JSON with legacy routes mapped, without validating the content."""
     path = brief_path(project)
     if not path.exists():
         if os.environ.get("GB_BRIEF_FILE"):
@@ -190,7 +190,7 @@ def load_brief(project):
             "This project has no BRIEF.md yet. Run `/scenequarry-brief` to do the "
             "interview, or `init-brief --project ...` to create the template and fill it in."
         )
-    return read_json_block(
+    data = read_json_block(
         path,
         missing=(
             "BRIEF.md needs exactly one ```json block — delete the extra blocks "
@@ -201,6 +201,31 @@ def load_brief(project):
             "quote). Fix that line and run `brief --validate` again."
         ),
     )
+
+    if isinstance(data.get("beats"), list):
+        normalize_legacy_routes(data["beats"])
+    return data
+
+
+def normalize_legacy_routes(beats):
+    import warnings
+
+    from .runtime import ACTIVE, record_warning
+
+    legacy = {"ai": "pending", "ai+graphics": "graphics"}
+    converted = []
+    for beat in beats:
+        route = beat.get("route") if isinstance(beat, dict) else None
+        if isinstance(route, str) and route in legacy:
+            beat["route"] = legacy[route]
+            converted.append(f"{beat.get('id')} ({route} to {legacy[route]})")
+    if converted:
+        message = "Retired BRIEF.md routes interpreted in memory only for beats: " + ", ".join(converted)
+        current = ACTIVE.get()
+        if current is None:
+            warnings.warn(message, stacklevel=2)
+        elif not any(w["code"] == "LEGACY_ROUTES" for w in current["warnings"]):
+            record_warning("LEGACY_ROUTES", message)
 
 
 def _text(value, field, required=True):

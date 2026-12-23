@@ -5,7 +5,7 @@
   <p><img src="https://img.shields.io/badge/version-0.1.0-blue?style=flat-square" alt="Version 0.1.0"></p>
 </div>
 
-SceneQuarry is an independent project maintained by [kovr33k](https://github.com/kovr33k). It organizes footage and image discovery, Storyboard review and delivery with recorded provenance. For each narration beat it proposes a visual route — real footage, motion graphics, an AI visual, or a combination — and it includes the Remotion graphics and AI workflows documented in the [guide](docs/GUIDE.md): subscription stills through GPT or Antigravity, and video through a Google Flow handoff. Each route depends on the configured tools and accounts.
+SceneQuarry is an independent project maintained by [kovr33k](https://github.com/kovr33k). It organizes footage and image discovery, Storyboard review and delivery with recorded provenance. For each narration beat it proposes footage, [Remotion graphics](docs/GUIDE.md#graphics) or a combination of both.
 
 Supply a script or describe one scene. The agent finds literal sources, prepares previews and presents options for your decision. Stock is used when requested. Final delivery requires human approval and recorded use conditions; changes to the context or source interval require fresh review.
 
@@ -18,7 +18,7 @@ The brief defines the scene; the agent researches sources, prepares previews and
 
 ### What it collects
 
-Footage and images from registered sources, the videos a scenario's research dossier cites, local files and page captures. Remotion graphics and AI scenes have their own production and review workflows in the [guide](docs/GUIDE.md), depending on the configured tools and accounts. The [visual routes rubric](references/visual-routes.md) decides which one a beat gets: footage when the beat names a real filmed event, person or place; graphics for numbers, comparisons, chronology, maps, mechanisms and quoted text; AI only for what cannot be filmed and is not data — never for real, identifiable people.
+Footage and images from registered sources, the videos a scenario's research dossier cites, local files and page captures. Remotion graphics have their own production and review workflows in the [guide](docs/GUIDE.md), depending on the configured tools and accounts. The [visual routes rubric](references/visual-routes.md) decides which one a beat gets: footage when the beat names a real filmed event, person or place; graphics for numbers, comparisons, chronology, maps, mechanisms and quoted text.
 
 
 
@@ -337,7 +337,7 @@ Run one command per project at a time. Preserve originals, cache, and event hist
 | [AGENTS.md](AGENTS.md) | Index for agents and maintainers: repository map, per-agent installation, and maintenance rules. |
 | [docs/MANUAL.md](docs/MANUAL.md) | Manual + tutorial in Portuguese: every command explained, output format, BRIEF/RULES/.env, and automation. |
 | [docs/GUIDE.md](docs/GUIDE.md) · [SKILL.md](SKILL.md) | Complete operating guide and agent execution instructions. |
-| [references/visual-routes.md](references/visual-routes.md) | When a beat gets footage, motion graphics or AI; dossier videos; AI stills and the Flow handoff. |
+| [references/visual-routes.md](references/visual-routes.md) | Choosing footage or motion graphics and using dossier videos. |
 | [docs/QUALITY.md](docs/QUALITY.md) | Tests, real-world evidence, and known limitations. |
 | [docs/RULES.md](docs/RULES.md) · [.env.example](.env.example) | Editorial rules and configuration options. |
 | [docs/SECURITY.md](docs/SECURITY.md) | Handling of private data and vulnerability reporting. |

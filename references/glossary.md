@@ -30,9 +30,7 @@ Identifiers stay in English in the code. **When you talk to the person**, use th
 | `rights.status: restricted` | **restricted use** | restricted |
 | `state: pending` (review) | **you have not decided yet** | pending |
 | `alternative` (decision) | **asked for a different video** | alternative, another source |
-| `route` | **how we show it**: real footage, graphics, or a generated picture | route, footage+graphics |
-| AI still / AI clip | **generated picture / generated clip** — always say generated | AI asset, documentary |
-| Flow handoff | **you generate the clip in Flow and drop it into the folder** | handoff, inbox, job |
+| `route` | **how we show it**: real footage or graphics | route, footage+graphics |
 
 ## Three terms that are not synonyms
 

@@ -47,6 +47,7 @@ SUMMARIES = {
     "import-beats": "Import beats from an approved beats.json into BRIEF.md, keeping authored route and target fields",
     "dossier-videos": "List videos and clip timecodes the scenario's dossier cites, per beat, plus the case's topic videos",
     "voice-timing": "Read Voiceover's voice.json: each beat's narration-clock window and word times; read-only",
+    "visuals-export": "Write visuals.json for the episode assembler: each beat's clips and graphics on the voice clock",
     "remember": "Record an approved or rejected reference in the project memory",
     "references": "Consult the project's memorized references",
     "learn": "Keep a search, preference or useful clip in the cross-project library",
@@ -54,7 +55,7 @@ SUMMARIES = {
     "browser-plan": "Plan capturing a page through the authorized browser",
     "queue": "Queue social URLs and set the batch pace (add, next, mark, status)",
     "serve": "Serve brolls/review.html on 127.0.0.1 to open the Storyboard in the browser",
-    "deliver": "Organize collected clips, approved graphics and permitted reviewed AI coverage in entrega/",
+    "deliver": "Organize collected clips and approved graphics in entrega/",
     "graphics-doctor": "Diagnose the optional local Remotion graphics runtime without changing a project",
     "graphics-style": "Record a documentary style or import a private custom-scene pack without approving a scene",
     "graphics-assign": "Register an explicit graphics occurrence from original scenario fields",
@@ -80,16 +81,6 @@ SUMMARIES = {
     "graphics-background": "Attach confined project video or photograph background to one graphics occurrence from bounded --file JSON",
     "narration-match": "Match assigned graphics passages to a completed narration analysis without retranscribing",
     "graphics-timing-resolve": "Record an explicit candidate confirmation or bounded time override for one occurrence; does not retranscribe",
-    "ai-plan": "Register original-scenario routing and three textual AI alternatives; does not generate media",
-    "ai-select": "Save an AI beat's selected alternative, comment and comparison mode; does not generate",
-    "ai-generate-still": "Create one durable subscription still job from the selected economy scene after explicit launch",
-    "ai-generate-comparison": "Create three durable GPT-subscription still jobs, one per saved treatment, after an explicit three-output launch",
-    "ai-approve": "Record an explicit human decision on one saved AI still; generation is not approval",
-    "ai-timing": "Match one AI beat to a completed narration analysis; does not transcribe or generate",
-    "ai-timing-resolve": "Record an explicit candidate or bounded interval correction; does not pick the first candidate",
-    "ai-generate-video": "Freeze one exact approved still and the resolved narration interval into one native video job",
-    "ai-resume": "Recover a saved AI image/video job without resubmitting an unknown outcome",
-    "ai-material-use": "Record material-use conditions for one exact AI video or sequence, separately from editorial approval",
 }
 
 # Subcommands that `execute()` (commands.py) actually takes to
@@ -178,6 +169,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         "import-beats",
         "dossier-videos",
         "voice-timing",
+        "visuals-export",
         "remember",
         "references",
         "learn",
@@ -210,16 +202,6 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         "graphics-background",
         "narration-match",
         "graphics-timing-resolve",
-        "ai-plan",
-        "ai-select",
-        "ai-generate-still",
-        "ai-generate-comparison",
-        "ai-approve",
-        "ai-timing",
-        "ai-timing-resolve",
-        "ai-generate-video",
-        "ai-resume",
-        "ai-material-use",
     ):
         p = sub.add_parser(name, help=SUMMARIES[name], description=SUMMARIES[name])
         p.add_argument(
@@ -227,12 +209,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             required=True,
             help="Project folder that holds brolls/, outside the skill installation",
         )
-        if (
-            name != "status"
-            and not name.startswith("graphics-")
-            and not name.startswith("narration-")
-            and not name.startswith("ai-")
-        ):
+        if name != "status" and not name.startswith("graphics-") and not name.startswith("narration-"):
             # Changing the target format drops human approvals; any command that
             # syncs formats needs this explicit yes before erasing them. But
             # `execute()` only reaches `sync_formats` (commands.py) after passing
@@ -532,10 +509,13 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 help="Search the case's topic videos by title and transcript; returns time-coded transcript hits",
             )
             p.add_argument("--limit", type=int, default=20, help="Maximum topic videos or search hits (default 20)")
-        if name == "voice-timing":
+        if name in ("voice-timing", "visuals-export"):
             p.add_argument(
                 "--voice", help="voice.json (default: <episode>/voice/voice.json next to the imported beat file)"
             )
+        if name == "visuals-export":
+            p.add_argument("--out", help="File to write (default: visuals.json in the episode folder)")
+        if name == "voice-timing":
             p.add_argument("--beat", action="append", help="Only this beat id; repeatable")
         if name == "browser-plan":
             p.add_argument("--url", required=True, help="Public URL of the page to capture")
@@ -1083,169 +1063,6 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 required=True,
                 help="Exact human correction statement already received; does not invent timing approval",
             )
-        if name == "ai-plan":
-            p.add_argument(
-                "--file",
-                required=True,
-                help="JSON object with original scenario, agreed AI visual style and routed narrative beats",
-            )
-        if name == "ai-select":
-            p.add_argument("--beat", required=True, help="AI beat id from ai-plan")
-            p.add_argument("--alternative", help="One of the three saved scene alternative ids")
-            p.add_argument(
-                "--comment",
-                help="Optional direction for the selected alternative; does not launch generation",
-            )
-            p.add_argument(
-                "--mode",
-                choices=["economy", "images"],
-                help="Scene comparison mode; economy is the default and generates one still; images mode does not generate until an explicit three-output launch",
-            )
-            p.add_argument("--expected", help="Saved beat fingerprint; refuse if the scenario or style changed")
-        if name == "ai-generate-still":
-            p.add_argument(
-                "--route",
-                choices=["gpt-subscription", "antigravity-subscription"],
-                help="Subscription still route (GPT through Codex, or Antigravity through agy); defaults to project setup or GPT",
-            )
-            p.add_argument("--model", help="Not used by the subscription routes; a separate model is refused")
-            p.add_argument(
-                "--beat",
-                required=True,
-                help="AI beat id whose selected alternative will generate one still",
-            )
-            p.add_argument(
-                "--request-id",
-                required=True,
-                help="Stable request identity for this launch; a repeated identical click reuses the saved job",
-            )
-            p.add_argument("--expected", help="Saved beat fingerprint; refuse if the scenario or style changed")
-        if name == "ai-generate-comparison":
-            p.add_argument("--beat", required=True, help="AI beat id already switched to images mode")
-            p.add_argument(
-                "--request-id",
-                required=True,
-                help="Stable identity for this three-still launch; a repeated identical request reuses the saved jobs",
-            )
-            p.add_argument("--expected", help="Saved beat fingerprint; refuse if the scenario or style changed")
-        if name == "ai-material-use":
-            p.add_argument("--version", required=True, help="Exact saved AI video or sequence version")
-            p.add_argument("--signature", required=True, help="Displayed immutable version signature")
-            p.add_argument(
-                "--state",
-                required=True,
-                choices=["permitted", "blocked", "unresolved"],
-                help="Explicit material-use declaration for this exact version; independent of editorial approval",
-            )
-            p.add_argument("--by", required=True, help="Responsible editor")
-            p.add_argument("--conditions", required=True, help="Conditions covering generated output and guided inputs")
-            p.add_argument(
-                "--evidence", required=True, help="Basis for this declaration; reference access is not a reuse license"
-            )
-            quality = p.add_mutually_exclusive_group()
-            quality.add_argument(
-                "--accept-profile",
-                dest="accept_profile",
-                action="store_const",
-                const=True,
-                default=None,
-                help="Explicitly accept this exact video's measured quality below the project profile; no upscale claim",
-            )
-            quality.add_argument(
-                "--strict-profile",
-                dest="accept_profile",
-                action="store_const",
-                const=False,
-                default=None,
-                help="Withdraw this exact version's quality exception and require the project profile",
-            )
-            p.add_argument(
-                "--profile-fingerprint",
-                help="Current required-profile fingerprint from status; required with --accept-profile",
-            )
-        if name == "ai-approve":
-            p.add_argument(
-                "--version",
-                required=True,
-                help="Saved AI still version id from status.ai or the Storyboard",
-            )
-            p.add_argument("--by", required=True, help="Name of the person who reviewed this exact still")
-            p.add_argument(
-                "--decision",
-                required=True,
-                choices=["approved", "changes", "rejected"],
-                help="Explicit human decision for the displayed still; selecting a description is not approval",
-            )
-            p.add_argument("--comment", help="Optional review comment bound to this exact version")
-            p.add_argument("--signature", help="Displayed version signature; refuse if the still changed")
-        if name == "ai-timing":
-            p.add_argument("--beat", required=True, help="AI beat id from ai-plan")
-            p.add_argument(
-                "--analysis",
-                required=True,
-                help="Completed narration analysis id; matching does not transcribe or generate",
-            )
-            p.add_argument(
-                "--still",
-                help="Optional saved still version id to bind; omitted leaves the still unbound",
-            )
-            p.add_argument("--expected", help="Saved beat fingerprint; refuse if the scenario or style changed")
-        if name == "ai-timing-resolve":
-            p.add_argument("--beat", required=True, help="AI beat id that already has a saved narration match")
-            p.add_argument("--analysis", required=True, help="Same completed analysis id used by ai-timing")
-            p.add_argument("--by", required=True, help="Name of the person who confirmed this exact interval")
-            p.add_argument(
-                "--statement",
-                required=True,
-                help="Exact correction statement already received; does not pick the first candidate",
-            )
-            p.add_argument(
-                "--candidate",
-                help="Saved candidate id to confirm; mutually exclusive with --start and --end",
-            )
-            p.add_argument("--start", type=float, help="Explicit narration-clock start in seconds")
-            p.add_argument("--end", type=float, help="Explicit narration-clock end in seconds")
-            p.add_argument("--expected", help="Saved beat fingerprint; refuse if the scenario or style changed")
-        if name == "ai-generate-video":
-            p.add_argument("--beat", required=True, help="AI beat id with a resolved recorded interval")
-            p.add_argument("--version", required=True, help="Exact approved still version id; video uses those bytes")
-            p.add_argument(
-                "--request-id",
-                required=True,
-                help="Stable request identity; a repeated identical launch reuses the saved job",
-            )
-            p.add_argument(
-                "--model",
-                required=True,
-                help="Flow model the editor will select (for example the Veo version shown in Flow); recorded, not chosen",
-            )
-            p.add_argument(
-                "--tool",
-                choices=["reference_to_video", "image_to_video"],
-                default="image_to_video",
-                help="Flow mode: image_to_video (Frames to Video) or reference_to_video (Ingredients to Video)",
-            )
-            p.add_argument(
-                "--resolution",
-                choices=["720p", "1080p"],
-                default="720p",
-                help="Requested Flow resolution; the downloaded file is measured, never assumed",
-            )
-            p.add_argument("--speech", action="store_true", help="Explicitly allow speech; omitted means no speech")
-            p.add_argument("--music", action="store_true", help="Explicitly allow music; omitted means no music")
-            p.add_argument(
-                "--atmosphere",
-                action="store_true",
-                help="Explicitly allow atmosphere, separate from project narration",
-            )
-            p.add_argument(
-                "--effects",
-                action="store_true",
-                help="Explicitly allow effects, separate from project narration",
-            )
-            p.add_argument("--expected", help="Saved beat fingerprint; refuse if the scenario or style changed")
-        if name == "ai-resume":
-            p.add_argument("--job", required=True, help="Saved AI job id; unknown submissions are not sent again")
     return parser
 
 
@@ -1306,10 +1123,6 @@ def main(argv=None):
         started = time.monotonic()
         try:
             result = audited(args, lambda parsed: with_summary(parsed.command, execute(parsed)))
-            if isinstance(result, dict) and result.get("ai_dispatch"):
-                from .ai import dispatch_after_audit
-
-                result = dispatch_after_audit(result)
         except OperationError as exc:
             logs.event(
                 log,

@@ -669,6 +669,8 @@ def _sweep(root, expected, dry_run, owned=(), brolls_root=None):
     ctx = _SweepContext(expected, dry_run, owned, brolls_root, root.resolve())
     for path in sorted(root.rglob("*"), reverse=True):
         rel = path.relative_to(root).as_posix()
+        if rel.split("/", 1)[0].casefold() == "ai":
+            continue
         if path.is_dir():
             outcome = _sweep_empty_directory(path, rel, ctx)
             if outcome == "removed":
@@ -2324,11 +2326,6 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
     graphics_items, graphics_skipped, graphics_rows, graphics_changed, graphics_conflicts, graphics_conflicted = (
         _deliver_graphics(ledger, root, dry_run, expected)
     )
-    from .ai_delivery import deliver as deliver_ai
-    from .ai_delivery import readme_lines as ai_readme_lines
-
-    ai_items, ai_skipped, ai_conflicts, ai_changed = deliver_ai(ledger, root, dry_run, expected)
-    conflicts.extend(ai_conflicts)
     conflicts.extend(graphics_conflicts)
     conflicted.extend(graphics_conflicted)
     expected.add(INDEX)
@@ -2341,7 +2338,6 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
         copies = bool(listed) and all(i["method"] == "copy" for i in listed)
         lines = _delivery_index_preamble(rows, _created_in(index), copies)
         lines += _graphics_readme_lines(graphics_rows, graphics_skipped)
-        lines += ai_readme_lines(ai_items, ai_skipped)
         lines += _delivery_index_tail(conflicted, text)
         atomic_write(index, "\n".join(lines))
     owned = {
@@ -2351,7 +2347,7 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
     }
     owned.update(_retained_graphics_rels(ledger.data.get("graphics")))
     removed, kept = _sweep(root, expected, dry_run, owned, ledger.root)
-    if changed or graphics_changed or ai_changed:
+    if changed or graphics_changed:
         ledger.save_many("deliver", changed)
     if conflicts:
         raise ValueError(" ".join(conflicts))
@@ -2366,6 +2362,4 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None):  # noqa
         "skipped": skipped,
         "graphics": graphics_items,
         "graphics_skipped": graphics_skipped,
-        "ai": ai_items,
-        "ai_skipped": ai_skipped,
     }

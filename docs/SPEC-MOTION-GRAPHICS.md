@@ -21,11 +21,11 @@ Add a complete first-stage Remotion workflow to the existing project and review 
 
 Accept a complete narration recording and scenario, use Inworld STT for word timestamps, and match scenario passages to narration intervals. Estimated drafts and explicit timing remain supported. Render locally on Windows, retain every saved scene version and review graphics alongside found footage in the existing Storyboard. Saved revision requests are processed when the editor asks the managing agent in chat to apply them.
 
-Deliver approved Full HD MP4 clips with sound effects, without embedded narration, plus timing information and editable sources for manual placement in Resolve. Establish this workflow with a five-concept pilot before adding model-based image/video generation. Collect the visual reference at the start of implementation work, before the first scene's visual authoring; technical specification preparation does not require it.
+Deliver approved Full HD MP4 clips with sound effects, without embedded narration, plus timing information and editable sources for manual placement in Resolve. Establish this workflow with a five-concept pilot. Collect the visual reference at the start of implementation work, before the first scene's visual authoring; technical specification preparation does not require it.
 
 ## User Stories
 
-1. As a creator, I want Remotion graphics delivered as the first production stage, so that the workflow can mature before model-based media generation is added.
+1. As a creator, I want Remotion graphics delivered as the first production stage, so that I can review and reuse authored scenes.
 2. As a managing agent, I want to select graphics moments according to the scenario's meaning, so that animations explain the narrative instead of filling arbitrary time slots.
 3. As a creator, I want the agent to save its scene plan and proceed directly to draft previews, so that I can evaluate concrete visuals without another plan-approval round.
 4. As a managing agent, I want one graphics assignment per scene, so that the specialist has a bounded production task.
@@ -84,7 +84,7 @@ Deliver approved Full HD MP4 clips with sound effects, without embedded narratio
 57. As a maintainer, I want offline behavioral tests using synthetic media and provider fixtures, so that routine verification does not require real credentials or paid calls.
 58. As a creator, I want acceptance to include real Windows rendering, actual Resolve use and human review, so that green automated tests alone do not establish editorial readiness.
 59. As a creator, I want HyperFrames considered only after an explicit need assessment, so that a second renderer adds demonstrated value.
-60. As a creator, I want future generated assets explicitly identified in the same project workflow, so that later extensions preserve provenance and version-specific review.
+60. As a creator, I want scene assets explicitly identified in the same project workflow, so that later extensions preserve provenance and version-specific review.
 
 ## Implementation Decisions
 
@@ -162,7 +162,7 @@ These are responsibilities, not a requirement for five separate services or pass
 - Do not automatically create a transparent layer, alternate master or a separate effects stem. A transparent export may be handled after an explicit request and is not a first-stage acceptance requirement. Preserve existing delivery collision and foreign-file protections.
 - Implement incrementally within this first stage: establish shared scene/version state and a real local render/review/delivery cycle, integrate complete-recording narration alignment and bounded continuation, then complete template/custom pilot coverage. These are delivery milestones for the same scope, not authorization to stop at a rendering prototype.
 - Collect the reference when work starts, before visual authoring of the first scene. It determines scene/template appearance and can require specific assets or visual dependencies. Its absence does not block this specification or generic infrastructure design; style-specific authoring and visual acceptance wait for that input.
-- Later generated media will need explicit generated-asset identity and production provenance in the same project workflow. Preserve that distinction without adding empty provider factories or generation endpoints now. Possible FCPXML with VO is an independent later delivery extension.
+- Possible FCPXML with VO is an independent later delivery extension.
 - *Before any HyperFrames stage, assess how much it is needed and what demonstrated capability or workflow improvement it adds to the established Remotion workflow. Adoption, deferral and omission remain valid outcomes.*
 
 ## Testing Decisions
@@ -203,7 +203,6 @@ Keep live evidence and private pilot media outside the source tree. Record teste
 
 ## Out of Scope
 
-- Model-based image/video generation and integration with Seedance, Kling, fal, OpenRouter or equivalent generation providers.
 - HyperFrames implementation before the explicit need assessment, and mandatory side-by-side integration of multiple renderers in this stage.
 - Cloud/AWS rendering deployment, local speech recognition and replacement of the selected first-stage narration provider.
 - A resident LLM orchestration server, autonomous agent launch from Storyboard, parallel scene production or repurposing the social-source queue as a universal paid-job executor.
@@ -213,7 +212,7 @@ Keep live evidence and private pilot media outside the source tree. Record teste
 
 ## Further Notes
 
-The complete architecture and the public CLI/Storyboard testing approach are accepted. This specification synthesizes that scope; it does not authorize changes to the agreed stage order or silently expand it into model-generated media.
+The complete architecture and the public CLI/Storyboard testing approach are accepted. This specification synthesizes that scope; it does not authorize changes to the agreed stage order.
 
 The visual reference is deliberately deferred until implementation starts. Freeze the shared visual requirements after inspecting it, and assess any concrete extra dependency or performance needs then. Exact compatible dependency versions, public command naming, schema encoding and conservative renderer limits are engineering preparation within the accepted module interfaces, not another product-policy interview. Document them before implementing their affected routes, and calibrate matching and output quality through the pilot.
 

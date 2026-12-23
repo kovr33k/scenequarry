@@ -14,7 +14,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from .brief import BEAT_ID_RE, brief_path
+from .brief import BEAT_ID_RE, brief_path, normalize_legacy_routes
 
 PENDING_TARGET = "Pending: choose the visual route and describe what must appear on screen."
 DEFAULT_WPM = 148.0
@@ -102,7 +102,7 @@ def _new_brief(data, beat_path):
         "version": 1,
         "video": {
             "title": title,
-            "objective": f"Illustrate the approved scenario of {title}: footage, motion graphics or AI per beat.",
+            "objective": f"Illustrate the approved scenario of {title}: footage or motion graphics per beat.",
             "audience": None,
             "delivery": {"format": "horizontal", "duration_s": None, "platform": "YouTube"},
         },
@@ -144,7 +144,7 @@ def _document(brief, title):
         f"# {title}\n\n"
         "Imported from an approved beat file with `import-beats`; the beat file itself is never changed. "
         "Re-run `import-beats` after the scenario changes: authored fields stay, changed beats are flagged. "
-        "Decide `route` per beat (footage, graphics, ai, footage+graphics, ai+graphics) following "
+        "Decide `route` per beat (footage, graphics, footage+graphics) following "
         "references/visual-routes.md, and replace each pending `target`.\n\n"
         "```json\n" + json.dumps(brief, ensure_ascii=False, indent=2) + "\n```\n"
     )
@@ -229,6 +229,8 @@ def import_beats(  # noqa: PLR0913 - explicit selection controls mirror the CLI 
         else:
             text = _document(brief, brief["video"]["title"])
         dest.write_text(text, encoding="utf-8")
+    # Keep authored routes on disk, including on an explicit re-import.
+    normalize_legacy_routes(beats)
     pending = [b["id"] for b in imported if (b.get("route") or "pending") == "pending"]
     return {
         "summary": {

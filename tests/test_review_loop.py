@@ -69,6 +69,15 @@ class AutoDiscoveryTests(unittest.TestCase):
 
 
 class PartialImportTests(unittest.TestCase):
+    def test_legacy_review_ignores_retired_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one")
+            payload = exported(ledger)
+            payload["ai"] = [{"obsolete": True}]
+            result = import_review(ledger, save_review(ledger, payload), "Human")
+            self.assertEqual(1, result["imported"])
+            self.assertNotIn("ai", ledger.data)
+
     def test_a_stale_item_is_skipped_and_the_valid_ones_are_applied(self):
         with tempfile.TemporaryDirectory() as folder:
             ledger = project_with(folder, "one", "two")

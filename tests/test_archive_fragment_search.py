@@ -1607,8 +1607,6 @@ class CatalogConfiguration(unittest.TestCase):
             "TELEGRAM_API_HASH",
             "TELEGRAM_SESSION",
             "BROLL_TELEGRAM_CHANNELS",
-            "GEMINI_API_KEY",
-            "XAI_API_KEY",
         )
         self.assertTrue(set(names) <= KEYS)
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):

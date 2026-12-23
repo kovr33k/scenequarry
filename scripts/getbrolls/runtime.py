@@ -11,6 +11,7 @@ import time
 import traceback
 from pathlib import Path
 
+from .config import RETIRED_KEYS
 from .models import now
 
 ACTIVE: contextvars.ContextVar[dict | None] = contextvars.ContextVar("getbrolls_operation", default=None)
@@ -159,10 +160,8 @@ def redact(text, limit: int | None = 1200):
         "TELEGRAM_API_ID",
         "TELEGRAM_API_HASH",
         "TELEGRAM_SESSION",
-        "GEMINI_API_KEY",
-        "XAI_API_KEY",
-        "OPENROUTER_API_KEY",
         "INWORLD_API_KEY",
+        *(key for key in RETIRED_KEYS if key.endswith("_API_KEY")),
     ):
         secret = os.getenv(key)
         if secret:
@@ -275,7 +274,7 @@ def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wra
             result = execute(args)
             event["status"] = "success"
             if event["warnings"] and isinstance(result, dict):
-                result = {**result, "warnings": event["warnings"]}
+                result = {**result, "warnings": [*result.get("warnings", []), *event["warnings"]]}
             return result
     except (
         ValueError,

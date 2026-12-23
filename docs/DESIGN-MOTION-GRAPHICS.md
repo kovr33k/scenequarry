@@ -15,8 +15,7 @@ This document records the accepted scope and consolidated architecture for addin
 - Deliver incrementally. The first stage integrates and matures the complete motion-graphics workflow with Remotion as its sole integrated renderer.
 - HyperFrames is a possible later stage, conditional on a separate assessment of its practical need.
 - The first stage produces graphics and animated video through scene authoring and rendering. Authoring is hybrid: use graphics templates for familiar tasks and author a custom graphics scene when an existing template does not fit the visual purpose. Initial coverage includes numeric graphics, timelines, maps, explanatory schematics and relationship diagrams.
-- Model-based image and video generation, including Seedance, Kling and equivalent providers, belongs to a later stage after the graphics workflow is mature.
-- Future model-based image and video production is architectural context. It does not require generation endpoints, a general-purpose paid-generation job executor or image/video provider integrations in the first stage. Narration analysis is a separate first-stage requirement.
+- Narration analysis is a separate first-stage requirement.
 - Plan extension boundaries for later production capabilities while keeping the current implementation scope focused on graphics.
 
 ## Later renderer checkpoint
@@ -226,8 +225,6 @@ Freeze changing external inputs locally before rendering: selected data, media, 
 Storyboard playback includes the correct VO interval with the scene's effects. The delivered clip contains effects and its selected visual background, without VO. Its timing list identifies original narration times, frame intervals, scene and approved version. Delivery remains blocked for an unresolved fact/timing/material-use question or missing human approval, even if a preview was successfully produced.
 
 ### Later capabilities
-
-Later model-based image/video production can contribute explicitly identified generated assets with its own model, prompt, operation, cost and provenance records. Such assets can become scene inputs or separately reviewed clips in the same project workflow. Implement that production module when its stage begins; first-stage code needs clear asset kinds and version records rather than hypothetical provider factories or empty generation integrations.
 
 HyperFrames adoption requires the starred assessment above, including an actual capability or workflow need after Remotion is established. Possible FCPXML with VO is an independent later delivery module. Neither change requires replacing scene identity, saved evidence, version-specific review or the managing agent's original scenario plan.
 

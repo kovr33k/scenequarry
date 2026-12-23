@@ -55,5 +55,3 @@ python3 scripts/gb.py deliver --project <project>
 ```
 
 The cut uses the reviewed bytes and keeps source and author. `brolls/credits.md` keeps source, author and decision; `entrega/` comes out with one folder per beat and an `ORIGEM.md` in each.
-
-Generated AI stills and clips are not documentary sources: their delivery follows [Shared AI handoff for Resolve](../docs/GUIDE.md#shared-ai-handoff-for-resolve).
