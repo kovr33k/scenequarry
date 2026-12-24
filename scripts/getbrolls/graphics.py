@@ -7179,19 +7179,35 @@ def _storyboard_version_details(version, occ, readiness, labels):
     )
 
 
-def _storyboard_version_tools(complete_versions, current_id):
+def _version_author(version, models):
+    """Who made a version, in words for the person: the model, or the ready-made card."""
+    scene = _as_dict(_as_dict(version.get("assignment")).get("scene_content"))
+    if str(scene.get("source_ref") or "").startswith("graphics-data/cards/"):
+        return "ready-made card"
+    return models.get(version.get("author_run_id"), "")
+
+
+def _rival(complete_versions, current_id, authors):
+    """The newest version made after the current one by somebody else: the person is to compare the two."""
+    ids = [version.get("id") for version in complete_versions]
+    later = ids[ids.index(current_id) + 1 :] if current_id in ids else []
+    return next((i for i in reversed(later) if authors[i] and authors[i] != authors[current_id]), None)
+
+
+def _storyboard_version_tools(complete_versions, current_id, authors):
     ids = [version.get("id") for version in complete_versions]
     selected_id = current_id if current_id in ids else next(iter(ids), None)
     options = [] if ids else ['<option value="">Pending</option>']
     display_disabled = "" if ids else " disabled"
     compare_disabled = " disabled" if len(ids) <= 1 else ""
-    compare = ['<option value="">None</option>']
+    compare, rival = ['<option value="">None</option>'], _rival(complete_versions, current_id, authors)
     for number, version in enumerate(complete_versions, start=1):
         ident = version.get("id")
-        label = f"v{number}"
+        label = _esc(f"v{number}" + (f" · {authors[ident]}" if authors[ident] else ""))
         selected = " selected" if ident == selected_id else ""
         options.append(f'<option value="{_esc(ident)}"{selected}>{label}</option>')
-        compare.append(f'<option value="{_esc(ident)}">{label}</option>')
+        chosen = " selected" if ident == rival else ""
+        compare.append(f'<option value="{_esc(ident)}"{chosen}>{label}</option>')
     return [
         '<div class="graphics-version-tools">',
         f"<label>Version <select data-graphics-display{display_disabled}>{''.join(options)}</select></label>",
@@ -7231,12 +7247,14 @@ def storyboard_section(ledger):  # noqa: PLR0915 - One ordered section preserves
     versions = graphics.get("versions") or {}
     if not isinstance(versions, dict):
         versions = {}
+    models = {run["id"]: run["model"] for run in graphics.get("author_runs") or []}
     for occ in graphics["occurrences"].values():
         if not isinstance(occ, dict):
             continue
         occ_id = occ.get("occurrence_id")
         complete_versions, failed_versions = _occurrence_storyboard_versions(versions, occ_id)
         labels = {version.get("id"): f"v{number}" for number, version in enumerate(complete_versions, start=1)}
+        authors = {version.get("id"): _version_author(version, models) for version in complete_versions}
         current_id = occ.get("current_version")
         current_version = versions.get(current_id) if isinstance(current_id, str) else None
         frozen = None
@@ -7264,7 +7282,7 @@ def storyboard_section(ledger):  # noqa: PLR0915 - One ordered section preserves
             f'<h3 class="graphics-card-title">{_esc(title)}'
             f'<span class="graphics-vo-status"{" hidden" if has_vo else ""}>No voice-over</span></h3>'
         )
-        parts.extend(_storyboard_version_tools(complete_versions, current_id))
+        parts.extend(_storyboard_version_tools(complete_versions, current_id, authors))
         details = [f'<span class="timing-basis {_esc(basis)}"{" hidden" if not badge else ""}>{_esc(badge)}</span>']
         if not complete_versions:
             parts.append(_storyboard_passage(shown.get("narration")))
@@ -7304,7 +7322,10 @@ def storyboard_section(ledger):  # noqa: PLR0915 - One ordered section preserves
                 )
                 parts.append(
                     _storyboard_complete_version(
-                        version, frozen_shown, labels[version.get("id")], _storyboard_poster(ledger.root, version)
+                        version,
+                        frozen_shown,
+                        " · ".join(filter(None, (labels[version.get("id")], authors[version.get("id")]))),
+                        _storyboard_poster(ledger.root, version),
                     )
                 )
                 parts.append('<p class="graphics-decision-record" data-graphics-decision-record></p>')

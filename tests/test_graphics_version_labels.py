@@ -11,6 +11,7 @@ from _cli import run_cli
 from _media import skip_unless_ffmpeg
 from test_graphics_review import _approve, _assign, _project, _render, _review_payload, _write_review
 
+from getbrolls import graphics
 from getbrolls.graphics import _occurrence_storyboard_versions, _storyboard_version_tools
 from getbrolls.ledger import Ledger
 
@@ -63,7 +64,9 @@ class VersionLabelOrderTests(unittest.TestCase):
         self.assertEqual(["v8"], [version["id"] for version in failed])
         parser = VersionOptions()
         parser.feed(
-            '<article data-occurrence="piece">' + "".join(_storyboard_version_tools(complete, "v10")) + "</article>"
+            '<article data-occurrence="piece">'
+            + "".join(_storyboard_version_tools(complete, "v10", {"v9": "", "v10": ""}))
+            + "</article>"
         )
         self.assertEqual(
             [{"id": "v9", "label": "v1"}, {"id": "v10", "label": "v2"}],
@@ -108,11 +111,28 @@ class PieceVersionReviewTests(unittest.TestCase):
             payload["graphics"] = [row for row in payload["graphics"] if row["version"] == "v4"]
             payload["graphics"][0].update(state="changes", comment="Synthetic fixture: revise this exact second piece.")
             run_cli("import-review", "--file", _write_review(tmp, payload), "--by", "Synthetic reviewer", project=tmp)
-            graphics = Ledger(tmp, recover=False).data["graphics"]
-            self.assertEqual("v4", graphics["requests"][-1]["reviewed_version"])
-            self.assertEqual("second", graphics["requests"][-1]["occurrence_id"])
-            self.assertEqual(before["versions"]["v2"]["approval"], graphics["versions"]["v2"]["approval"])
-            self.assertEqual(before["versions"]["v3"], graphics["versions"]["v3"])
+            saved = Ledger(tmp, recover=False).data["graphics"]
+            self.assertEqual("v4", saved["requests"][-1]["reviewed_version"])
+            self.assertEqual("second", saved["requests"][-1]["occurrence_id"])
+            self.assertEqual(before["versions"]["v2"]["approval"], saved["versions"]["v2"]["approval"])
+            self.assertEqual(before["versions"]["v3"], saved["versions"]["v3"])
+
+
+class RivalVersionTests(unittest.TestCase):
+    def test_a_later_version_by_another_author_is_offered_for_comparison(self):
+        def version(ident, run=None, ref="graphics-data/author/x/AuthorScene.jsx"):
+            return {"id": ident, "author_run_id": run, "assignment": {"scene_content": {"source_ref": ref}}}
+
+        models = {"a": "drawer-1", "b": "drawer-2"}
+        rows = [version("v1", ref="graphics-data/cards/one/AuthorScene.jsx"), version("v5", "a"), version("v9", "b")]
+        authors = {row["id"]: graphics._version_author(row, models) for row in rows}
+        self.assertEqual({"v1": "ready-made card", "v5": "drawer-1", "v9": "drawer-2"}, authors)
+        self.assertEqual("v9", graphics._rival(rows, "v1", authors))
+        self.assertIsNone(graphics._rival(rows, "v9", authors))
+        self.assertIsNone(graphics._rival(rows, "v1", dict.fromkeys(authors, "drawer-1")))
+        tools = "".join(graphics._storyboard_version_tools(rows, "v5", authors))
+        self.assertIn('<option value="v5" selected>v2 · drawer-1</option>', tools)
+        self.assertIn('<option value="v9" selected>v3 · drawer-2</option>', tools)
 
 
 if __name__ == "__main__":
