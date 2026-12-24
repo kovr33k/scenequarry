@@ -51,6 +51,48 @@ class VersionOptions(HTMLParser):
             self.card = None
 
 
+class SelectedDesignTests(unittest.TestCase):
+    def setUp(self):
+        self.graphics = {
+            "versions": {
+                name: {"id": name, "occurrence_id": "piece", "status": "complete", "assignment": self.design(name)}
+                for name in ("v1", "v2")
+            }
+        }
+
+    @staticmethod
+    def design(name):
+        ref = f"graphics-data/{name}.jsx"
+        return {
+            "template": "custom",
+            "narration": "The line as it was.",
+            "scene_content": {"source_ref": ref},
+            "asset_refs": [ref],
+            "material_use": [{"ref": ref}],
+        }
+
+    def select(self, occurrence, name):
+        graphics._adopt_scene_design(self.graphics, occurrence, self.graphics["versions"][name])
+        return graphics._assignment_diffs(self.graphics["versions"][name]["assignment"], occurrence)
+
+    def test_selected_version_gives_the_scene_its_design_and_can_be_undone(self):
+        occurrence = self.design("v1")
+        self.assertEqual([], self.select(occurrence, "v2"))
+        self.assertEqual([], self.select(occurrence, "v1"))
+        occurrence["asset_refs"].append("graphics-data/other.png")
+        self.assertEqual(self.design("v1"), self.graphics["versions"]["v1"]["assignment"])
+
+    def test_a_changed_line_is_still_reported(self):
+        occurrence = {**self.design("v1"), "narration": "The line as it is now."}
+        self.assertEqual(["narration"], self.select(occurrence, "v2"))
+        self.assertEqual("The line as it is now.", occurrence["narration"])
+
+    def test_a_design_that_was_never_rendered_is_kept(self):
+        occurrence = self.design("waiting")
+        self.assertIn("scene_content", self.select(occurrence, "v2"))
+        self.assertEqual("graphics-data/waiting.jsx", occurrence["scene_content"]["source_ref"])
+
+
 class VersionLabelOrderTests(unittest.TestCase):
     def test_saved_versions_keep_creation_order_after_nine_and_skip_failed_attempts(self):
         versions = {

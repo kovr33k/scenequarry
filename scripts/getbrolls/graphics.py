@@ -124,6 +124,8 @@ ASSIGNMENT_FIELDS = (
     "scene_content",
     "reference_context",
 )
+# What the author of a scene decides; everything else in an assignment comes from the script and the voice.
+SCENE_DESIGN_FIELDS = ("scene_content", "asset_refs", "material_use")
 ALIGNMENT_IDENTITY_BLOCKERS = (
     "stale_recording",
     "stale_analysis",
@@ -4321,6 +4323,24 @@ def approve_command(ledger, args):
     }
 
 
+def _scene_design(assignment):
+    return {key: assignment.get(key) for key in SCENE_DESIGN_FIELDS}
+
+
+def _adopt_scene_design(graphics, occ, version):
+    """The scene takes over the selected version's design, unless its own design was never rendered."""
+    frozen = version.get("assignment") or {}
+    if not frozen.get("scene_content") or frozen.get("template") != occ.get("template"):
+        return
+    kept = [
+        _scene_design(item.get("assignment") or {})
+        for item in graphics["versions"].values()
+        if item.get("occurrence_id") == version["occurrence_id"] and item.get("status") == "complete"
+    ]
+    if _scene_design(occ) in kept:
+        occ.update({key: copy.deepcopy(frozen[key]) for key in SCENE_DESIGN_FIELDS if key in frozen})
+
+
 def select_command(ledger, args):
     graphics = ledger.data.get("graphics")
     occ, version = _require_complete_version(graphics, args.occurrence, args.version, "selection")
@@ -4329,6 +4349,7 @@ def select_command(ledger, args):
         raise ValueError("Selection refused: " + "; ".join(reasons) + ". current_version was not changed.")
     previous = occ.get("current_version")
     occ["current_version"] = version["id"]
+    _adopt_scene_design(graphics, occ, version)
     ledger.save("graphics-select")
     readiness = version_readiness(
         ledger.root, version, occ, ledger.data.get("project_id"), ledger.data.get("items"), data=ledger.data
