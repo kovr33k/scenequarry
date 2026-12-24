@@ -7,7 +7,7 @@
   const all = JSON.parse(source.textContent);
   const find = (name) => root.querySelector(`[data-player-${name}]`);
   const stage = find("stage"), card = find("card"), voice = find("voice"), play = find("play");
-  const line = find("line"), why = find("why"), options = find("options"), strip = find("strip");
+  const line = find("line"), why = find("why"), grade = find("grade"), options = find("options"), strip = find("strip");
   const chapter = find("chapter"), clock = find("clock"), summary = find("summary");
   const screens = [...stage.querySelectorAll("video")];
   const shown = new Map(); // Place id -> the option on screen; the choice itself lives in the decisions.
@@ -124,18 +124,30 @@
     [...strip.children].forEach((mark, i) => {
       const place = places[i];
       mark.setAttribute("aria-current", String(i === current));
+      mark.dataset.grade = place.grade;
       mark.dataset.state = place.options.length ? (chosen(place) >= 0 ? "chosen" : "open") : place.graphic ? "chosen" : "none";
     });
     const footage = places.filter((p) => p.options.length);
     const done = footage.filter((p) => chosen(p) >= 0).length;
     const graphics = places.filter((p) => p.kind === "graphics").length;
     const gaps = places.filter((p) => p.kind === "gap").length;
-    summary.textContent = `${done} of ${footage.length} footage places chosen · ${graphics} graphics · ${gaps} without a picture`;
+    const standIns = places.filter((p) => p.grade === "stand_in").length;
+    summary.textContent = `${done} of ${footage.length} footage places chosen · ${graphics} graphics · ${standIns} stand-ins · ${gaps} without a picture`;
   }
   function paint() {
     const place = places[current];
     line.textContent = place.line;
-    why.textContent = (place.kind === "graphics" ? "The graphic shows: " : "Needs: ") + place.why;
+    // The picture was wished for before the search, so the page can say how close the found one comes.
+    const standIn = place.grade === "stand_in";
+    grade.hidden = !standIn && place.kind !== "gap";
+    grade.textContent = standIn ? `Stand-in: ${place.why}` : "Nothing fitting was found";
+    why.textContent = [
+      `${place.kind === "graphics" && !standIn ? "The graphic shows" : "Wanted"}: ${place.shows}`,
+      place.purpose && `Why here: ${place.purpose}`,
+      place.missing && `Missing: ${place.missing}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
     clock.textContent = `${current + 1} / ${places.length} · ${time(place.at)}`;
     paintOptions();
     paintStrip();
@@ -209,7 +221,8 @@
         mark.dataset.kind = place.kind;
         mark.style.flexGrow = place.seconds;
         mark.title = place.line;
-        mark.setAttribute("aria-label", `Place ${i + 1}: ${place.line}`);
+        const label = `Place ${i + 1}${place.grade === "stand_in" ? ", stand-in" : ""}`;
+        mark.setAttribute("aria-label", `${label}: ${place.line}`);
         mark.onclick = () => go(i);
         return mark;
       }),

@@ -2,13 +2,13 @@
 type: decision
 status: accepted
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 tags: [scenequarry, search, planning, storyboard]
 ---
 
-# Plan the pictures of a whole chapter from footage that was already viewed
+# Plan the pictures of a whole chapter: decide first, then search, then choose
 
-An imported scenario is worked chapter by chapter. The footage a chapter could use is gathered and viewed first; only then does a planning model decide, for every stretch of narration, between footage, a graphic and a named gap. Further searches run only for the gaps.
+An imported scenario is worked chapter by chapter. A planning model first decides, for every stretch of narration, what the viewer should see, without knowing what can be found. Footage is then searched and viewed for each of those pictures, the best is chosen, and every place that did not get its picture is searched again.
 
 This changes the order set by [ADR 0001](0001-fragment-catalog-search-chain.md) for scenarios with chapters. Its per-fragment search chain stays for single beats, for projects without an imported scenario and for gaps that need a catalog other than YouTube.
 
@@ -18,6 +18,8 @@ The first practice run searched each beat on its own. It viewed 34 of 275 found 
 
 ## What was chosen
 
+- **The wish comes before the search.** In the first version the footage of a chapter was gathered by its names and events, and the planner chose from that pool. It bent the need to what lay there: for a quoted statement of a crown prince it accepted a ceremony with him in it, wrote "the prince who said it" as the need, and so no search for the interview ever ran. Now the need is written down first, with the look-alike that would be wrong, and searching, viewing, choosing and checking are all measured against it.
+- **A stand-in is named as one.** Each place carries an honest second-best decided in advance. The plan, the player and the draft report say when it is used.
 - **Look at whole videos without downloading them.** YouTube publishes small frame sheets for its seek bar. Twenty-four of those frames on one numbered picture show a whole video. The viewing model names a cell; code knows its second.
 - **The planner points, it does not write.** It chooses shots by number from the catalogue, so it cannot invent a video, a time or a source. Code checks the answer and returns the wrong lines once.
 - **Real fragments are checked before a person sees them.** A small copy of the planned seconds is fetched, cut at real cuts and looked at again. Up to three options per place reach the Storyboard.

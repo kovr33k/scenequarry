@@ -24,7 +24,7 @@ from .runtime import record_warning, stderr_tail
 VIEWER = "gpt-6-luna"
 PLANNER = "gpt-6.3-astra"
 EFFORTS = ("low", "medium", "high", "xhigh")
-WORKERS = 5
+WORKERS = 8
 CODEX_ENV = (*AGENT_ENV, "CODEX_HOME", "COMSPEC", "SYSTEMDRIVE")
 USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens")
 _log_lock = threading.Lock()

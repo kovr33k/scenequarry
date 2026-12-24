@@ -461,7 +461,7 @@
       ]
     },
     "chapter-gather": {
-      "help": "Find and view the footage a whole chapter could use, before its pictures are planned",
+      "help": "Search and view footage for every wanted picture, and find the seconds of wanted speech",
       "options": [
         {
           "action": "_HelpAction",
@@ -527,21 +527,9 @@
         {
           "action": "_StoreAction",
           "choices": null,
-          "default": 40,
-          "dest": "searches",
-          "help": "Most YouTube queries to run (default 40)",
-          "nargs": null,
-          "option_strings": [
-            "--searches"
-          ],
-          "required": false
-        },
-        {
-          "action": "_StoreAction",
-          "choices": null,
-          "default": 200,
+          "default": 600,
           "dest": "limit",
-          "help": "Most videos to view in one run (default 200)",
+          "help": "Most videos to view in one run (default 600)",
           "nargs": null,
           "option_strings": [
             "--limit"
@@ -549,14 +537,14 @@
           "required": false
         },
         {
-          "action": "_StoreTrueAction",
+          "action": "_AppendAction",
           "choices": null,
-          "default": false,
-          "dest": "quotes",
-          "help": "Only look for the recordings of the quoted lines",
-          "nargs": 0,
+          "default": null,
+          "dest": "beat",
+          "help": "Only this line; repeat for several",
+          "nargs": null,
           "option_strings": [
-            "--quotes"
+            "--beat"
           ],
           "required": false
         }
@@ -653,7 +641,7 @@
       ]
     },
     "chapter-plan": {
-      "help": "Plan footage, graphics and gaps for every line of a chapter, then search only for the gaps",
+      "help": "Choose the found footage for every wanted picture, and search again for the missing ones",
       "options": [
         {
           "action": "_HelpAction",
@@ -705,11 +693,23 @@
           "required": false
         },
         {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "beat",
+          "help": "Only this line; repeat for several",
+          "nargs": null,
+          "option_strings": [
+            "--beat"
+          ],
+          "required": false
+        },
+        {
           "action": "_StoreAction",
           "choices": null,
           "default": null,
           "dest": "file",
-          "help": "Use this plan instead of asking the planning model",
+          "help": "Use this answer instead of asking the planning model",
           "nargs": null,
           "option_strings": [
             "--file"
@@ -721,10 +721,93 @@
           "choices": null,
           "default": false,
           "dest": "replace",
-          "help": "Plan again lines that already have a plan",
+          "help": "Decide again lines that were already decided",
           "nargs": 0,
           "option_strings": [
             "--replace"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": "gpt-6.3-astra",
+          "dest": "model",
+          "help": "Codex model that decides (default %(default)s)",
+          "nargs": null,
+          "option_strings": [
+            "--model"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": [
+            "high",
+            "low",
+            "medium",
+            "xhigh"
+          ],
+          "default": "high",
+          "dest": "effort",
+          "help": "Its reasoning effort (default high)",
+          "nargs": null,
+          "option_strings": [
+            "--effort"
+          ],
+          "required": false
+        }
+      ]
+    },
+    "chapter-wanted": {
+      "help": "Decide what the viewer should see on every line of a chapter, before anything is searched",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "chapter",
+          "help": "Chapter id from BRIEF.md; repeat for several. Default: every chapter",
+          "nargs": null,
+          "option_strings": [
+            "--chapter"
           ],
           "required": false
         },
@@ -733,7 +816,7 @@
           "choices": null,
           "default": null,
           "dest": "beat",
-          "help": "Plan only this line; repeat for several",
+          "help": "Only this line; repeat for several",
           "nargs": null,
           "option_strings": [
             "--beat"
@@ -743,9 +826,33 @@
         {
           "action": "_StoreAction",
           "choices": null,
+          "default": null,
+          "dest": "file",
+          "help": "Use this answer instead of asking the planning model",
+          "nargs": null,
+          "option_strings": [
+            "--file"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "replace",
+          "help": "Decide again lines that were already decided",
+          "nargs": 0,
+          "option_strings": [
+            "--replace"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
           "default": "gpt-6.3-astra",
           "dest": "model",
-          "help": "Codex model that plans (default %(default)s)",
+          "help": "Codex model that decides (default %(default)s)",
           "nargs": null,
           "option_strings": [
             "--model"

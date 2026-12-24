@@ -1,4 +1,4 @@
-"""chapter-gather: what a chapter could show is found, viewed and described before anything is planned."""
+"""chapter-gather: every search, look and listening serves one wanted picture of the chapter."""
 
 import json
 import subprocess
@@ -8,10 +8,11 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-from _chapter import ONE, THREE, TWO, make_project, save_catalogue, video
+from _chapter import ONE, THREE, TWO, make_project, save_catalogue, save_wanted, video, wish
 
 from getbrolls import chapter_catalog as catalog
-from getbrolls.codex_agent import record, usage_since
+from getbrolls import chapter_script
+from getbrolls.codex_agent import in_parallel, record, usage_since
 from getbrolls.http import ProviderError
 from getbrolls.runtime import SELF_LOCKING_COMMANDS
 
@@ -21,7 +22,7 @@ LEFT, RIGHT = 0x0F0F0F0F12345678, 0x123456789ABCDEF0
 class PieceTests(unittest.TestCase):
     def test_publishers_come_from_the_cited_lines_only(self):
         body = "Plain (not a source).\nHe said it (CBS, 18.03.2018). [[material:a.txt]]\nAgain (CBS, 18.03.2018). [[material:b.txt]]"
-        self.assertEqual("CBS, 18.03.2018", catalog.publishers(body))
+        self.assertEqual("CBS, 18.03.2018", chapter_script.publishers(body))
 
     def test_a_statement_keeps_whole_subtitle_lines_and_must_be_in_the_transcript(self):
         cues = [(10.0, 12.0, "a"), (12.0, 15.0, "b"), (15.0, 18.0, "c"), (90.0, 95.0, "d")]
@@ -50,33 +51,29 @@ class GatherTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.project = make_project(temp.name)
-        self.prompts = {}
-        self.args = Namespace(project=self.project, chapter=["ch-1"], url=None, searches=5, limit=50, quotes=False)
-        self.recording = {"line": 1, "spoken": True, "speaker": "The Leader", "occasion": "a 2018 interview"}
+        self.prompts, self.fits, self.says = {}, "exact", 30
+        self.args = Namespace(project=self.project, chapter=["ch-1"], beat=None, url=None, limit=50)
+        self.plant, self.quote = wish("intro-1", names=["Natanz plant"]), wish("speech-1", "speech", line="Dijo: no")
+        save_wanted(self.project, self.plant, wish("intro-2", "graphics"), self.quote)
 
     def ask(self, prompt, _schema, *, step, images=(), log=None, **_options):
         self.prompts.setdefault(step, []).append(prompt)
         record(log, {"step": step, "model": "m", "effort": "high", "ok": True, "input_tokens": 1})
         shot = {"cell": 2, "shows": "The plant", "kind": "place", "text_over": False, "sharp": True}
-        beyond = {**shot, "cell": 99}
+        shots = [{**shot, "need": 1, "fits": self.fits}, {**shot, "cell": 3, "need": 9, "fits": "exact"}]
+        beyond = {**shot, "cell": 99, "need": 0, "fits": "none"}
         return {
-            "cast": {
-                "people": [{"name": "The Director", "role": "agency"}],
-                "places": ["Vienna"],
-                "events": [],
-                "searches": [{"query": "plant tour", "official": False}],
-            },
-            "recordings": {"lines": [{**self.recording, "queries": ["leader no bomb 2018", " "]}]},
+            "titles": {"pictures": [{"picture": n, "videos": [2, 1, 2, 9]} for n in range(1, 9)]},
             "view": {
                 "pictures": [
-                    {"picture": n, "source": "official", "logo": "", "shots": [shot, beyond]}
+                    {"picture": n, "source": "official", "logo": "", "shots": [*shots, beyond]}
                     for n in range(1, len(images) + 2)
                 ]
             },
             "speakers": {"choices": [{"line": 1, "videos": [1, 40]}, {"line": 9, "videos": [1]}]},
             "speech": {
                 "moments": [
-                    {"line": 1, "start_s": 30, "end_s": 34, "match": "same_quote"},
+                    {"line": 1, "start_s": self.says, "end_s": self.says + 4, "match": "same_quote"},
                     {"line": 1, "start_s": 500, "end_s": 504, "match": "same_quote"},
                     {"line": 1, "start_s": 30, "end_s": 34, "match": "related"},
                 ]
@@ -92,7 +89,9 @@ class GatherTests(unittest.TestCase):
 
     def hits(self, query, _limit, *, free=False):
         self.searched.append((query, free))
-        return [] if free else [(ONE, "Plant tour", "Channel"), (THREE, "Broken", "Channel")]
+        return (
+            [(ONE, "Plant tour", "Channel", 60), (THREE, "Broken", "Channel", 61)] if query.startswith("intro") else []
+        )
 
     def gather(self):
         self.searched = []
@@ -110,58 +109,133 @@ class GatherTests(unittest.TestCase):
             result = catalog.gather_command(self.args)
         return result, looked
 
-    def test_a_chapter_is_searched_viewed_and_listened_to_once(self):
-        result, looked = self.gather()
-        videos = catalog.catalogue(self.project)["videos"]
-        # The dossier's own video comes first, then free licences, then searches; a broken one is only reported.
-        self.assertEqual([TWO, ONE], list(videos))
+    def videos(self):
+        return catalog.catalogue(self.project)["videos"]
+
+    def test_every_search_serves_a_place_and_every_video_is_judged_for_it(self):
+        result, _looked = self.gather()
+        # The dossier's own video comes first; a broken one is only reported. A graphic is not searched.
+        self.assertEqual([TWO, ONE], list(self.videos()))
         self.assertEqual([THREE], result["not_viewable"])
-        self.assertIn("dossier:speech", videos[TWO]["found_by"])
         self.assertEqual(
-            {("leader no bomb 2018", False), ("The Director", True), ("Vienna", True), ("plant tour", False)},
+            {("intro-1 first", False), ("intro-1 second", False), ("intro-1 first", True)}
+            | {("speech-1 first", False), ("speech-1 second", False)},
             set(self.searched),
         )
-        self.assertEqual([15.0], [shot["t"] for shot in videos[ONE]["shots"]])
-        speech = videos[TWO]["speech"]
+        self.assertEqual({"place:" + self.plant["need"]}, set(self.videos()[ONE]["found_by"]))
+        self.assertIn("La planta desde el aire | names: Natanz plant | not: otra planta", self.prompts["view"][0])
+        self.assertEqual(
+            [(15.0, {self.plant["need"]: "exact"}), (25.0, {})],
+            [(s["t"], s["fits"]) for s in self.videos()[ONE]["shots"]],
+        )
         # The words come from the subtitles, not from the model.
         self.assertEqual(
-            [("speech", 30.0, 34.0, "no bomb")], [(s["beat"], s["from"], s["to"], s["says"]) for s in speech]
+            [(self.quote["need"], 30.0, 34.0, "no bomb")],
+            [(s["need"], s["from"], s["to"], s["says"]) for s in self.videos()[TWO]["speech"]],
         )
-        self.assertNotIn("Otro capítulo", self.prompts["cast"][0])
-        self.assertIn("1 of 1 spoken quote(s) found in speech", result["summary"]["line"])
-        self.assertEqual([], result["quotes_not_heard"])
-        steps = {"cast", "recordings", "view", "speakers", "speech"}
-        self.assertEqual(steps, {row["step"] for row in result["models"]})
-
-        _result, looked = self.gather()
-        self.assertEqual([THREE], [call.args[1] for call in looked.call_args_list])
-        self.assertEqual(1, len(self.prompts["view"]))
-        self.assertEqual(1, len(catalog.catalogue(self.project)["videos"][TWO]["speech"]))
-
-    def test_the_recording_of_a_quote_is_searched_by_speaker_and_occasion(self):
-        self.args.quotes = True
-        # A tight limit must not cut off the recordings.
-        self.args.limit = 2
-        result, _looked = self.gather()
-        videos = catalog.catalogue(self.project)["videos"]
-        self.assertEqual([("leader no bomb 2018", False)], self.searched)
-        self.assertEqual(["quote:speech"], videos[ONE]["found_by"])
-        self.assertNotIn("cast", self.prompts)
-        for note in ("No quiero ninguna bomba", "The leader said it on camera", "Channel, 18.03.2018"):
-            self.assertIn(note, self.prompts["recordings"][0])
         self.assertIn("| The Leader, a 2018 interview", self.prompts["speakers"][0])
-        self.assertEqual([], result["quotes_not_heard"])
+        self.assertIn("2 of 2 wanted picture(s) seen, 1 of 1 of them speech", result["summary"]["line"])
+        self.assertEqual([], result["speech_not_heard"])
+        self.assertEqual({"titles", "view", "speakers", "speech"}, {row["step"] for row in result["models"]})
 
-    def test_a_quote_nobody_is_heard_saying_is_named_and_a_written_one_is_not(self):
-        with patch.object(catalog, "find_speech", return_value=set()):
-            result, _looked = self.gather()
-            self.assertEqual(
-                [("speech", "The Leader")], [(q["beat"], q["speaker"]) for q in result["quotes_not_heard"]]
-            )
-            self.recording["spoken"] = False
-            result, _looked = self.gather()
-        self.assertEqual([], result["quotes_not_heard"])
-        self.assertNotIn(("leader no bomb 2018", False), self.searched)
+    def test_nothing_is_viewed_or_heard_twice_but_a_new_wish_is_judged_again(self):
+        self.gather()
+        _result, looked = self.gather()
+        self.assertEqual([], looked.call_args_list)
+        # Only the quote, for which YouTube had nothing, is searched once more.
+        self.assertEqual({("speech-1 first", False), ("speech-1 second", False)}, set(self.searched))
+        self.assertEqual((1, 1), (len(self.prompts["view"]), len(self.prompts["speech"])))
+
+        changed = {**self.plant, "need": "intro-1:11111111", "shows": "La sala de control"}
+        save_wanted(self.project, changed, self.quote)
+        self.gather()
+        self.assertIn("La sala de control", self.prompts["view"][1])
+        self.assertIn("Picture 1:", self.prompts["view"][1])
+        self.assertNotIn("Picture 2:", self.prompts["view"][1])
+        shots = {shot["t"]: shot["fits"] for shot in self.videos()[ONE]["shots"]}
+        self.assertEqual({self.plant["need"]: "exact", changed["need"]: "exact"}, shots[15.0])
+
+    def test_an_interrupted_view_keeps_the_answers_it_has(self):
+        with patch.object(catalog, "PICTURES_PER_LOOK", 1), patch.object(catalog, "in_parallel") as parallel:
+
+            def first_only(work, jobs, *_workers):
+                jobs = list(jobs)
+                if work.__name__ == "look":
+                    work(jobs[0])
+                    raise KeyboardInterrupt
+                return in_parallel(work, jobs)
+
+            parallel.side_effect = first_only
+            with self.assertRaises(KeyboardInterrupt):
+                self.gather()
+        self.assertEqual(1, sum("shots" in video for video in self.videos().values()))
+
+    def test_frames_never_prove_speech_and_a_stand_in_must_have_been_named(self):
+        speech, stand_in = {**self.quote, "beat": "intro"}, {**self.plant, "stand_in_kind": "footage"}
+        picture = {"shots": [{"cell": 1, "need": 1, "fits": "exact", "shows": "", "kind": "person"}]}
+        picture["shots"][0].update(text_over=False, sharp=True)
+
+        def fits(place, grade):
+            picture["shots"][0]["fits"] = grade
+            return catalog._seen_shots(picture, [5.0], [place["need"]], {place["need"]: place})[0]["fits"]
+
+        self.assertEqual({speech["need"]: "stand_in"}, fits(speech, "exact"))
+        self.assertEqual({}, fits(speech, "stand_in"))
+        self.assertEqual({}, fits(self.plant, "stand_in"))
+        self.assertEqual({stand_in["need"]: "stand_in"}, fits(stand_in, "stand_in"))
+        self.assertEqual({}, fits(stand_in, "none"))
+
+    def test_a_query_too_long_for_youtube_is_shortened_until_it_finds_something(self):
+        place = wish("intro-1")
+        asked = []
+
+        def hits(query, _limit, *, free=False):
+            asked.append((query, free))
+            return [(ONE, "Tour", "C", 60)] if "e" not in query.split() else []
+
+        jobs = [("a b c d e f g h", place, False), ("a b c d e", place, True)]
+        with (
+            patch.object(catalog, "youtube_hits", side_effect=hits),
+            patch.object(catalog, "ask", side_effect=ProviderError("busy")),
+        ):
+            found = catalog.search(self.project, jobs, None)
+        # Without an answer about the titles the first results are viewed.
+        self.assertEqual({ONE: ["place:" + place["need"]]}, found)
+        self.assertEqual(
+            {("a b c d e f g h", False), ("a b c d e f", False), ("a b c d", False), ("a b c d e", True)}, set(asked)
+        )
+
+    def test_only_videos_chosen_by_title_are_viewed_and_never_twice_for_one_place(self):
+        place = wish("intro-1")
+        save_catalogue(self.project, video(ONE, judged=[place["need"]]))
+        rows = [(ONE, "Seen", "C", 60), (TWO, "Snow leopards", "C", 60), (THREE, "Leopard tanks", "C", 90)]
+        titles = []
+
+        def ask(prompt, _schema, **_options):
+            titles.append(prompt)
+            return {"pictures": [{"picture": 1, "videos": [2, 7]}]}
+
+        with patch.object(catalog, "youtube_hits", return_value=rows), patch.object(catalog, "ask", side_effect=ask):
+            found = catalog.search(self.project, [("leopard", place, False)], None)
+        self.assertEqual({THREE: ["place:" + place["need"]]}, found)
+        self.assertIn("  2. Leopard tanks | C | 1:30", titles[0])
+        self.assertNotIn("Seen", titles[0])
+
+    def test_speech_nobody_is_heard_saying_is_named(self):
+        self.says = 700
+        result, _looked = self.gather()
+        self.assertEqual([("speech-1", "The Leader")], [(q["place"], q["speaker"]) for q in result["speech_not_heard"]])
+
+    def test_a_link_given_for_a_line_is_judged_for_its_pictures(self):
+        self.args.beat, self.args.url = ["intro"], ["https://youtu.be/" + TWO]
+        self.gather()
+        self.assertEqual(["place:" + self.plant["need"]], self.videos()[TWO]["found_by"])
+        self.assertNotIn("speech", self.prompts)
+
+    def test_a_line_without_a_wanted_picture_says_what_to_run(self):
+        save_wanted(self.project, self.plant)
+        with self.assertRaisesRegex(ValueError, "1 line.s. have no wanted picture, such as speech: run chapter-wanted"):
+            self.gather()
 
     def test_links_must_be_youtube_and_chapters_must_exist(self):
         self.args.url = ["https://example.org/a"]
@@ -172,7 +246,7 @@ class GatherTests(unittest.TestCase):
             self.gather()
 
     def test_beats_carry_their_voice_or_an_estimate(self):
-        beats = {b["id"]: b for b in catalog.chapter_beats(self.project)}
+        beats = {b["id"]: b for b in chapter_script.chapter_beats(self.project)}
         self.assertEqual((10.0, 6.4), (beats["intro"]["start_s"], beats["intro"]["seconds"]))
         self.assertIsNone(beats["later"]["start_s"])
         self.assertGreater(beats["later"]["seconds"], 0)
@@ -208,14 +282,14 @@ class GatherTests(unittest.TestCase):
             {"id": "short", "duration": 60},
         ]
         with patch.object(catalog.social, "run", return_value=(json.dumps({"entries": entries}), [])) as run:
-            self.assertEqual([(ONE, "Good", "C")], catalog.youtube_hits("plant", 3))
+            self.assertEqual([(ONE, "Good", "C", 60)], catalog.youtube_hits("plant", 3))
             self.assertEqual("ytsearch3:plant", run.call_args.args[0][-1])
             catalog.youtube_hits("plant", 3, free=True)
             self.assertIn(catalog.CREATIVE_COMMONS_FILTER, run.call_args.args[0][-1])
 
     def test_a_damaged_catalogue_is_kept_and_named(self):
         save_catalogue(self.project, video(ONE))
-        path = catalog.folder(self.project) / catalog.CATALOGUE
+        path = chapter_script.folder(self.project) / catalog.CATALOGUE
         path.write_text("{broken", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Keep the file"):
             catalog.catalogue(self.project)
@@ -223,7 +297,7 @@ class GatherTests(unittest.TestCase):
 
     def test_long_chapter_commands_do_not_hold_the_project_lock(self):
         self.assertIn("chapter-gather", SELF_LOCKING_COMMANDS)
-        self.assertEqual([], usage_since(catalog.folder(self.project) / catalog.USAGE))
+        self.assertEqual([], usage_since(chapter_script.folder(self.project) / chapter_script.USAGE))
 
 
 if __name__ == "__main__":

@@ -253,7 +253,14 @@ READ_ONLY_COMMANDS = ("status", "serve", "brief", "doctor", "graphics-doctor", "
 READ_ONLY_ACTIONS = {("queue", "status")}
 # Long commands that search, download and ask models for minutes. They take the lock themselves,
 # only for the moment they save, so the Storyboard and other commands keep working meanwhile.
-SELF_LOCKING_COMMANDS = ("chapter-gather", "chapter-plan", "chapter-fragments", "chapter-graphics", "chapter-draft")
+SELF_LOCKING_COMMANDS = (
+    "chapter-wanted",
+    "chapter-gather",
+    "chapter-plan",
+    "chapter-fragments",
+    "chapter-graphics",
+    "chapter-draft",
+)
 
 
 def audited(args, execute):  # noqa: C901, PLR0912, PLR0915 - existing size; wraps every command with locking, logging and the audit trail

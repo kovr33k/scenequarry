@@ -177,8 +177,10 @@ summary{cursor:pointer}
 .player-strip [data-kind=graphics]{background:var(--gfx-line-strong)}
 .player-strip [data-kind=graphics][data-state=chosen]{background:var(--gfx-accent)}
 .player-strip [data-kind=gap]{background:var(--changes-line)}
+.player-strip [data-grade=stand_in]{border-bottom:5px solid var(--changes-line)}
 .player-strip [aria-current=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
 .player-line{font-size:var(--text-lg);line-height:1.45;margin:0;text-wrap:pretty}
+.player-grade{color:var(--changes-ink);margin:var(--s1) 0 0}
 .player-why{color:var(--muted);font-size:var(--text-sm);margin:var(--s1) 0 var(--s4)}
 .player-body{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:var(--s5);align-items:start}
 .player-options{display:grid;gap:var(--s3)}

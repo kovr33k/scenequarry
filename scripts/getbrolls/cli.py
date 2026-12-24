@@ -48,8 +48,9 @@ SUMMARIES = {
     "import-beats": "Import beats from an approved beats.json into BRIEF.md, keeping authored route and target fields",
     "dossier-videos": "List videos and clip timecodes the scenario's dossier cites, per beat, plus the case's topic videos",
     "voice-timing": "Read Voiceover's voice.json: each beat's narration-clock window and word times; read-only",
-    "chapter-gather": "Find and view the footage a whole chapter could use, before its pictures are planned",
-    "chapter-plan": "Plan footage, graphics and gaps for every line of a chapter, then search only for the gaps",
+    "chapter-wanted": "Decide what the viewer should see on every line of a chapter, before anything is searched",
+    "chapter-gather": "Search and view footage for every wanted picture, and find the seconds of wanted speech",
+    "chapter-plan": "Choose the found footage for every wanted picture, and search again for the missing ones",
     "chapter-fragments": "Fetch small copies of the planned shots, check them and offer up to three per place",
     "chapter-graphics": "Turn the planned graphics of a chapter into assigned scenes with their facts",
     "chapter-draft": "Play the chapter through as a small draft, then report holes, repeats and weak places",
@@ -175,6 +176,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         "import-beats",
         "dossier-videos",
         "voice-timing",
+        "chapter-wanted",
         "chapter-gather",
         "chapter-plan",
         "chapter-fragments",
@@ -516,9 +518,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             )
         if name == "chapter-gather":
             p.add_argument("--url", action="append", help="YouTube link to add to the catalogue; repeat for several")
-            p.add_argument("--searches", type=int, default=40, help="Most YouTube queries to run (default 40)")
-            p.add_argument("--limit", type=int, default=200, help="Most videos to view in one run (default 200)")
-            p.add_argument("--quotes", action="store_true", help="Only look for the recordings of the quoted lines")
+            p.add_argument("--limit", type=int, default=600, help="Most videos to view in one run (default 600)")
         if name == "chapter-draft":
             p.add_argument("--no-watch", action="store_true", help="Only the checks made by code, without a model")
             p.add_argument("--model", default="gemini-4-neon-high", help="Antigravity model that watches the draft")
@@ -532,11 +532,12 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             )
             p.add_argument("--model", default="gemini-4-neon-high", help="Model that writes them (default %(default)s)")
             p.add_argument("--fallback", default="claude-sonnet-5-6", help="Model for a scene the first one failed")
-        if name == "chapter-plan":
-            p.add_argument("--file", help="Use this plan instead of asking the planning model")
-            p.add_argument("--replace", action="store_true", help="Plan again lines that already have a plan")
-            p.add_argument("--beat", action="append", metavar="ID", help="Plan only this line; repeat for several")
-            p.add_argument("--model", default=PLANNER, help="Codex model that plans (default %(default)s)")
+        if name in ("chapter-wanted", "chapter-gather", "chapter-plan"):
+            p.add_argument("--beat", action="append", metavar="ID", help="Only this line; repeat for several")
+        if name in ("chapter-wanted", "chapter-plan"):
+            p.add_argument("--file", help="Use this answer instead of asking the planning model")
+            p.add_argument("--replace", action="store_true", help="Decide again lines that were already decided")
+            p.add_argument("--model", default=PLANNER, help="Codex model that decides (default %(default)s)")
             p.add_argument("--effort", choices=EFFORTS, default="high", help="Its reasoning effort (default high)")
         if name == "dossier-videos":
             p.add_argument("--dossier", help="Dossier snapshot file or folder (default: found next to the beat file)")

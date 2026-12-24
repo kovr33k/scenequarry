@@ -14,9 +14,10 @@ from itertools import pairwise
 from pathlib import Path
 
 from . import storyboard_sheets
-from .chapter_catalog import USAGE, folder
 from .chapter_fragments import belongs
-from .chapter_plan import LONGEST_PLACE_S, SPEAKERS_IN_A_ROW, plan
+from .chapter_plan import plan
+from .chapter_script import USAGE, folder
+from .chapter_wanted import LONGEST_PLACE_S, SPEAKERS_IN_A_ROW
 from .codex_agent import INTEGER, TEXT, array, ask, enum, in_parallel, obj, record, usage_lines, usage_since
 from .graphics_agent import look
 from .ledger import Ledger, atomic_write
@@ -75,7 +76,7 @@ def _of_one_place(place, shown):
     if not shown:
         missing = {"graphics": "graphic not made yet", "gap": "no footage found"}
         return [missing.get(place["kind"], "no checked fragment")]
-    found = []
+    found = ["stand-in, not the wanted picture"] if place["grade"] == "stand_in" else []
     if shown["length_s"] < place["seconds"] - SHORT_S:
         found.append(f"picture is {place['seconds'] - shown['length_s']:.1f} s shorter than its line")
     if shown["candidate"]:

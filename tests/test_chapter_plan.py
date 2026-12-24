@@ -1,4 +1,4 @@
-"""chapter-plan: every line gets footage, a graphic or a named gap, and code checks what the model planned."""
+"""chapter-plan: found footage is measured against the wish, and what is missing goes down in plain sight."""
 
 import json
 import tempfile
@@ -7,15 +7,15 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-from _chapter import INTRO, ONE, SPEECH, THREE, TWO, make_project, save_catalogue, save_plan, video
+from _chapter import ONE, THREE, TWO, make_project, save_catalogue, save_plan, save_wanted, video, wish
 
 from getbrolls import chapter_plan as planning
-from getbrolls.chapter_catalog import chapter_beats, folder
+from getbrolls.chapter_script import folder
 
 
-def shot(kind, words, number="", **changes):
-    row = {"kind": kind, "words": words, "shot": number, "alternatives": [], "why": "why", "queries": []}
-    return {**row, "card": "none", "big": "", "label": "", "source": "", **changes}
+def pick(place, grade="exact", shot="", **changes):
+    row = {"place": place, "grade": grade, "shot": shot, "alternatives": [], "missing": "", "queries": []}
+    return {**row, **changes}
 
 
 class PlanTests(unittest.TestCase):
@@ -23,175 +23,192 @@ class PlanTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.project = make_project(temp.name)
-        said = [{"beat": "speech", "from": 30.0, "to": 34.0, "says": "No bomb", "match": "same_quote"}]
-        self.videos = [video(ONE, "Plant tour"), video(TWO, "Interview", speech=said, free=True)]
-        save_catalogue(self.project, *self.videos)
-        self.beats = chapter_beats(self.project, ["ch-1"])
+        self.plant = wish("intro-1", stand_in="Otra vista", stand_in_kind="footage", stand_in_query="plant gate")
+        self.graphic, self.quote = wish("intro-2", "graphics", start_s=3.0), wish("speech-1", "speech")
+        self.wishes = [self.plant, self.graphic, self.quote]
+        save_wanted(self.project, *self.wishes)
+        said = [{"need": self.quote["need"], "from": 30.0, "to": 34.0, "says": "No bomb", "match": "same_quote"}]
+        self.tour, self.interview = video(ONE, "Plant tour"), video(TWO, "Interview", speech=said, free=True)
+        self.tour["shots"][0]["fits"] = {self.plant["need"]: "exact"}
+        self.videos = {ONE: self.tour, TWO: self.interview}
+        save_catalogue(self.project, *self.videos.values())
         self.args = Namespace(
             project=self.project, chapter=["ch-1"], file=None, replace=False, beat=None, model="planner", effort="high"
         )
-        self.good = {
-            "beats": [
-                {
-                    "beat": "intro",
-                    "shots": [
-                        shot("footage", "El director habla", "1.1", alternatives=["2.1", "9.9"]),
-                        shot(
-                            "graphics", "La planta enriquece", card="number", big="60 %", label="U-235", source="Agency"
-                        ),
-                    ],
-                },
-                {"beat": "speech", "shots": [shot("footage", "Dijo", "2.s1")]},
-            ]
-        }
+        self.good = [pick("intro-1", shot="1.1", alternatives=["2.1", "9.9"]), pick("speech-1", shot="2.s1")]
 
-    def read(self, answer):
-        refs, _text = planning.footage_table({v["id"]: v for v in self.videos})
-        return planning.read_answer(self.beats, answer, refs)
+    def read(self, *rows):
+        refs, _text = planning.footage_table(self.videos, self.wishes)
+        return planning.read_choice(self.wishes, {"places": list(rows)}, refs, self.videos, set())
 
-    def test_the_planner_sees_sharp_unused_shots_with_their_origin(self):
-        videos = {v["id"]: v for v in self.videos} | {THREE: video(THREE, same_as=ONE)}
-        refs, text = planning.footage_table(videos, used={(ONE, 15.0)})
+    def by_hand(self, *rows):
+        self.args.file = str(Path(self.project) / "choice.json")
+        Path(self.args.file).write_text(json.dumps({"places": list(rows)}), encoding="utf-8")
+
+    def run_command(self, hits=()):
+        """Run with a search that finds `hits`, already viewed; returns the result and the queries."""
+        searched = []
+
+        def search(_project, jobs, _log):
+            searched.extend(job[0] for job in jobs)
+            return {row["id"]: ["place:x"] for row in hits}
+
+        with (
+            patch.object(planning, "search", side_effect=search),
+            patch.object(
+                planning, "add_videos", side_effect=lambda p, _s: save_catalogue(p, *self.videos.values(), *hits)
+            ),
+            patch.object(planning, "view"),
+            patch.object(planning, "find_speech"),
+        ):
+            return planning.plan_command(self.args), searched
+
+    def places(self):
+        return {p["id"]: p for p in planning.plan(self.project)["places"]}
+
+    def test_the_planner_sees_sharp_unused_shots_with_the_first_opinion(self):
+        videos = self.videos | {THREE: video(THREE, same_as=ONE)}
+        refs, text = planning.footage_table(videos, self.wishes, used={(ONE, 15.0)})
         self.assertEqual({"1.1", "2.1", "2.2", "2.s1"}, set(refs))
         self.assertEqual(34.0, refs["2.s1"]["to"])
         self.assertIn("Interview | Channel (official) | 20260101 | 2:00 | 1080p | free licence", text)
-        self.assertIn("2.2 0:15 place: A plant from the air [text]", text)
+        self.assertIn("A person at a desk [exact for intro-1]", text)
+        self.assertIn("says for speech-1 (same_quote): No bomb", text)
 
-    def test_places_follow_the_voice_and_keep_their_own_words(self):
-        places, mistakes = self.read(self.good)
+    def test_a_choice_keeps_the_wish_beside_what_was_found(self):
+        places, mistakes = self.read(*self.good)
         self.assertEqual({}, mistakes)
-        self.assertEqual(["intro-1", "intro-2", "speech-1"], [p["id"] for p in places])
-        first, card, said = places
-        self.assertEqual(("El director habla en Viena.", 0.0, 2.0), (first["line"], first["start_s"], first["seconds"]))
-        self.assertEqual([ONE, TWO], [s["video"] for s in first["shots"]])
-        self.assertEqual((2.0, 4.4), (card["start_s"], card["seconds"]))
-        self.assertEqual({"kind": "number", "big": "60 %", "label": "U-235", "source": "Agency"}, card["card"])
-        self.assertEqual((SPEECH, 30.0), (said["line"], said["shots"][0]["t"]))
-        self.assertEqual(INTRO, f"{first['line']} {card['line']}")
+        first, graphic, said = places
+        self.assertEqual(
+            ("footage", "exact", [ONE, TWO]), (first["kind"], first["grade"], [s["video"] for s in first["shots"]])
+        )
+        self.assertEqual({"video": ONE, "t": 5.0, "kind": "person_speaking"}, first["shots"][0])
+        self.assertEqual(("graphics", "exact"), (graphic["kind"], graphic["grade"]))
+        self.assertEqual((30.0, 34.0), (said["shots"][0]["t"], said["shots"][0]["to"]))
 
-    def test_a_card_never_shows_what_the_narration_does_not_say(self):
-        graphic = self.good["beats"][0]["shots"][1]
-        for change in ({"big": "90 %"}, {"big": "uranio"}, {"big": ""}, {"card": "none"}):
-            graphic_before = dict(graphic)
-            graphic.update(change)
-            self.assertIsNone(self.read(self.good)[0][1]["card"], change)
-            graphic.update(graphic_before)
+        first = self.read(pick("intro-1", "stand_in", "2.2", missing="La planta misma", queries=["a", "b", "c"]))[0][0]
+        self.assertEqual(
+            ("stand_in", "Otra vista", "La planta desde el aire"), (first["grade"], first["why"], first["shows"])
+        )
+        self.assertEqual(("La planta misma", ["a", "b"]), (first["missing"], first["queries"]))
 
-    def test_code_names_every_mistake_of_a_plan(self):
-        answer = {
-            "beats": [
-                {
-                    "beat": "intro",
-                    "shots": [
-                        shot("footage", "El director", "7.7"),
-                        shot("footage", "director habla", "1.1"),
-                        shot("footage", "La planta", "1.1"),
-                        shot("gap", "enriquece uranio"),
-                        shot("graphics", "palabras inventadas"),
-                    ],
-                }
-            ]
-        }
-        places, mistakes = self.read(answer)
-        text = "; ".join(mistakes["intro"])
-        for part in (
-            "'7.7' is not in FOOTAGE",
-            "1.1 is already used",
-            "would last 0.4 s; merge it",
-            "a gap needs at least one query",
-            "'palabras inventadas' do not start",
-        ):
-            self.assertIn(part, text)
-        self.assertEqual(["this line has no shots"], mistakes["speech"])
-        self.assertEqual("gap", places[0]["kind"])
+    def test_a_person_elsewhere_is_not_the_person_saying_it(self):
+        places, mistakes = self.read(self.good[0], pick("speech-1", shot="2.1"))
+        self.assertIn("not marked as saying the words", mistakes["speech-1"][0])
+        self.assertEqual(("gap", "none"), (places[2]["kind"], places[2]["grade"]))
+        _places, mistakes = self.read(self.good[0], pick("speech-1", "stand_in", "2.1"))
+        self.assertIn("no footage stand-in", mistakes["speech-1"][0])
+        # The very occasion, seen but not heard, may stand in for the words.
+        self.interview["shots"][0]["fits"] = {self.quote["need"]: "stand_in"}
+        places, mistakes = self.read(self.good[0], pick("speech-1", "stand_in", "2.1"))
+        self.assertEqual(({}, "stand_in"), (mistakes, places[2]["grade"]))
 
-    def test_an_overlong_shot_is_split_unless_it_is_a_quote(self):
-        refs = {"1.1": {"kind": "place", "t": 1}, "1.s1": {"kind": "person_speaking", "t": 1, "to": 12}}
-        self.assertIn("split it", planning._wrong_shot(shot("footage", "x", "1.1"), 9.5, refs, set())[0])
-        self.assertEqual([], planning._wrong_shot(shot("footage", "x", "1.s1"), 9.5, refs, set()))
+    def test_code_names_every_other_mistake(self):
+        self.wishes.append(wish("speech-2"))
+        _places, mistakes = self.read(
+            pick("intro-1", shot="7.7"), pick("speech-1", "none"), pick("speech-2", shot="1.1", queries=["x"])
+        )
+        self.assertIn("'7.7' is not in FOOTAGE", mistakes["intro-1"][0])
+        self.assertEqual(["needs new queries"], mistakes["speech-1"])
+        _places, mistakes = self.read(self.good[0], pick("speech-2", shot="1.1"))
+        self.assertIn("1.1 is already used", mistakes["speech-2"][0])
+        self.assertEqual(["this place has no answer"], mistakes["speech-1"])
 
-    def test_only_the_wrong_lines_go_back_once(self):
-        bad = json.loads(json.dumps(self.good))
-        bad["beats"][1]["shots"][0]["shot"] = "8.8"
-        answers = {"plan": bad, "plan-fix": {"beats": [self.good["beats"][1]]}}
+    def test_only_the_wrong_places_go_back_once(self):
+        answers = {"plan": [self.good[0], pick("speech-1", shot="8.8")], "plan-fix": [self.good[1]]}
         prompts = {}
 
         def ask(prompt, _schema, *, step, model, effort, **_options):
             self.assertEqual(("planner", "high"), (model, effort))
             prompts[step] = prompt
-            return answers[step]
+            return {"places": answers[step]}
 
         with patch.object(planning, "ask", side_effect=ask):
-            result = planning.plan_command(self.args)
-        self.assertNotIn("[intro] ", prompts["plan-fix"].split("mistakes:")[1])
-        self.assertIn("sources: Agency report, 12.05.2026", prompts["plan"])
-        self.assertIn(
-            "3 place(s) for 2 beat(s): 2 footage (0 found for gaps), 1 graphics, 0 still", result["summary"]["line"]
-        )
-        with self.assertRaisesRegex(ValueError, "--replace"):
-            planning.plan_command(self.args)
+            result, searched = self.run_command()
+        self.assertNotIn("[intro-1] ", prompts["plan-fix"].split("mistakes:")[1])
+        self.assertIn("not: otra planta | stand-in: Otra vista", prompts["plan"])
+        self.assertIn("2 of them want footage: 2 have the wanted picture", result["summary"]["line"])
+        self.assertEqual(([], []), (searched, result["not_as_wanted"]))
 
-    def test_a_saved_plan_file_replaces_only_its_chapter(self):
-        save_plan(self.project, {"id": "later-1", "beat": "later", "chapter": "ch-2", "shots": [], "start_s": 0})
-        source = Path(self.project) / "plan-by-hand.json"
-        source.write_text(json.dumps(self.good), encoding="utf-8")
-        self.args.file, self.args.replace = str(source), True
-        planning.plan_command(self.args)
-        self.assertEqual(
-            ["intro-1", "intro-2", "speech-1", "later-1"], [p["id"] for p in planning.plan(self.project)["places"]]
+    def test_a_choice_stays_when_its_line_moves_and_only_new_wishes_are_planned(self):
+        self.by_hand(*self.good)
+        self.run_command()
+        with self.assertRaisesRegex(ValueError, "--replace"):
+            self.run_command()
+        self.args.file, before = None, self.places()["intro-1"]
+        moved = {**self.plant, "id": "speech-1", "beat": "speech", "line": "La planta sigue", "start_s": 1.5}
+        new = wish("intro-1", need="intro-1:22222222", shows="La sala de control")
+        save_wanted(self.project, new, moved)
+        prompts = []
+
+        def ask(prompt, _schema, **_options):
+            prompts.append(prompt)
+            return {"places": [pick("intro-1", "none")]}
+
+        with patch.object(planning, "ask", side_effect=ask):
+            result, _searched = self.run_command()
+        self.assertIn("La sala de control", prompts[0])
+        self.assertNotIn("La planta sigue", prompts[0])
+        self.assertIn("1 place(s) keep their earlier choice", result["summary"]["line"])
+        after = self.places()["speech-1"]
+        self.assertEqual((before["shots"], "La planta sigue", 1.5), (after["shots"], after["line"], after["start_s"]))
+
+    def test_a_missing_picture_is_searched_in_other_words(self):
+        self.by_hand(pick("intro-1", "none", queries=["again", "and again"]), self.good[1])
+        found = video(THREE, "The plant itself")
+        found["shots"][1]["fits"] = {self.plant["need"]: "exact"}
+        result, searched = self.run_command([found])
+        self.assertEqual(["again", "plant gate"], searched)
+        self.assertIn("2 have the wanted picture (1 after another search)", result["summary"]["line"])
+        place = self.places()["intro-1"]
+        # The planner saw the shot marked before the search and turned it down; it does not come back.
+        self.assertEqual(("exact", [THREE]), (place["grade"], [s["video"] for s in place["shots"]]))
+
+    def test_what_stays_missing_goes_down_one_step_at_a_time(self):
+        self.tour["shots"][0]["fits"] = {}
+        rows = [pick("intro-1", "none", missing="Todo", queries=["again"]), pick("speech-1", "none", queries=["words"])]
+        self.by_hand(*rows)
+        self.args.replace = True
+        gate = video(THREE, "The gate")
+        gate["shots"][1]["fits"] = {self.plant["need"]: "stand_in"}
+        self.interview["speech"] = []
+        result, _searched = self.run_command([gate])
+        place, said = self.places()["intro-1"], self.places()["speech-1"]
+        self.assertEqual(("footage", "stand_in", THREE), (place["kind"], place["grade"], place["shots"][0]["video"]))
+        self.assertEqual(("gap", "none"), (said["kind"], said["grade"]))
+        self.assertIn(
+            "0 have the wanted picture (0 after another search), 1 a stand-in, 0 a graphic", result["summary"]["line"]
         )
+        self.assertEqual(["intro-1", "speech-1"], [row["place"] for row in result["not_as_wanted"]])
+        self.assertEqual("Todo", result["not_as_wanted"][0]["missing"])
+
+        save_wanted(self.project, {**self.plant, "stand_in_kind": "graphics"}, self.graphic, self.quote)
+        self.run_command()
+        place = self.places()["intro-1"]
+        self.assertEqual(("graphics", "stand_in", "Otra vista"), (place["kind"], place["grade"], place["why"]))
+        # After a failed fragment check the same step is taken for the place.
+        wishes = {self.quote["need"]: {**self.quote, "stand_in_kind": "graphics"}}
+        self.assertEqual("graphics", planning.next_step_down(said, wishes)["kind"])
+        self.assertEqual("gap", planning.next_step_down(said, {})["kind"])
 
     def test_one_line_can_be_planned_again_without_touching_the_others(self):
-        self.args.file = str(Path(self.project) / "plan.json")
-        Path(self.args.file).write_text(json.dumps(self.good), encoding="utf-8")
-        planning.plan_command(self.args)
-        again = {"beats": [{"beat": "speech", "shots": [shot("graphics", "Dijo")]}]}
-        Path(self.args.file).write_text(json.dumps(again), encoding="utf-8")
+        self.by_hand(*self.good)
+        save_plan(self.project, {"id": "later-1", "beat": "later", "chapter": "ch-2", "shots": [], "start_s": 0})
+        self.run_command()
+        self.by_hand(pick("speech-1", "none", queries=["x"]))
         self.args.beat, self.args.replace = ["speech"], True
-        planning.plan_command(self.args)
-        places = planning.plan(self.project)["places"]
+        self.run_command()
         self.assertEqual(
-            [("intro-1", "footage"), ("intro-2", "graphics"), ("speech-1", "graphics")],
-            [(p["id"], p["kind"]) for p in places],
+            [("intro-1", "footage"), ("intro-2", "graphics"), ("speech-1", "gap"), ("later-1", None)],
+            [(ident, place.get("kind")) for ident, place in self.places().items()],
         )
-        self.args.beat = ["later"]
-        with self.assertRaisesRegex(ValueError, "No such beat"):
-            planning.plan_command(self.args)
 
-    def test_a_gap_is_searched_viewed_and_filled_only_by_the_very_thing(self):
-        self.good["beats"][0]["shots"][0] = shot("gap", "El director", queries=["director vienna", "director speech"])
-        places, _mistakes = self.read(self.good)
-        fits = iter(["weak", "yes"])
-        asked = []
-
-        def ask(prompt, _schema, *, images, **_options):
-            asked.append((prompt, images))
-            row = {"picture": 1, "fits": next(fits), "cell": 3, "shows": "The director", "text_over": False}
-            return {"pictures": [row, {**row, "picture": 7}]}
-
-        def add(project, sources):
-            self.assertEqual({THREE: ["gap:intro-1"]}, sources)
-            save_catalogue(project, *self.videos, video(THREE, "Director"))
-            return planning.catalogue(project), [THREE], []
-
-        used = {(ONE, 5.0)}
-        with (
-            patch.object(planning, "ask", side_effect=ask),
-            patch.object(planning, "add_videos", side_effect=add),
-            patch.object(planning, "youtube_hits", return_value=[(THREE, "Director", "C")]) as search,
-        ):
-            filled = planning.fill_gaps(self.project, places, used, folder(self.project) / "usage.jsonl")
-        self.assertEqual(1, filled)
-        self.assertEqual(["director vienna", "director speech"], [c.args[0] for c in search.call_args_list])
-        self.assertEqual(
-            ("footage", THREE, 25.0), (places[0]["kind"], *[places[0]["shots"][0][k] for k in ("video", "t")])
-        )
-        self.assertIn((THREE, 25.0), used)
-        self.assertIn("NEED: why", asked[0][0])
-
-    def test_an_empty_catalogue_says_what_to_run(self):
+    def test_missing_inputs_say_what_to_run(self):
         save_catalogue(self.project)
         with self.assertRaisesRegex(ValueError, "chapter-gather first"):
+            planning.plan_command(self.args)
+        (folder(self.project) / "wanted.json").unlink()
+        with self.assertRaisesRegex(ValueError, "chapter-wanted first"):
             planning.plan_command(self.args)
 
 

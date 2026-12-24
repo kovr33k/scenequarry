@@ -16,8 +16,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import graphics
-from .chapter_catalog import chapter_beats, dossier_conclusions, publishers
 from .chapter_plan import PLAN, plan
+from .chapter_script import chapter_beats, dossier_conclusions, publishers
 from .ledger import Ledger, atomic_write
 from .runtime import command_lock_wait, project_lock, record_warning
 

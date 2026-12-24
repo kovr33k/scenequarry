@@ -1732,6 +1732,10 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         from getbrolls.voice_timing import voice_timing
 
         return voice_timing(args)
+    if cmd == "chapter-wanted":
+        from getbrolls.chapter_wanted import wanted_command
+
+        return wanted_command(args)
     if cmd == "chapter-gather":
         from getbrolls.chapter_catalog import gather_command
 

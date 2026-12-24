@@ -51,11 +51,12 @@ Give every beat a `route` — `footage`, `graphics` or `footage+graphics` — an
 
 **Imported scenario with chapters: work one chapter at a time**, in this order, each with `--chapter <ID> --project <project>`:
 
-1. `chapter-gather` finds and views everything the chapter could show, the dossier's videos first. Look for every quote in `quotes_not_heard` yourself, then add the recording with `--quotes --url <link>`.
-2. `chapter-plan` gives every line footage, a graphic or a named gap, and searches only for the gaps. Tell the person which gaps stay open.
-3. `chapter-fragments` checks the real seconds and prepares up to three options per place.
-4. `chapter-graphics` prepares the planned scenes (once before it: `graphics-style --confirm-fps <editing fps>`, with `--pack <folder>` for the person's own style); `--author N` has a model write N of them. Ask before spending on more than the person agreed to.
-5. `chapter-draft` plays the chapter through and lists its problems. Use `--no-watch` while pictures still change; have a model watch the finished chapter once, because that costs a noticeable part of its weekly limit. Its remarks are hints: check a doubtful one against the source before replacing a picture. Fix what you can, then go to Step 5: the chapter player opens the Storyboard.
+1. `chapter-wanted` decides for every line what the viewer should see and why, before anything is searched. Read `wanted.json` before you search: a picture that only illustrates a noun, or a person who is not saying the quoted words, is decided again with `--beat <ID> --replace`. After a script change run steps 1 to 4 again without `--replace`: what still says the same keeps its pictures, and only the rest is searched.
+2. `chapter-gather` searches, views and listens for those pictures. Look for everything in `speech_not_heard` yourself, then add the recording with `--beat <ID> --url <link>`.
+3. `chapter-plan` chooses among the found shots and searches again for what is missing. Never pass a stand-in off as the wanted picture: tell the person what stands in `not_as_wanted`.
+4. `chapter-fragments` checks the real seconds and prepares up to three options per place.
+5. `chapter-graphics` prepares the planned scenes (once before it: `graphics-style --confirm-fps <editing fps>`, with `--pack <folder>` for the person's own style); `--author N` has a model write N of them. Ask before spending on more than the person agreed to.
+6. `chapter-draft` plays the chapter through and lists its problems. Use `--no-watch` while pictures still change; have a model watch the finished chapter once, because that costs a noticeable part of its weekly limit. Its remarks are hints: check a doubtful one against the source before replacing a picture. Fix what you can, then go to Step 5: the chapter player opens the Storyboard.
 
 These steps need no confirmation of the found videos: they fetch small working copies only. Details: [Chapter picture plan](docs/GUIDE.md#chapter-picture-plan). The rest of this step and Step 4 are for single beats, for projects without chapters, and for gaps that need another source.
 

@@ -15,8 +15,10 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 from . import social, storyboard_sheets
-from .chapter_catalog import FETCH_WORKERS, PICTURES_PER_LOOK, USAGE, catalogue, folder
-from .chapter_plan import PLAN, plan
+from .chapter_catalog import FETCH_WORKERS, PICTURES_PER_LOOK, catalogue
+from .chapter_plan import PLAN, next_step_down, plan
+from .chapter_script import USAGE, folder
+from .chapter_wanted import wanted
 from .codex_agent import FLAG, INTEGER, TEXT, array, ask, enum, in_parallel, obj, usage_lines, usage_since
 from .http import ProviderError, download
 from .ledger import Ledger, digest
@@ -129,7 +131,7 @@ def stretch(cuts, start, end):
 
 
 CHECK_PROMPT = """Each attached picture shows ONE short fragment of a video as {cells} frames in order, each with its number in the corner. Pictures are numbered 1..{count} in order. Check whether the fragment really shows what its NEED names, for the narration line given.
-- fits: "yes", "weak" (related, not quite it) or "no". Judge only what is visible, together with the video title.
+- fits: "yes", "weak" (related, not quite it) or "no". Judge only what is visible, together with the video title. What is named after NOT is "no".
 - first, last: numbers of the first and last frame of the best continuous stretch that shows it, without a change to another shot; 0 and 0 when nothing fits.
 - text_over: true when a caption, banner or title covers part of the picture in that stretch. Ignore channel logos.
 - filmed: false when it is drawn or computer generated instead of filmed by a camera.
@@ -187,7 +189,7 @@ def _check(fragments, videos, log):
     def look(batch):
         prompt = CHECK_PROMPT.replace("{cells}", str(CELLS)).replace("{count}", str(len(batch)))
         prompt += "\n".join(
-            f"Picture {n}: NEED: {f['place']['why']} | LINE: {f['place']['line'][:200]} | "
+            f"Picture {n}: NEED: {f['place']['why']} | NOT: {f['place']['not_this'] or '-'} | LINE: {f['place']['line'][:200]} | "
             f"title: {videos[f['shot']['video']]['title']}"
             for n, f in enumerate(batch, 1)
         )
@@ -342,7 +344,7 @@ def fragments_command(args):
             page = render(ledger)
     line = (
         f"{len(open_places)} place(s): {len(open_places) - len(empty)} have a checked fragment, "
-        f"{len(added)} option(s) in total, {len(empty)} went back to gaps."
+        f"{len(added)} option(s) in total, {len(empty)} lost their footage."
     )
     return {
         "summary": {
@@ -350,17 +352,17 @@ def fragments_command(args):
             "next": "Open the Storyboard with serve: the chapter player shows every place in order.",
         },
         "review": page,
-        "went_back_to_gaps": empty,
+        "lost_their_footage": empty,
         "models": usage_since(log, before),
     }
 
 
 def _reopen(project, empty):
-    """Places whose every fragment failed the check are gaps again. The caller holds the project lock."""
+    """Places whose every fragment failed the check take the next step down. The caller holds the project lock."""
     from .ledger import atomic_write
 
-    data = plan(project)
+    data, wishes = plan(project), {wish["need"]: wish for wish in wanted(project)}
     for place in data["places"]:
         if place["id"] in empty:
-            place.update(kind="gap", shots=[])
+            next_step_down(place, wishes)
     atomic_write(folder(project) / PLAN, json.dumps(data, ensure_ascii=False, indent=1) + "\n")

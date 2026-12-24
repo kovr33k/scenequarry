@@ -1,41 +1,41 @@
-"""Everything a chapter could show, found and viewed before its picture plan is written.
+"""The footage for the wanted pictures of a chapter: found, viewed and listened to.
 
-The order is: who and what the chapter names, the videos that may show it, one overview per
-video, one look by the viewing model, and the exact seconds where a quoted person says the
-quoted words. The model only describes what it sees and points at cell numbers; ids, times,
-licences and repeats are worked out by code. Nothing here approves or downloads footage.
+Every search serves one place. Each video gets one overview picture and one look, and the
+viewing model judges it against the pictures it was found for: the very thing, a stand-in or
+neither. For speech, the exact seconds are found where the person says the words. The model only
+points at cells and seconds; ids, times, licences and repeats are worked out by code. Nothing
+here approves or downloads footage.
 """
 
 import json
 import re
 import subprocess
 import tempfile
+import threading
 import urllib.parse
 from argparse import Namespace
 from pathlib import Path
 
 from . import social, storyboard_sheets
-from .beats_import import estimated_seconds
-from .brief import load_brief
+from .chapter_script import USAGE, folder, read, update
+from .chapter_wanted import asked_beats, wanted
 from .codex_agent import FLAG, INTEGER, TEXT, array, ask, enum, in_parallel, obj, usage_lines, usage_since
 from .config import executable_override
 from .http import ProviderError
-from .ledger import atomic_write
-from .runtime import command_lock_wait, project_lock, record_warning
+from .runtime import record_warning
 
-SECTION = "chapter"
-CATALOGUE, HASHES, USAGE = "catalogue.json", "hashes.json", "usage.jsonl"
+CATALOGUE, HASHES = "catalogue.json", "hashes.json"
 VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 SHORTEST_S, LONGEST_S = 5, 3 * 3600
-SEARCH_RESULTS, FREE_RESULTS = 5, 4
+SEARCH_RESULTS, FREE_RESULTS = 10, 4
+PICKS_PER_PLACE, PLACES_PER_PICK = 6, 15
+SHORTER_QUERIES = (6, 4, 3)  # Words that are kept when YouTube finds nothing for a longer query.
 CREATIVE_COMMONS_FILTER = "EgQQATAB"  # YouTube's own results filter: videos under Creative Commons.
 FETCH_WORKERS = 6
 PICTURES_PER_LOOK = 8
-SHOTS_PER_VIDEO = 6
+SHOTS_PER_VIDEO, NEEDS_PER_VIDEO = 6, 4
 SAME_VIDEO = 0.6
-QUOTE = re.compile(r"[«“\"]([^»”\"]{20,})[»”\"]")
 SPEAKERS_PER_QUOTE = 3
-RECORDING_QUERIES, RECORDING_NOTES_CHARS = 2, 900
 TRANSCRIPT_CHARS = 90_000
 LONGEST_STATEMENT_S, NAMED_WITHIN_S = 30, 2
 KINDS = (
@@ -51,155 +51,19 @@ KINDS = (
 )
 
 
-def folder(project):
-    return Path(project).expanduser().resolve() / "brolls" / SECTION
-
-
-def read(project, name, default):
-    path = folder(project) / name
-    if not path.is_file():
-        return default
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except ValueError:
-        raise ValueError(f"{path} is not valid JSON. Keep the file and restore a good copy.") from None
-
-
-def update(project, name, default, change):
-    """Read, change and write one chapter file under the project lock; other work runs without the lock."""
-    with project_lock(project, timeout=command_lock_wait()):
-        data = read(project, name, default)
-        change(data)
-        folder(project).mkdir(parents=True, exist_ok=True)
-        atomic_write(folder(project) / name, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-    return data
-
-
 def catalogue(project):
-    return read(project, CATALOGUE, {"format": 1, "cast": {}, "videos": {}})
+    return read(project, CATALOGUE, {"format": 1, "videos": {}})
 
 
-def chapter_beats(project, chapters=None):
-    """BRIEF beats of the asked chapters in script order, with their spoken length and words."""
-    from .voice_timing import beat_timings
-
-    beats = [b for b in load_brief(project).get("beats") or [] if isinstance(b, dict) and b.get("id")]
-    known = list(dict.fromkeys(str(b["chapter"]) for b in beats if b.get("chapter")))
-    unknown = [c for c in chapters or [] if c not in known]
-    if unknown:
-        raise ValueError(f"Unknown chapter(s): {', '.join(unknown)}. Chapters in BRIEF.md: {', '.join(known)}.")
-    if not beats:
-        raise ValueError("BRIEF.md has no beats: run import-beats first.")
-    try:
-        voiced = {row["id"]: row for row in beat_timings(project)[1] if row["status"] == "voiced"}
-    except (ValueError, OSError):
-        voiced = {}
-    out = []
-    for beat in beats:
-        if chapters and beat.get("chapter") not in chapters:
-            continue
-        text, row = beat.get("narration") or "", voiced.get(beat["id"])
-        out.append(
-            {
-                "id": beat["id"],
-                "chapter": beat.get("chapter"),
-                "text": text,
-                "seconds": round(row["duration_s"] if row else estimated_seconds(text), 1),
-                "start_s": row["start_s"] if row else None,
-                "words": row["words"] if row else [],
-                "conclusions": beat.get("conclusions") or [],
-                "queries": beat.get("queries") or [],
-            }
-        )
-    return out
-
-
-def dossier_conclusions(project):
-    """{conclusion id: (title, body)} of the episode's dossier, or {} when the project has none."""
-    from .dossier_videos import find_dossier, parse_conclusions
-
-    source = (load_brief(project).get("source") or {}).get("beats_file")
-    try:
-        return parse_conclusions(find_dossier(None, source).read_text(encoding="utf-8"))
-    except (ValueError, OSError):
-        return {}
-
-
-def publishers(body):
-    """The publisher notes of a dossier conclusion, such as "CBS, 18.03.2018", from its cited lines."""
-    cited = [line for line in body.splitlines() if "[[material:" in line]
-    return "; ".join(dict.fromkeys(note for line in cited for note in re.findall(r"\(([^()]{5,160})\)", line)))
-
-
-CAST_PROMPT = """You prepare the footage search for one chapter of a documentary. Below are its narration lines and the titles of the research conclusions behind them.
-List what real footage could show:
-- people: everyone the lines name or clearly mean, with their role at that time.
-- places: cities, buildings, sites.
-- events: dated events, each with its date.
-Give people, places and events by the name used for them internationally, so that a search and a video title can match it.
-- searches: up to {searches} YouTube queries, most useful first. One query looks for one visible thing: a person at an event, a place, a machine, a ceremony. Write it in the language in which that footage was most likely uploaded, and add the year when the event has one. Set `official` when an institution (government, army, international body) probably published it itself.
-Do not list abstractions such as "deterrence", and never a query for a map, chart or animation.
-
-"""
-
-
-def find_cast(beats, conclusions, searches, log):
-    """People, places, events and queries of the chapter, named once and used by every later step."""
-    titles = [conclusions[c][0] for beat in beats for c in beat["conclusions"] if c in conclusions]
-    prompt = (
-        CAST_PROMPT.replace("{searches}", str(searches))
-        + "Narration:\n"
-        + "\n".join(f"[{b['id']}] {b['text']}" for b in beats)
-        + "\n\nResearch conclusions:\n"
-        + "\n".join(f"- {title}" for title in dict.fromkeys(titles))
-    )
-    schema = obj(
-        people=array(obj(name=TEXT, role=TEXT)),
-        places=array(TEXT),
-        events=array(obj(name=TEXT, date=TEXT)),
-        searches=array(obj(query=TEXT, official=FLAG)),
-    )
-    return ask(prompt, schema, step="cast", log=log)
-
-
-RECORDING_PROMPT = """A documentary quotes real people. For each numbered line work out how to find on YouTube the very recording in which the person says those words.
-- spoken: false when the words come from a written text, such as an article, a post, a treaty or a law.
-- speaker: who says it. occasion: where or to whom, and when.
-- queries: two YouTube queries for spoken words, the more promising first, otherwise none. Name the speaker, the programme or event and the key words of the statement; add the year. Write one in the speaker's own language and one in English.
-Every line gives the quoted words, then the narration they stand in, the research conclusion behind them and its source.
-
-"""
-
-
-def find_recordings(beats, conclusions, log):
-    """For every quoted line: is it spoken, by whom and when, and the queries that should find the recording."""
-    lines = quotes(beats)
-    if not lines:
-        return []
-    rows = []
-    for number, (ident, words) in enumerate(lines, 1):
-        beat = next(b for b in beats if b["id"] == ident)
-        behind = [conclusions[c] for c in beat["conclusions"] if c in conclusions]
-        known = [beat["text"], *(title for title, _body in behind), *(publishers(body) for _title, body in behind)]
-        rows.append(f"{number}. {words}\n   " + " | ".join(note for note in known if note)[:RECORDING_NOTES_CHARS])
-    schema = obj(
-        lines=array(obj(line=INTEGER, spoken=FLAG, speaker=TEXT, occasion=TEXT, queries=array(TEXT))),
-    )
-    answer = ask(RECORDING_PROMPT + "\n".join(rows), schema, step="recordings", log=log)
-    told = {row["line"]: row for row in answer["lines"]}
-    out = []
-    for number, (ident, words) in enumerate(lines, 1):
-        row = told.get(number) or {"spoken": True, "speaker": "", "occasion": "", "queries": []}
-        queries = [q.strip() for q in row["queries"] if q.strip()][:RECORDING_QUERIES] if row["spoken"] else []
-        out.append({**row, "beat": ident, "words": words, "queries": queries})
-    return out
-
-
-def cast_text(cast):
-    people = ", ".join(f"{p['name']} ({p['role']})" if p["role"] else p["name"] for p in cast.get("people") or [])
-    events = "; ".join(f"{e['name']} ({e['date']})" if e["date"] else e["name"] for e in cast.get("events") or [])
-    places = ", ".join(cast.get("places") or [])
-    return f"People who may appear: {people}.\nPlaces: {places}.\nEvents: {events}."
+def wanted_footage(project, beats):
+    """The wanted pictures of these beats that a camera must have filmed."""
+    asked = {beat["id"] for beat in beats}
+    places = [p for p in wanted(project) if p["beat"] in asked]
+    missing = asked - {p["beat"] for p in places}
+    if missing:
+        first = next(beat["id"] for beat in beats if beat["id"] in missing)
+        raise ValueError(f"{len(missing)} line(s) have no wanted picture, such as {first}: run chapter-wanted first.")
+    return [p for p in places if p["kind"] != "graphics"]
 
 
 def youtube_id(url):
@@ -210,7 +74,7 @@ def youtube_id(url):
 
 
 def youtube_hits(query, limit, *, free=False):
-    """[(id, title, channel)] of plausible videos for a query; `free` keeps only Creative Commons ones."""
+    """[(id, title, channel, length)] of plausible videos for a query; `free` keeps only Creative Commons ones."""
     if free:
         page = {"search_query": query, "sp": CREATIVE_COMMONS_FILTER}
         target = "https://www.youtube.com/results?" + urllib.parse.urlencode(page)
@@ -223,7 +87,7 @@ def youtube_hits(query, limit, *, free=False):
     except (ValueError, AttributeError):
         raise ProviderError("yt-dlp returned invalid search results.") from None
     return [
-        (row["id"], row.get("title") or "", row.get("channel") or "")
+        (row["id"], row.get("title") or "", row.get("channel") or "", row["duration"])
         for row in rows
         if isinstance(row, dict)
         and VIDEO_ID.fullmatch(str(row.get("id") or ""))
@@ -231,9 +95,15 @@ def youtube_hits(query, limit, *, free=False):
     ]
 
 
-def _dossier_sources(project, beats, cast):
-    """Videos the dossier cites for these beats, then case videos whose title names someone from the cast."""
-    from .dossier_videos import _fold, dossier_videos
+def _surnames(names):
+    from .dossier_videos import _fold
+
+    return {word for name in names for word in re.findall(r"\w{5,}", _fold(name))}
+
+
+def _dossier_sources(project, beats, places):
+    """Videos the dossier cites for these beats, then case videos whose title names somebody who is wanted."""
+    from .dossier_videos import dossier_videos
 
     asked = Namespace(project=project, beat=[b["id"] for b in beats], beats=None, dossier=None, limit=100_000)
     try:
@@ -249,41 +119,86 @@ def _dossier_sources(project, beats, cast):
                 sources.append((ident, "dossier:" + beat["id"]))
                 times = [r["start_s"] for r in video["ranges"]] + [m["start_s"] for m in video["moments"]]
                 moments.setdefault(beat["id"], {}).setdefault(ident, []).extend(times)
-    names = [p["name"] for p in cast.get("people") or []] + [e["name"] for e in cast.get("events") or []]
-    surnames = {word for name in names for word in re.findall(r"\w{5,}", _fold(name))}
+    names = _surnames(name for place in places for name in place["names"])
     for video in found["topic_videos"]["listed"]:
         ident = youtube_id(video["url"])
-        if ident and surnames & set(re.findall(r"\w{5,}", _fold(video.get("title") or ""))):
+        if ident and names & _surnames([video.get("title") or ""]):
             sources.append((ident, "dossier-topic"))
     return sources, moments
 
 
-def find_sources(args, beats, cast, recordings):
-    """(ordered {video id: [why it is here]}, dossier moments).
+def _hits_for(job):
+    """Hits for one job; YouTube returns nothing at all for a long query, so it is shortened until it does."""
+    query, _place, free = job
+    limit = FREE_RESULTS if free else SEARCH_RESULTS
+    words = query.split()
+    for kept in dict.fromkeys([len(words), *(n for n in SHORTER_QUERIES if n < len(words))]):
+        hits = youtube_hits(" ".join(words[:kept]), limit, free=free)
+        if hits or free:
+            return hits
+    return []
 
-    The order decides what `--limit` cuts off: dossier, given links, recordings of the quoted lines,
-    free licences, searches.
+
+PICK_PROMPT = """You prepare the viewing of footage for a documentary. For each wanted picture there is a list of videos that a search found. Choose up to {limit} videos per picture that most likely contain it or its stand-in, the most promising first. Judge by title, channel and length: the raw recording, an agency or a local channel that was there before a summary or a talk about it. Leave out videos about something else, games, cartoons and compilations of rumours; an empty list is a good answer. Refer to videos by the numbers of their own picture.
+
+"""
+
+
+def search(project, jobs, log):
+    """{video id: [why it is here]} for (query, place, free) jobs: many results, chosen by title before viewing.
+
+    Looking at a video costs far more than reading its title, and the right one is often far down the results.
+    Videos already judged for a place are not offered for it again.
     """
-    listed, moments = _dossier_sources(args.project, beats, cast)
+    known = catalogue(project)["videos"]
+    found, places = {}, {}
+    for (_query, place, _free), hits in in_parallel(_hits_for, jobs, FETCH_WORKERS):
+        places[place["need"]] = place
+        fresh = [h for h in hits or [] if place["need"] not in known.get(h[0], {}).get("judged", [])]
+        found.setdefault(place["need"], {}).update({hit[0]: hit for hit in fresh})
+    filled = [need for need, hits in found.items() if hits]
+    batches = [filled[i : i + PLACES_PER_PICK] for i in range(0, len(filled), PLACES_PER_PICK)]
+
+    def pick(batch):
+        prompt = PICK_PROMPT.replace("{limit}", str(PICKS_PER_PLACE))
+        for number, need in enumerate(batch, 1):
+            prompt += f"Picture {number}: {need_line(places[need])}\n"
+            for n, (_ident, title, channel, length) in enumerate(found[need].values(), 1):
+                prompt += f"  {n}. {title} | {channel} | {int(length) // 60}:{int(length) % 60:02d}\n"
+        schema = obj(pictures=array(obj(picture=INTEGER, videos=array(INTEGER))))
+        return {row["picture"]: row["videos"] for row in ask(prompt, schema, step="titles", log=log)["pictures"]}
+
+    sources = {}
+    for batch, chosen in in_parallel(pick, batches):
+        for number, need in enumerate(batch, 1):
+            idents = list(found[need])
+            # Without an answer the first results are viewed, as a person would do.
+            picks = range(1, PICKS_PER_PLACE + 1) if chosen is None else chosen.get(number, [])
+            for n in list(picks)[:PICKS_PER_PLACE]:
+                if 1 <= n <= len(idents):
+                    sources.setdefault(idents[n - 1], []).append("place:" + need)
+    return sources
+
+
+def find_sources(args, beats, places, log):
+    """(ordered {video id: [why it is here]}, dossier moments): dossier and given links, then the searches."""
+    listed, moments = _dossier_sources(args.project, beats, places)
     for url in args.url or []:
         ident = youtube_id(url)
         if not ident:
             raise ValueError(f"--url takes YouTube links, got: {url}")
-        listed.append((ident, "link"))
-    subjects = [p["name"] for p in cast.get("people") or []] + [e["name"] for e in cast.get("events") or []]
-    official = [s["query"] for s in cast.get("searches") or [] if s["official"]]
-    usual = [s["query"] for s in cast.get("searches") or [] if not s["official"]]
-    named = dict.fromkeys(subjects + list(cast.get("places") or []))
-    jobs = [(query, SEARCH_RESULTS, "quote:" + row["beat"]) for row in recordings for query in row["queries"]]
-    jobs += [(name, FREE_RESULTS, "free:" + name) for name in named]
-    jobs += [(query, SEARCH_RESULTS, "search:" + query) for query in dict.fromkeys(official + usual)]
-    for (_query, _limit, why), hits in in_parallel(
-        lambda job: youtube_hits(job[0], job[1], free=job[2].startswith("free:")), jobs, FETCH_WORKERS
-    ):
-        listed += [(hit[0], why) for hit in hits or []]
+        # A link given for a few lines is judged for their pictures.
+        listed += [(ident, "place:" + p["need"]) for p in places] if args.beat else [(ident, "link")]
+    # What was searched before stays found; chapter-plan searches again for what is still missing.
+    searched = {why for video in catalogue(args.project)["videos"].values() for why in video["found_by"]}
+    fresh = [place for place in places if "place:" + place["need"] not in searched]
+    jobs = [(query, place, False) for place in fresh for query in place["queries"]]
+    jobs += [(p["queries"][0], p, True) for p in fresh if p["queries"] and p["kind"] != "speech"]
     sources = {}
     for ident, why in listed:
         sources.setdefault(ident, []).append(why)
+    for ident, reasons in search(args.project, jobs, log).items():
+        sources.setdefault(ident, []).extend(reasons)
     kept = dict(list(sources.items())[: args.limit])
     if len(sources) > len(kept):
         record_warning("CHAPTER_LIMIT", f"{len(sources) - len(kept)} found video(s) left out by --limit {args.limit}.")
@@ -358,19 +273,20 @@ def mark_repeats(videos, hashes):
             video["same_as"] = videos[video["same_as"]]["same_as"]
 
 
-VIEW_PROMPT = """You catalogue footage for a documentary archive. Each attached picture is an overview of ONE whole video: evenly spaced frames in order, each with its number in the corner. Judge the pictures in order (picture 1..{count}).
-{cast}
+VIEW_PROMPT = """You look for footage for a documentary. Each attached picture is an overview of ONE whole video: evenly spaced frames in order, each with its number in the corner. Judge the pictures in order (picture 1..{count}).
+NEEDS lists the pictures the documentary wants: what must be seen, what would be wrong although it looks alike, and the stand-in that is accepted when the picture itself cannot be found. TITLES names each video, its channel, the day it was uploaded and the needs it was found for. Recordings are often uploaded long after the event, so only an upload before the event rules a video out.
 For each picture give:
 - source: who published it. "official" for a government, army, company or international body showing its own footage; "agency" for a news agency; "broadcaster" for a TV channel or newspaper; "creator" for anyone else.
 - logo: the agency or channel whose logo or watermark is visible, or an empty string.
-- shots: up to {shots} visually different shots worth cutting out, most useful first. Skip title cards, black frames and near-identical frames. For each shot:
+- shots: up to {shots} visually different shots worth cutting out, first the ones that serve a need. Skip title cards, black frames and near-identical frames. For each shot:
   - cell: the number in the corner of the frame.
   - shows: up to 22 English words, only what the frame shows. Name the person, place or event when the title and the frame together make it clear; add "probably" when you are not certain; never name anyone the frame does not show.
   - kind: one value.
   - text_over: true only when a caption, banner, subtitle or title covers part of the picture. Ignore channel logos and watermarks.
   - sharp: false when the frame is blurred, mid-transition or black.
+  - need: the number of the need this shot serves best, 0 when none.
+  - fits: "exact" when the frame, together with the title, shows what the need names: the very person, place, object or event. "stand_in" when it shows the named stand-in. "none" otherwise: the right person or subject in another situation is "none". A picture named after "not" is never exact, nor is a presenter, a slide or a map about the thing. When the title names another event, it is "none".
 
-Titles:
 """
 VIEW_SCHEMA = obj(
     pictures=array(
@@ -378,55 +294,128 @@ VIEW_SCHEMA = obj(
             picture=INTEGER,
             source=enum("official", "agency", "broadcaster", "creator"),
             logo=TEXT,
-            shots=array(obj(cell=INTEGER, shows=TEXT, kind=enum(*KINDS), text_over=FLAG, sharp=FLAG)),
+            shots=array(
+                obj(
+                    cell=INTEGER,
+                    shows=TEXT,
+                    kind=enum(*KINDS),
+                    text_over=FLAG,
+                    sharp=FLAG,
+                    need=INTEGER,
+                    fits=enum("exact", "stand_in", "none"),
+                )
+            ),
         )
     )
 )
 
 
-def title_line(number, video):
-    return f"Picture {number}: {video['title']} | {video['channel']} | {video['date']}"
+def need_line(place):
+    """One wanted picture in words, for a model that looks at videos."""
+    speaks = f"{place['speaker']} on camera, {place['occasion']}"
+    parts = [speaks if place["kind"] == "speech" else place["shows"]]
+    parts += ["names: " + ", ".join(place["names"])] if place["names"] else []
+    parts += ["not: " + place["not_this"]] if place["not_this"] else []
+    parts += ["stand-in: " + place["stand_in"]] if place["stand_in_kind"] == "footage" else []
+    return " | ".join(parts)
 
 
-def overview_path(project, ident):
+def _overview_path(project, ident):
     return folder(project) / "overviews" / f"{ident}.jpg"
 
 
-def view(project, log):
-    """Let the viewing model describe every video that nobody has looked at yet, whole."""
-    data = catalogue(project)
-    videos = data["videos"]
-    waiting = [i for i, v in videos.items() if "shots" not in v and not v["same_as"]]
-    batches = [waiting[i : i + PICTURES_PER_LOOK] for i in range(0, len(waiting), PICTURES_PER_LOOK)]
+def _open_needs(videos, places):
+    """{video id: [needs]} of the videos to look at: never viewed, or found since for another picture."""
+    known, reasons = {p["need"] for p in places}, {}
+    for ident, video in videos.items():
+        # What a repeat was found for is judged on the copy that stays.
+        reasons.setdefault(video["same_as"] or ident, []).extend(video["found_by"])
+    out = {}
+    for ident, found_by in reasons.items():
+        video = videos[ident]
+        beats = {why.removeprefix("dossier:") for why in found_by if why.startswith("dossier:")}
+        needs = [why.removeprefix("place:") for why in found_by if why.startswith("place:")]
+        needs += [p["need"] for p in places if p["beat"] in beats]
+        if "shots" not in video:
+            title = _surnames([video["title"]])
+            needs += [p["need"] for p in places if title & _surnames(p["names"])]
+        judged = video.get("judged") or []
+        fresh = [need for need in dict.fromkeys(needs) if need in known and need not in judged]
+        if fresh or "shots" not in video:
+            out[ident] = fresh[:NEEDS_PER_VIDEO]
+    return out
+
+
+def _merge_shots(old, new):
+    """Shots of one video by second; a second look adds shots and verdicts, it takes nothing away."""
+    shots = {shot["t"]: shot for shot in old}
+    for shot in new:
+        known = shots.setdefault(shot["t"], shot)
+        known["fits"] = {**known.get("fits", {}), **shot["fits"]}
+    return list(shots.values())
+
+
+def _seen_shots(picture, cells, asked, places):
+    """Catalogue rows of the shots a model pointed at in one overview; `asked` are its needs by number."""
+    shots = []
+    for shot in picture["shots"][:SHOTS_PER_VIDEO]:
+        if not 1 <= shot["cell"] <= len(cells):
+            continue
+        fits = {}
+        if 1 <= shot["need"] <= len(asked) and shot["fits"] != "none":
+            need = asked[shot["need"] - 1]
+            place, grade = places[need], shot["fits"]
+            if place["kind"] == "speech" and grade == "exact":
+                fits = {need: "stand_in"}  # The very occasion; still frames cannot tell what somebody says.
+            elif grade == "exact" or place["stand_in_kind"] == "footage":
+                fits = {need: grade}
+        row = {key: shot[key] for key in ("shows", "kind", "text_over", "sharp")}
+        shots.append({"t": cells[shot["cell"] - 1], **row, "fits": fits})
+    return shots
+
+
+def view(project, places, log):
+    """Let the viewing model judge every video that has not been seen for the pictures it was found for."""
+    videos = catalogue(project)["videos"]
+    by_need = {p["need"]: p for p in places}
+    waiting = _open_needs(videos, places)
+    # Videos found for the same picture are judged side by side.
+    order = sorted(waiting, key=lambda ident: waiting[ident][:1])
+    batches = [order[i : i + PICTURES_PER_LOOK] for i in range(0, len(order), PICTURES_PER_LOOK)]
+    saving = threading.Lock()
 
     def look(batch):
-        prompt = (
-            VIEW_PROMPT.replace("{count}", str(len(batch)))
-            .replace("{shots}", str(SHOTS_PER_VIDEO))
-            .replace("{cast}", cast_text(data["cast"]))
+        """Ask about one batch and save the answer at once: an interrupted run keeps what it paid for."""
+        asked = list(dict.fromkeys(need for ident in batch for need in waiting[ident]))
+        prompt = VIEW_PROMPT.replace("{count}", str(len(batch))).replace("{shots}", str(SHOTS_PER_VIDEO))
+        prompt += (
+            "NEEDS\n"
+            + "\n".join(f"{n}. {need_line(by_need[need])}" for n, need in enumerate(asked, 1))
+            + "\n\nTITLES\n"
         )
-        prompt += "\n".join(title_line(n, videos[ident]) for n, ident in enumerate(batch, 1))
-        return ask(prompt, VIEW_SCHEMA, step="view", images=[overview_path(project, i) for i in batch], log=log)
-
-    seen = {}
-    for batch, answer in in_parallel(look, batches):
-        for picture in (answer or {}).get("pictures") or []:
+        for n, ident in enumerate(batch, 1):
+            video, numbers = videos[ident], [asked.index(need) + 1 for need in waiting[ident]]
+            needs = "needs " + ", ".join(map(str, numbers)) if numbers else "no need yet"
+            prompt += f"Picture {n}: {video['title']} | {video['channel']} | {video['date']} | {needs}\n"
+        images = [_overview_path(project, ident) for ident in batch]
+        seen = {}
+        for picture in ask(prompt, VIEW_SCHEMA, step="view", images=images, log=log)["pictures"]:
             if 1 <= picture["picture"] <= len(batch):
                 ident = batch[picture["picture"] - 1]
-                cells = videos[ident]["cells"]
-                shots = [
-                    {"t": cells[s["cell"] - 1], **{k: s[k] for k in ("shows", "kind", "text_over", "sharp")}}
-                    for s in picture["shots"][:SHOTS_PER_VIDEO]
-                    if 1 <= s["cell"] <= len(cells)
-                ]
+                shots = _seen_shots(picture, videos[ident]["cells"], asked, by_need)
                 seen[ident] = {"source": picture["source"], "logo": picture["logo"], "shots": shots}
 
-    def change(fresh):
-        for ident, row in seen.items():
-            fresh["videos"][ident].update(row)
+        def change(fresh):
+            for ident, row in seen.items():
+                video = fresh["videos"][ident]
+                row["shots"] = _merge_shots(video.get("shots") or [], row["shots"])
+                video.update(row, judged=[*(video.get("judged") or []), *waiting[ident]])
 
-    update(project, CATALOGUE, data, change)
-    return len(seen), len(waiting)
+        with saving:
+            update(project, CATALOGUE, {}, change)
+        return len(seen)
+
+    return sum(count or 0 for _batch, count in in_parallel(look, batches)), len(waiting)
 
 
 SPEAKER_PROMPT = """A documentary quotes real people. For each quoted line, followed by who said it and when, choose up to {limit} videos in which that very person most likely says those words on camera: the original interview, speech or press conference first, then a news report with the recording. Judge by title, channel and date. Leave the list empty when no video fits. Refer to videos by number.
@@ -489,30 +478,22 @@ def _recognise(video):
     return [tuple(row) for row in json.loads(done.stdout)]
 
 
-def quotes(beats):
-    """[(beat id, quoted words)] for the lines where the script quotes somebody."""
-    return [(b["id"], match.group(1)) for b in beats for match in QUOTE.finditer(b["text"])]
+def _said(number, place):
+    who = ", ".join(note for note in (place["speaker"], place["occasion"]) if note)
+    return f"{number}. {place['line']}" + (f" | {who}" if who else "")
 
 
-def _said(number, row):
-    who = ", ".join(note for note in (row["speaker"], row["occasion"]) if note)
-    return f"{number}. {row['words']}" + (f" | {who}" if who else "")
-
-
-def _speakers(lines, recordings, videos, moments, log):
-    """{video id: [quote numbers]}: the dossier's own source first, then the model's choice by title."""
-    wanted = {}
-    for number, (beat, _words) in enumerate(lines):
-        for ident in moments.get(beat, {}):
+def _speakers(places, videos, moments, log):
+    """{video id: [speech numbers]}: the dossier's own source first, then the model's choice by title."""
+    chosen = {}
+    for number, place in enumerate(places):
+        for ident in moments.get(place["beat"], {}):
             if ident in videos:
-                wanted.setdefault(videos[ident]["same_as"] or ident, []).append(number)
+                chosen.setdefault(videos[ident]["same_as"] or ident, []).append(number)
     order = [i for i, v in videos.items() if not v["same_as"]]
-    spoken = [_said(n, row) for n, row in enumerate(recordings, 1) if row["spoken"]]
-    if not spoken:
-        return {ident: sorted(set(numbers)) for ident, numbers in wanted.items()}
     answer = ask(
         SPEAKER_PROMPT.replace("{limit}", str(SPEAKERS_PER_QUOTE))
-        .replace("{lines}", "\n".join(spoken))
+        .replace("{lines}", "\n".join(_said(n, place) for n, place in enumerate(places, 1)))
         .replace(
             "{videos}",
             "\n".join(
@@ -526,9 +507,13 @@ def _speakers(lines, recordings, videos, moments, log):
     )
     for choice in answer["choices"]:
         for pick in choice["videos"][:SPEAKERS_PER_QUOTE]:
-            if 1 <= choice["line"] <= len(lines) and 1 <= pick <= len(order):
-                wanted.setdefault(order[pick - 1], []).append(choice["line"] - 1)
-    return {ident: sorted(set(numbers)) for ident, numbers in wanted.items()}
+            if 1 <= choice["line"] <= len(places) and 1 <= pick <= len(order):
+                chosen.setdefault(order[pick - 1], []).append(choice["line"] - 1)
+    return {
+        ident: fresh
+        for ident, numbers in chosen.items()
+        if (fresh := [n for n in sorted(set(numbers)) if places[n]["need"] not in (videos[ident].get("heard") or [])])
+    }
 
 
 def find_statement(cues, start, end):
@@ -548,15 +533,16 @@ def find_statement(cues, start, end):
     return round(inside[0][0], 2), round(inside[-1][1], 2), " ".join(cue[2] for cue in inside)
 
 
-def find_speech(project, beats, recordings, moments, log):
-    """Find the seconds where the quoted people say the quoted lines, by meaning and in any language.
+def heard(videos):
+    """Needs for speech whose words were found in some video."""
+    return {said["need"] for video in videos.values() for said in video.get("speech") or []}
 
-    Returns the ids of the beats whose words were found.
-    """
-    lines = [(row["beat"], row["words"]) for row in recordings]
-    videos = catalogue(project)["videos"]
-    if not lines or not videos:
-        return set()
+
+def find_speech(project, places, moments, log):
+    """Find the seconds where the wanted people say the words of the line, by meaning and in any language."""
+    places, videos = [p for p in places if p["kind"] == "speech"], catalogue(project)["videos"]
+    if not places or not videos:
+        return
     # Only seconds are asked for: told to copy the words of a broadcast too, the model returns nothing at all.
     schema = obj(
         moments=array(
@@ -578,73 +564,67 @@ def find_speech(project, beats, recordings, moments, log):
             while rows and size < TRANSCRIPT_CHARS:
                 size += len(rows[0])
                 part.append(rows.pop(0))
-            asked = "\n".join(_said(n + 1, recordings[n]) for n in numbers)
-            prompt = SPEECH_PROMPT.replace("{lines}", asked)
+            prompt = SPEECH_PROMPT.replace("{lines}", "\n".join(_said(n + 1, places[n]) for n in numbers))
             answer = ask(prompt.replace("{subtitles}", "\n".join(part)), schema, step="speech", log=log)
             for moment in answer["moments"]:
                 span = find_statement(cues, moment["start_s"], moment["end_s"])
                 if moment["line"] - 1 in numbers and span and moment["match"] != "related":
-                    found.append(
-                        {"beat": lines[moment["line"] - 1][0], "from": span[0], "to": span[1]}
-                        | {"says": span[2], "match": moment["match"]}
-                    )
+                    row = {"need": places[moment["line"] - 1]["need"], "from": span[0], "to": span[1]}
+                    found.append({**row, "says": span[2], "match": moment["match"]})
         return found
 
-    heard = in_parallel(listen, _speakers(lines, recordings, videos, moments, log).items())
+    listened = in_parallel(listen, _speakers(places, videos, moments, log).items())
 
     def change(data):
-        for (ident, _numbers), found in heard:
+        for (ident, numbers), found in listened:
             if found is not None:
-                old = [
-                    s for s in data["videos"][ident].get("speech") or [] if s["beat"] not in {b["id"] for b in beats}
-                ]
-                data["videos"][ident]["speech"] = old + found
+                video = data["videos"][ident]
+                video["speech"] = [*(video.get("speech") or []), *found]
+                video["heard"] = [*(video.get("heard") or []), *(places[n]["need"] for n in numbers)]
 
     update(project, CATALOGUE, catalogue(project), change)
-    return {s["beat"] for _job, found in heard for s in found or []}
 
 
-def _merge_cast(old, new):
-    merged = {}
-    for key in ("people", "places", "events", "searches"):
-        rows = (old.get(key) or []) + (new.get(key) or [])
-        merged[key] = list({json.dumps(row, sort_keys=True): row for row in rows}.values())
-    return merged
+def judged_exact(videos, places):
+    """Needs that some viewed video answers with the very picture."""
+    seen = {
+        need
+        for video in videos.values()
+        for shot in video.get("shots") or []
+        for need, fits in (shot.get("fits") or {}).items()
+        if fits == "exact"
+    }
+    return (seen | heard(videos)) & {p["need"] for p in places}
 
 
 def gather_command(args):
-    """Find, view and describe the footage a chapter could use, before anything is planned."""
-    project = args.project
-    beats = chapter_beats(project, args.chapter)
+    """Search, view and listen for every wanted picture of the asked lines."""
+    project, beats = args.project, asked_beats(args)
+    places = wanted_footage(project, beats)
     log = folder(project) / USAGE
     before = usage_lines(log)
-    conclusions = dossier_conclusions(project)
-    cast = {} if args.quotes else find_cast(beats, conclusions, args.searches, log)
-    recordings = find_recordings(beats, conclusions, log)
-    update(project, CATALOGUE, catalogue(project), lambda d: d.update(cast=_merge_cast(d["cast"], cast)))
-    sources, moments = find_sources(args, beats, cast, recordings)
+    sources, moments = find_sources(args, beats, places, log)
     _data, added, failed = add_videos(project, sources)
-    viewed, waiting = view(project, log)
-    located = find_speech(project, beats, recordings, moments, log)
-    spoken = list(dict.fromkeys(row["beat"] for row in recordings if row["spoken"]))
+    viewed, waiting = view(project, places, log)
+    find_speech(project, places, moments, log)
     videos = catalogue(project)["videos"]
     repeats = sum(1 for v in videos.values() if v["same_as"])
     free = sum(1 for v in videos.values() if v["free"] and not v["same_as"])
     hours = sum(videos[i]["length_s"] or 0 for i in added) / 3600
+    found, spoken = judged_exact(videos, places), [p for p in places if p["kind"] == "speech"]
     line = (
         f"{len(videos)} video(s) in the catalogue, {len(added)} new ({hours:.1f} h): {repeats} repeat(s) set aside, "
-        f"{free} under a free licence, {viewed} of {waiting} viewed now; "
-        f"{len(located)} of {len(located | set(spoken))} spoken quote(s) found in speech."
+        f"{free} under a free licence, {viewed} of {waiting} viewed now; {len(found)} of {len(places)} wanted "
+        f"picture(s) seen, {sum(p['need'] in found for p in spoken)} of {len(spoken)} of them speech."
     )
     return {
-        "summary": {"line": line, "next": "Plan the pictures with chapter-plan."},
+        "summary": {"line": line, "next": "Choose among them with chapter-plan."},
         "catalogue": str(folder(project) / CATALOGUE),
-        "beats": len(beats),
         "not_viewable": failed,
-        "quotes_not_heard": [
-            {name: row[name] for name in ("beat", "speaker", "occasion", "queries")}
-            for row in recordings
-            if row["spoken"] and row["beat"] not in located
+        "speech_not_heard": [
+            {"place": p["id"], **{name: p[name] for name in ("speaker", "occasion", "queries")}}
+            for p in spoken
+            if p["need"] not in found
         ],
         "models": usage_since(log, before),
         "shots": sum(len(v.get("shots") or []) for v in videos.values()),

@@ -7,7 +7,7 @@ import _isolation  # noqa: F401
 from _cli import run_cli
 
 from getbrolls.beats_import import text_sha256
-from getbrolls.chapter_catalog import folder
+from getbrolls.chapter_script import folder
 
 ONE, TWO, THREE = "AAAAAAAAAAA", "BBBBBBBBBBB", "CCCCCCCCCCC"
 INTRO = "El director habla en Viena. La planta enriquece uranio al 60 % desde hace un año."
@@ -109,7 +109,37 @@ def save(project, name, data):
 
 
 def save_catalogue(project, *videos):
-    save(project, "catalogue.json", {"format": 1, "cast": {}, "videos": {v["id"]: v for v in videos}})
+    save(project, "catalogue.json", {"format": 1, "videos": {v["id"]: v for v in videos}})
+
+
+def wish(ident, kind="place", line="La planta", **changes):
+    """One wanted picture, as chapter-wanted saves it."""
+    row = {
+        "id": ident,
+        "beat": ident.rpartition("-")[0],
+        "chapter": "ch-1",
+        "line": line,
+        "start_s": 0.0,
+        "seconds": 3.0,
+        "kind": kind,
+        "purpose": "Mostrar que existe",
+        "shows": "La planta desde el aire",
+        "not_this": "otra planta",
+        "names": ["Natanz"],
+        "speaker": "The Leader" if kind == "speech" else "",
+        "occasion": "a 2018 interview" if kind == "speech" else "",
+        "queries": [] if kind == "graphics" else [f"{ident} first", f"{ident} second"],
+        "stand_in": "",
+        "stand_in_kind": "none",
+        "stand_in_query": "",
+        "card": None,
+        "need": f"{ident}:00000000",
+    }
+    return {**row, **changes}
+
+
+def save_wanted(project, *places):
+    save(project, "wanted.json", {"format": 1, "places": list(places)})
 
 
 def place(ident, kind="footage", line="La planta", **changes):
@@ -126,6 +156,12 @@ def place(ident, kind="footage", line="La planta", **changes):
         "shots": [{"video": ONE, "t": 15.0, "kind": "place"}] if kind == "footage" else [],
         "queries": ["plant aerial"],
         "card": None,
+        "grade": "exact",
+        "purpose": "Mostrar que existe",
+        "shows": "La planta desde el aire",
+        "not_this": "otra planta",
+        "missing": "",
+        "need": f"{ident}:00000000",
     }
     return {**row, **changes}
 

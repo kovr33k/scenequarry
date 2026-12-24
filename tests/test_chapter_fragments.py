@@ -159,9 +159,10 @@ class FragmentCommandTests(unittest.TestCase):
         self.verdicts["Plant tour"] = {"text_over": True}
         result = self.run_command()
         self.assertIn(
-            "2 place(s): 1 have a checked fragment, 2 option(s) in total, 1 went back", result["summary"]["line"]
+            "2 place(s): 1 have a checked fragment, 2 option(s) in total, 1 lost their footage",
+            result["summary"]["line"],
         )
-        self.assertEqual(["intro-2"], result["went_back_to_gaps"])
+        self.assertEqual(["intro-2"], result["lost_their_footage"])
         self.assertEqual(["footage", "gap"], [p["kind"] for p in plan(self.project)["places"]])
         best, second = sorted(self.candidates(), key=lambda c: c["place_rank"])
         # The clean picture wins over the one with a caption, whatever the planner preferred.
