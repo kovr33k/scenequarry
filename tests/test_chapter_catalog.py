@@ -25,7 +25,10 @@ class PieceTests(unittest.TestCase):
 
     def test_a_statement_keeps_whole_subtitle_lines_and_must_be_in_the_transcript(self):
         cues = [(10.0, 12.0, "a"), (12.0, 15.0, "b"), (15.0, 18.0, "c"), (90.0, 95.0, "d")]
-        self.assertEqual((10.0, 18.0), catalog.find_statement(cues, 12, 15))
+        self.assertEqual((12.0, 18.0, "b c"), catalog.find_statement(cues, 12, 15))
+        self.assertEqual((10.0, 12.0, "a"), catalog.find_statement(cues, 9.6, 10.4))
+        self.assertIsNone(catalog.find_statement([], 0, 1))
+        self.assertIsNone(catalog.find_statement(cues, 300, 304))
         self.assertIsNone(catalog.find_statement(cues, 40, 50))
         self.assertIsNone(catalog.find_statement(cues, 10, 90))
 
@@ -48,7 +51,8 @@ class GatherTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.project = make_project(temp.name)
         self.prompts = {}
-        self.args = Namespace(project=self.project, chapter=["ch-1"], url=None, searches=5, limit=50)
+        self.args = Namespace(project=self.project, chapter=["ch-1"], url=None, searches=5, limit=50, quotes=False)
+        self.recording = {"line": 1, "spoken": True, "speaker": "The Leader", "occasion": "a 2018 interview"}
 
     def ask(self, prompt, _schema, *, step, images=(), log=None, **_options):
         self.prompts.setdefault(step, []).append(prompt)
@@ -62,6 +66,7 @@ class GatherTests(unittest.TestCase):
                 "events": [],
                 "searches": [{"query": "plant tour", "official": False}],
             },
+            "recordings": {"lines": [{**self.recording, "queries": ["leader no bomb 2018", " "]}]},
             "view": {
                 "pictures": [
                     {"picture": n, "source": "official", "logo": "", "shots": [shot, beyond]}
@@ -71,9 +76,9 @@ class GatherTests(unittest.TestCase):
             "speakers": {"choices": [{"line": 1, "videos": [1, 40]}, {"line": 9, "videos": [1]}]},
             "speech": {
                 "moments": [
-                    {"line": 1, "start_s": 30, "end_s": 34, "words": "No bomb", "match": "same_quote"},
-                    {"line": 1, "start_s": 500, "end_s": 504, "words": "Invented", "match": "same_quote"},
-                    {"line": 1, "start_s": 30, "end_s": 34, "words": "Topic", "match": "related"},
+                    {"line": 1, "start_s": 30, "end_s": 34, "match": "same_quote"},
+                    {"line": 1, "start_s": 500, "end_s": 504, "match": "same_quote"},
+                    {"line": 1, "start_s": 30, "end_s": 34, "match": "related"},
                 ]
             },
         }[step]
@@ -112,18 +117,51 @@ class GatherTests(unittest.TestCase):
         self.assertEqual([TWO, ONE], list(videos))
         self.assertEqual([THREE], result["not_viewable"])
         self.assertIn("dossier:speech", videos[TWO]["found_by"])
-        self.assertEqual({("The Director", True), ("Vienna", True), ("plant tour", False)}, set(self.searched))
+        self.assertEqual(
+            {("leader no bomb 2018", False), ("The Director", True), ("Vienna", True), ("plant tour", False)},
+            set(self.searched),
+        )
         self.assertEqual([15.0], [shot["t"] for shot in videos[ONE]["shots"]])
         speech = videos[TWO]["speech"]
-        self.assertEqual([("speech", 30.0, 34.0)], [(s["beat"], s["from"], s["to"]) for s in speech])
+        # The words come from the subtitles, not from the model.
+        self.assertEqual(
+            [("speech", 30.0, 34.0, "no bomb")], [(s["beat"], s["from"], s["to"], s["says"]) for s in speech]
+        )
         self.assertNotIn("Otro capítulo", self.prompts["cast"][0])
-        self.assertIn("1 of 1 quoted beat(s) found in speech", result["summary"]["line"])
-        self.assertEqual({"cast", "view", "speakers", "speech"}, {row["step"] for row in result["models"]})
+        self.assertIn("1 of 1 spoken quote(s) found in speech", result["summary"]["line"])
+        self.assertEqual([], result["quotes_not_heard"])
+        steps = {"cast", "recordings", "view", "speakers", "speech"}
+        self.assertEqual(steps, {row["step"] for row in result["models"]})
 
         _result, looked = self.gather()
         self.assertEqual([THREE], [call.args[1] for call in looked.call_args_list])
         self.assertEqual(1, len(self.prompts["view"]))
         self.assertEqual(1, len(catalog.catalogue(self.project)["videos"][TWO]["speech"]))
+
+    def test_the_recording_of_a_quote_is_searched_by_speaker_and_occasion(self):
+        self.args.quotes = True
+        # A tight limit must not cut off the recordings.
+        self.args.limit = 2
+        result, _looked = self.gather()
+        videos = catalog.catalogue(self.project)["videos"]
+        self.assertEqual([("leader no bomb 2018", False)], self.searched)
+        self.assertEqual(["quote:speech"], videos[ONE]["found_by"])
+        self.assertNotIn("cast", self.prompts)
+        for note in ("No quiero ninguna bomba", "The leader said it on camera", "Channel, 18.03.2018"):
+            self.assertIn(note, self.prompts["recordings"][0])
+        self.assertIn("| The Leader, a 2018 interview", self.prompts["speakers"][0])
+        self.assertEqual([], result["quotes_not_heard"])
+
+    def test_a_quote_nobody_is_heard_saying_is_named_and_a_written_one_is_not(self):
+        with patch.object(catalog, "find_speech", return_value=set()):
+            result, _looked = self.gather()
+            self.assertEqual(
+                [("speech", "The Leader")], [(q["beat"], q["speaker"]) for q in result["quotes_not_heard"]]
+            )
+            self.recording["spoken"] = False
+            result, _looked = self.gather()
+        self.assertEqual([], result["quotes_not_heard"])
+        self.assertNotIn(("leader no bomb 2018", False), self.searched)
 
     def test_links_must_be_youtube_and_chapters_must_exist(self):
         self.args.url = ["https://example.org/a"]

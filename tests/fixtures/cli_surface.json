@@ -547,6 +547,18 @@
             "--limit"
           ],
           "required": false
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "quotes",
+          "help": "Only look for the recordings of the quoted lines",
+          "nargs": 0,
+          "option_strings": [
+            "--quotes"
+          ],
+          "required": false
         }
       ]
     },
@@ -709,10 +721,22 @@
           "choices": null,
           "default": false,
           "dest": "replace",
-          "help": "Plan again chapters that already have a plan",
+          "help": "Plan again lines that already have a plan",
           "nargs": 0,
           "option_strings": [
             "--replace"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "beat",
+          "help": "Plan only this line; repeat for several",
+          "nargs": null,
+          "option_strings": [
+            "--beat"
           ],
           "required": false
         },

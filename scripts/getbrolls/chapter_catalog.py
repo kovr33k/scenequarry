@@ -35,8 +35,9 @@ SHOTS_PER_VIDEO = 6
 SAME_VIDEO = 0.6
 QUOTE = re.compile(r"[«“\"]([^»”\"]{20,})[»”\"]")
 SPEAKERS_PER_QUOTE = 3
+RECORDING_QUERIES, RECORDING_NOTES_CHARS = 2, 900
 TRANSCRIPT_CHARS = 90_000
-LONGEST_STATEMENT_S = 30
+LONGEST_STATEMENT_S, NAMED_WITHIN_S = 30, 2
 KINDS = (
     "person_speaking",
     "person",
@@ -161,6 +162,39 @@ def find_cast(beats, conclusions, searches, log):
     return ask(prompt, schema, step="cast", log=log)
 
 
+RECORDING_PROMPT = """A documentary quotes real people. For each numbered line work out how to find on YouTube the very recording in which the person says those words.
+- spoken: false when the words come from a written text, such as an article, a post, a treaty or a law.
+- speaker: who says it. occasion: where or to whom, and when.
+- queries: two YouTube queries for spoken words, the more promising first, otherwise none. Name the speaker, the programme or event and the key words of the statement; add the year. Write one in the speaker's own language and one in English.
+Every line gives the quoted words, then the narration they stand in, the research conclusion behind them and its source.
+
+"""
+
+
+def find_recordings(beats, conclusions, log):
+    """For every quoted line: is it spoken, by whom and when, and the queries that should find the recording."""
+    lines = quotes(beats)
+    if not lines:
+        return []
+    rows = []
+    for number, (ident, words) in enumerate(lines, 1):
+        beat = next(b for b in beats if b["id"] == ident)
+        behind = [conclusions[c] for c in beat["conclusions"] if c in conclusions]
+        known = [beat["text"], *(title for title, _body in behind), *(publishers(body) for _title, body in behind)]
+        rows.append(f"{number}. {words}\n   " + " | ".join(note for note in known if note)[:RECORDING_NOTES_CHARS])
+    schema = obj(
+        lines=array(obj(line=INTEGER, spoken=FLAG, speaker=TEXT, occasion=TEXT, queries=array(TEXT))),
+    )
+    answer = ask(RECORDING_PROMPT + "\n".join(rows), schema, step="recordings", log=log)
+    told = {row["line"]: row for row in answer["lines"]}
+    out = []
+    for number, (ident, words) in enumerate(lines, 1):
+        row = told.get(number) or {"spoken": True, "speaker": "", "occasion": "", "queries": []}
+        queries = [q.strip() for q in row["queries"] if q.strip()][:RECORDING_QUERIES] if row["spoken"] else []
+        out.append({**row, "beat": ident, "words": words, "queries": queries})
+    return out
+
+
 def cast_text(cast):
     people = ", ".join(f"{p['name']} ({p['role']})" if p["role"] else p["name"] for p in cast.get("people") or [])
     events = "; ".join(f"{e['name']} ({e['date']})" if e["date"] else e["name"] for e in cast.get("events") or [])
@@ -224,10 +258,14 @@ def _dossier_sources(project, beats, cast):
     return sources, moments
 
 
-def find_sources(project, beats, cast, urls, limit):
-    """(ordered {video id: [why it is here]}, dossier moments): dossier, given links, free licences, searches."""
-    listed, moments = _dossier_sources(project, beats, cast)
-    for url in urls:
+def find_sources(args, beats, cast, recordings):
+    """(ordered {video id: [why it is here]}, dossier moments).
+
+    The order decides what `--limit` cuts off: dossier, given links, recordings of the quoted lines,
+    free licences, searches.
+    """
+    listed, moments = _dossier_sources(args.project, beats, cast)
+    for url in args.url or []:
         ident = youtube_id(url)
         if not ident:
             raise ValueError(f"--url takes YouTube links, got: {url}")
@@ -235,18 +273,20 @@ def find_sources(project, beats, cast, urls, limit):
     subjects = [p["name"] for p in cast.get("people") or []] + [e["name"] for e in cast.get("events") or []]
     official = [s["query"] for s in cast.get("searches") or [] if s["official"]]
     usual = [s["query"] for s in cast.get("searches") or [] if not s["official"]]
-    jobs = [(name, FREE_RESULTS, True) for name in dict.fromkeys(subjects + list(cast.get("places") or []))]
-    jobs += [(query, SEARCH_RESULTS, False) for query in dict.fromkeys(official + usual)]
-    for (query, _limit, free), hits in in_parallel(
-        lambda job: youtube_hits(job[0], job[1], free=job[2]), jobs, FETCH_WORKERS
+    named = dict.fromkeys(subjects + list(cast.get("places") or []))
+    jobs = [(query, SEARCH_RESULTS, "quote:" + row["beat"]) for row in recordings for query in row["queries"]]
+    jobs += [(name, FREE_RESULTS, "free:" + name) for name in named]
+    jobs += [(query, SEARCH_RESULTS, "search:" + query) for query in dict.fromkeys(official + usual)]
+    for (_query, _limit, why), hits in in_parallel(
+        lambda job: youtube_hits(job[0], job[1], free=job[2].startswith("free:")), jobs, FETCH_WORKERS
     ):
-        listed += [(hit[0], ("free:" if free else "search:") + query) for hit in hits or []]
+        listed += [(hit[0], why) for hit in hits or []]
     sources = {}
     for ident, why in listed:
         sources.setdefault(ident, []).append(why)
-    kept = dict(list(sources.items())[:limit])
+    kept = dict(list(sources.items())[: args.limit])
     if len(sources) > len(kept):
-        record_warning("CHAPTER_LIMIT", f"{len(sources) - len(kept)} found video(s) left out by --limit {limit}.")
+        record_warning("CHAPTER_LIMIT", f"{len(sources) - len(kept)} found video(s) left out by --limit {args.limit}.")
     return kept, moments
 
 
@@ -389,7 +429,7 @@ def view(project, log):
     return len(seen), len(waiting)
 
 
-SPEAKER_PROMPT = """A documentary quotes real people. For each quoted line choose up to {limit} videos in which that very person most likely says those words on camera: the original interview, speech or press conference first, then a news report with the recording. Judge by title, channel and date. Leave the list empty when no video fits. Refer to videos by number.
+SPEAKER_PROMPT = """A documentary quotes real people. For each quoted line, followed by who said it and when, choose up to {limit} videos in which that very person most likely says those words on camera: the original interview, speech or press conference first, then a news report with the recording. Judge by title, channel and date. Leave the list empty when no video fits. Refer to videos by number.
 
 Quoted lines:
 {lines}
@@ -397,7 +437,7 @@ Quoted lines:
 Videos:
 {videos}
 """
-SPEECH_PROMPT = """Below are timed subtitles of one video (second, words in the original language). For each quoted script line find the moments, at most two per line, where a speaker says what the line quotes; the script is a translation, so compare meaning, not words. Give the seconds of the first and the last subtitle line of the whole statement. Return nothing for a line that nobody says.
+SPEECH_PROMPT = """Below are timed subtitles of one video (second, words in the original language). For each quoted script line find the moments, at most two per line, where a speaker says what the line quotes; the script is a translation, so compare meaning, not words. Give the seconds of the first and the last subtitle line of the whole statement; do not repeat the words. Return nothing for a line that nobody says.
 match: "same_quote" for these very words, "same_claim" when the speaker says the same thing in other words, "related" for the same topic only.
 
 Script lines:
@@ -454,7 +494,12 @@ def quotes(beats):
     return [(b["id"], match.group(1)) for b in beats for match in QUOTE.finditer(b["text"])]
 
 
-def _speakers(lines, videos, moments, log):
+def _said(number, row):
+    who = ", ".join(note for note in (row["speaker"], row["occasion"]) if note)
+    return f"{number}. {row['words']}" + (f" | {who}" if who else "")
+
+
+def _speakers(lines, recordings, videos, moments, log):
     """{video id: [quote numbers]}: the dossier's own source first, then the model's choice by title."""
     wanted = {}
     for number, (beat, _words) in enumerate(lines):
@@ -462,9 +507,12 @@ def _speakers(lines, videos, moments, log):
             if ident in videos:
                 wanted.setdefault(videos[ident]["same_as"] or ident, []).append(number)
     order = [i for i, v in videos.items() if not v["same_as"]]
+    spoken = [_said(n, row) for n, row in enumerate(recordings, 1) if row["spoken"]]
+    if not spoken:
+        return {ident: sorted(set(numbers)) for ident, numbers in wanted.items()}
     answer = ask(
         SPEAKER_PROMPT.replace("{limit}", str(SPEAKERS_PER_QUOTE))
-        .replace("{lines}", "\n".join(f"{n}. {words}" for n, (_beat, words) in enumerate(lines, 1)))
+        .replace("{lines}", "\n".join(spoken))
         .replace(
             "{videos}",
             "\n".join(
@@ -484,26 +532,38 @@ def _speakers(lines, videos, moments, log):
 
 
 def find_statement(cues, start, end):
-    """The whole subtitle lines between two seconds the model named, or None when they are not in the transcript."""
-    inside = [cue for cue in cues if cue[1] > start - 1 and cue[0] <= end + 1]
-    if not inside or end < start or inside[-1][1] - inside[0][0] > LONGEST_STATEMENT_S:
+    """(from, to, words) of the whole subtitle lines the model named by their seconds, or None when there are none.
+
+    The model reads the start of every line, so the nearest start is the line it means. One line more
+    would put the interviewer's question on screen instead of the answer.
+    """
+    if not cues or end < start:
         return None
-    return round(inside[0][0], 2), round(inside[-1][1], 2)
+    first, last = (min(range(len(cues)), key=lambda n: abs(cues[n][0] - second)) for second in (start, end))
+    inside = cues[first : last + 1]
+    if cues[first][0] > start + NAMED_WITHIN_S or cues[last][1] < end - NAMED_WITHIN_S:
+        return None
+    if cues[first][1] < start - NAMED_WITHIN_S or inside[-1][1] - inside[0][0] > LONGEST_STATEMENT_S:
+        return None
+    return round(inside[0][0], 2), round(inside[-1][1], 2), " ".join(cue[2] for cue in inside)
 
 
-def find_speech(project, beats, moments, log):
-    """Exact seconds where the quoted people say the quoted lines, by meaning and in any language."""
-    lines = quotes(beats)
+def find_speech(project, beats, recordings, moments, log):
+    """Find the seconds where the quoted people say the quoted lines, by meaning and in any language.
+
+    Returns the ids of the beats whose words were found.
+    """
+    lines = [(row["beat"], row["words"]) for row in recordings]
     videos = catalogue(project)["videos"]
     if not lines or not videos:
-        return 0, len(lines)
+        return set()
+    # Only seconds are asked for: told to copy the words of a broadcast too, the model returns nothing at all.
     schema = obj(
         moments=array(
             obj(
                 line=INTEGER,
                 start_s={"type": "number"},
                 end_s={"type": "number"},
-                words=TEXT,
                 match=enum("same_quote", "same_claim", "related"),
             )
         )
@@ -518,18 +578,19 @@ def find_speech(project, beats, moments, log):
             while rows and size < TRANSCRIPT_CHARS:
                 size += len(rows[0])
                 part.append(rows.pop(0))
-            prompt = SPEECH_PROMPT.replace("{lines}", "\n".join(f"{n + 1}. {lines[n][1]}" for n in numbers))
+            asked = "\n".join(_said(n + 1, recordings[n]) for n in numbers)
+            prompt = SPEECH_PROMPT.replace("{lines}", asked)
             answer = ask(prompt.replace("{subtitles}", "\n".join(part)), schema, step="speech", log=log)
             for moment in answer["moments"]:
                 span = find_statement(cues, moment["start_s"], moment["end_s"])
                 if moment["line"] - 1 in numbers and span and moment["match"] != "related":
                     found.append(
                         {"beat": lines[moment["line"] - 1][0], "from": span[0], "to": span[1]}
-                        | {"says": moment["words"], "match": moment["match"]}
+                        | {"says": span[2], "match": moment["match"]}
                     )
         return found
 
-    heard = in_parallel(listen, _speakers(lines, videos, moments, log).items())
+    heard = in_parallel(listen, _speakers(lines, recordings, videos, moments, log).items())
 
     def change(data):
         for (ident, _numbers), found in heard:
@@ -540,8 +601,7 @@ def find_speech(project, beats, moments, log):
                 data["videos"][ident]["speech"] = old + found
 
     update(project, CATALOGUE, catalogue(project), change)
-    located = {s["beat"] for _job, found in heard for s in found or []}
-    return len(located), len({beat for beat, _words in lines})
+    return {s["beat"] for _job, found in heard for s in found or []}
 
 
 def _merge_cast(old, new):
@@ -558,12 +618,15 @@ def gather_command(args):
     beats = chapter_beats(project, args.chapter)
     log = folder(project) / USAGE
     before = usage_lines(log)
-    cast = find_cast(beats, dossier_conclusions(project), args.searches, log)
+    conclusions = dossier_conclusions(project)
+    cast = {} if args.quotes else find_cast(beats, conclusions, args.searches, log)
+    recordings = find_recordings(beats, conclusions, log)
     update(project, CATALOGUE, catalogue(project), lambda d: d.update(cast=_merge_cast(d["cast"], cast)))
-    sources, moments = find_sources(project, beats, cast, args.url or [], args.limit)
+    sources, moments = find_sources(args, beats, cast, recordings)
     _data, added, failed = add_videos(project, sources)
     viewed, waiting = view(project, log)
-    located, quoted = find_speech(project, beats, moments, log)
+    located = find_speech(project, beats, recordings, moments, log)
+    spoken = list(dict.fromkeys(row["beat"] for row in recordings if row["spoken"]))
     videos = catalogue(project)["videos"]
     repeats = sum(1 for v in videos.values() if v["same_as"])
     free = sum(1 for v in videos.values() if v["free"] and not v["same_as"])
@@ -571,13 +634,18 @@ def gather_command(args):
     line = (
         f"{len(videos)} video(s) in the catalogue, {len(added)} new ({hours:.1f} h): {repeats} repeat(s) set aside, "
         f"{free} under a free licence, {viewed} of {waiting} viewed now; "
-        f"{located} of {quoted} quoted beat(s) found in speech."
+        f"{len(located)} of {len(located | set(spoken))} spoken quote(s) found in speech."
     )
     return {
         "summary": {"line": line, "next": "Plan the pictures with chapter-plan."},
         "catalogue": str(folder(project) / CATALOGUE),
         "beats": len(beats),
         "not_viewable": failed,
+        "quotes_not_heard": [
+            {name: row[name] for name in ("beat", "speaker", "occasion", "queries")}
+            for row in recordings
+            if row["spoken"] and row["beat"] not in located
+        ],
         "models": usage_since(log, before),
         "shots": sum(len(v.get("shots") or []) for v in videos.values()),
     }

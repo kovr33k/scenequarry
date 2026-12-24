@@ -228,7 +228,9 @@ def _usable(fragment):
 def _quality(fragment):
     check, (start, end) = fragment["check"], fragment["stretch"]
     short = end - start < fragment["place"]["seconds"] - 0.5
-    return (check["fits"] != "yes", not check["filmed"], check["text_over"], short, fragment["rank"])
+    # The moment the quoted words are spoken comes first, even under the banner of its channel.
+    silent = "to" not in fragment["shot"]
+    return (silent, check["fits"] != "yes", not check["filmed"], check["text_over"], short, fragment["rank"])
 
 
 def _register(ledger, setup, fragment, rank):
@@ -277,8 +279,29 @@ def belongs(c, place):
     return c.get("place") == place["id"] and c.get("narration") == place["line"]
 
 
+def _to_cut(place):
+    """The planned shots that are really cut, best first: one per video."""
+    shots = {}
+    for shot in place["shots"]:
+        shots.setdefault(shot["video"], shot)
+    return list(shots.values())
+
+
+def _planned(c, place):
+    """Whether an option was cut around a shot that the plan names now, and not by an earlier plan."""
+    for shot in _to_cut(place):
+        start, end = window(shot, place["seconds"], None)
+        if shot["video"] == c["source_id"] and start <= (c["segment"].get("start_s") or 0) <= end:
+            return True
+    return False
+
+
+def _finished(items, place):
+    return any(belongs(c, place) and (c["approval"]["status"] == "approved" or _planned(c, place)) for c in items)
+
+
 def fragments_command(args):
-    """Fetch, check and register up to three fragments for every footage place that has none yet."""
+    """Fetch, check and register up to three fragments for every footage place without options from its plan."""
     from .config import settings
     from .rendering import render
     from .rules import load_rules
@@ -288,15 +311,11 @@ def fragments_command(args):
     places = [p for p in plan(project)["places"] if not args.chapter or p["chapter"] in args.chapter]
     if not places:
         raise ValueError("There is no picture plan for this: run chapter-plan first.")
-    open_places = [p for p in places if p["kind"] == "footage" and not any(belongs(c, p) for c in items)]
+    open_places = [p for p in places if p["kind"] == "footage" and not _finished(items, p)]
     videos, log = catalogue(project)["videos"], folder(project) / USAGE
     setup = {"rules": rules, "config": settings(), "videos": videos}
     before = usage_lines(log)
-    jobs = []
-    for place in open_places:
-        shots = {shot["video"]: shot for shot in reversed(place["shots"])}
-        ranked = sorted(shots.values(), key=place["shots"].index)
-        jobs += [(place, rank, shot) for rank, shot in enumerate(ranked)]
+    jobs = [(place, rank, shot) for place in open_places for rank, shot in enumerate(_to_cut(place))]
     with tempfile.TemporaryDirectory(prefix="gb-chapter-") as work:
         fragments = _collect(Path(work), videos, jobs)
         _check(fragments, videos, log)
@@ -307,6 +326,15 @@ def fragments_command(args):
                 usable = sorted((f for f in fragments if f["place"] is place and _usable(f)), key=_quality)
                 kept = [c for rank, f in enumerate(usable) if (c := _register(ledger, setup, f, rank))]
                 added += kept
+                # Options of an earlier plan that nobody decided on make room for the new ones.
+                ledger.data["items"] = [
+                    c
+                    for c in ledger.data["items"]
+                    if not belongs(c, place)
+                    or c in kept
+                    or c["approval"]["status"] != "pending"
+                    or c["state"] == "rejected"
+                ]
                 if not kept:
                     empty.append(place["id"])
             ledger.save_many("chapter-fragments", added)

@@ -197,6 +197,34 @@ class FragmentCommandTests(unittest.TestCase):
         self.assertEqual("rejected", states[before[0]][0])
         self.assertEqual(("awaiting_approval", "Otra frase"), states[before[1]])
 
+    def test_a_line_planned_again_gets_the_new_shots_unless_one_was_approved(self):
+        self.run_command()
+        line = plan(self.project)["places"][0]["line"]
+        later = [{"video": ONE, "t": 500.0, "kind": "person_speaking", "to": 508.0}]
+        # The old moment is only an alternative now, and one video gives one option.
+        later.append({"video": ONE, "t": 15.0, "kind": "place"})
+        save_catalogue(self.project, video(ONE, "Plant tour", length_s=900), video(TWO, "Plant report"))
+        save_plan(self.project, place("intro-1", line=line, shots=later))
+        self.assertIn("1 place(s)", self.run_command()["summary"]["line"])
+        self.assertEqual([(ONE, 500.0)], [(c["source_id"], c["segment"]["start_s"]) for c in self.candidates()])
+        # The spoken words come first, even under a banner.
+        save_plan(
+            self.project, place("intro-1", line="Dijo", shots=[{"video": TWO, "t": 15.0, "kind": "place"}, *later])
+        )
+        self.verdicts["Plant tour"] = {"text_over": True, "fits": "weak"}
+        self.run_command()
+        best = min(self.candidates(), key=lambda c: c["place_rank"])
+        self.assertEqual(ONE, best["source_id"])
+        save_plan(self.project, place("intro-1", line="Dijo", shots=later))
+        self.assertIn("0 place(s)", self.run_command()["summary"]["line"])
+
+        ledger = Ledger(self.project)
+        ledger.data["items"][0]["approval"]["status"] = "approved"
+        ledger.save("test")
+        said = ledger.data["items"][0]["narration"]
+        save_plan(self.project, place("intro-1", line=said, shots=[{"video": THREE, "t": 15.0, "kind": "place"}]))
+        self.assertIn("0 place(s)", self.run_command()["summary"]["line"])
+
     def test_one_video_that_cannot_be_fetched_does_not_stop_the_rest(self):
         self.run_command(broken=(TWO,))
         self.assertEqual([ONE], [c["source_id"] for c in self.candidates()])

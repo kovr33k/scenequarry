@@ -28,7 +28,7 @@ class PlanTests(unittest.TestCase):
         save_catalogue(self.project, *self.videos)
         self.beats = chapter_beats(self.project, ["ch-1"])
         self.args = Namespace(
-            project=self.project, chapter=["ch-1"], file=None, replace=False, model="planner", effort="high"
+            project=self.project, chapter=["ch-1"], file=None, replace=False, beat=None, model="planner", effort="high"
         )
         self.good = {
             "beats": [
@@ -140,6 +140,23 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(
             ["intro-1", "intro-2", "speech-1", "later-1"], [p["id"] for p in planning.plan(self.project)["places"]]
         )
+
+    def test_one_line_can_be_planned_again_without_touching_the_others(self):
+        self.args.file = str(Path(self.project) / "plan.json")
+        Path(self.args.file).write_text(json.dumps(self.good), encoding="utf-8")
+        planning.plan_command(self.args)
+        again = {"beats": [{"beat": "speech", "shots": [shot("graphics", "Dijo")]}]}
+        Path(self.args.file).write_text(json.dumps(again), encoding="utf-8")
+        self.args.beat, self.args.replace = ["speech"], True
+        planning.plan_command(self.args)
+        places = planning.plan(self.project)["places"]
+        self.assertEqual(
+            [("intro-1", "footage"), ("intro-2", "graphics"), ("speech-1", "graphics")],
+            [(p["id"], p["kind"]) for p in places],
+        )
+        self.args.beat = ["later"]
+        with self.assertRaisesRegex(ValueError, "No such beat"):
+            planning.plan_command(self.args)
 
     def test_a_gap_is_searched_viewed_and_filled_only_by_the_very_thing(self):
         self.good["beats"][0]["shots"][0] = shot("gap", "El director", queries=["director vienna", "director speech"])

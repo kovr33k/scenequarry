@@ -51,7 +51,7 @@ Give every beat a `route` — `footage`, `graphics` or `footage+graphics` — an
 
 **Imported scenario with chapters: work one chapter at a time**, in this order, each with `--chapter <ID> --project <project>`:
 
-1. `chapter-gather` finds and views everything the chapter could show, the dossier's videos first.
+1. `chapter-gather` finds and views everything the chapter could show, the dossier's videos first. Look for every quote in `quotes_not_heard` yourself, then add the recording with `--quotes --url <link>`.
 2. `chapter-plan` gives every line footage, a graphic or a named gap, and searches only for the gaps. Tell the person which gaps stay open.
 3. `chapter-fragments` checks the real seconds and prepares up to three options per place.
 4. `chapter-graphics` prepares the planned scenes (once before it: `graphics-style --confirm-fps <editing fps>`, with `--pack <folder>` for the person's own style); `--author N` has a model write N of them. Ask before spending on more than the person agreed to.

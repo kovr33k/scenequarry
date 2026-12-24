@@ -342,13 +342,17 @@ def plan_command(args):
     """Plan every asked chapter from the catalogue, then search only for what the plan lacks."""
     project = args.project
     beats = chapter_beats(project, args.chapter)
+    unknown = [b for b in args.beat or [] if b not in {beat["id"] for beat in beats}]
+    if unknown:
+        raise ValueError(f"No such beat in the asked chapters: {', '.join(unknown)}.")
+    beats = [beat for beat in beats if not args.beat or beat["id"] in args.beat]
     videos = catalogue(project)["videos"]
     if not videos:
         raise ValueError("The catalogue is empty: run chapter-gather first.")
     asked = {beat["id"] for beat in beats}
     old = plan(project)["places"]
     if any(p["beat"] in asked for p in old) and not args.replace:
-        raise ValueError("These chapters already have a plan. Add --replace to plan them again.")
+        raise ValueError("These lines already have a plan. Add --replace to plan them again.")
     log = folder(project) / USAGE
     before = usage_lines(log)
     used = _used_shots(p for p in old if p["beat"] not in asked)

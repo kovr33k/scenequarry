@@ -518,6 +518,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             p.add_argument("--url", action="append", help="YouTube link to add to the catalogue; repeat for several")
             p.add_argument("--searches", type=int, default=40, help="Most YouTube queries to run (default 40)")
             p.add_argument("--limit", type=int, default=200, help="Most videos to view in one run (default 200)")
+            p.add_argument("--quotes", action="store_true", help="Only look for the recordings of the quoted lines")
         if name == "chapter-draft":
             p.add_argument("--no-watch", action="store_true", help="Only the checks made by code, without a model")
             p.add_argument("--model", default="gemini-4-neon-high", help="Antigravity model that watches the draft")
@@ -533,7 +534,8 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             p.add_argument("--fallback", default="claude-sonnet-5-6", help="Model for a scene the first one failed")
         if name == "chapter-plan":
             p.add_argument("--file", help="Use this plan instead of asking the planning model")
-            p.add_argument("--replace", action="store_true", help="Plan again chapters that already have a plan")
+            p.add_argument("--replace", action="store_true", help="Plan again lines that already have a plan")
+            p.add_argument("--beat", action="append", metavar="ID", help="Plan only this line; repeat for several")
             p.add_argument("--model", default=PLANNER, help="Codex model that plans (default %(default)s)")
             p.add_argument("--effort", choices=EFFORTS, default="high", help="Its reasoning effort (default high)")
         if name == "dossier-videos":
