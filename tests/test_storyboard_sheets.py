@@ -55,6 +55,18 @@ class StoryboardTests(unittest.TestCase):
         self.assertEqual(1 / 20, found["speech", "film"])
 
     @skip_unless_ffmpeg
+    def test_every_picture_carries_its_own_number(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plain = Path(temp) / "plain.jpg"
+            source = "color=black:size=320x180:duration=1:rate=1"
+            command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-frames:v", "1", str(plain)]
+            subprocess.run(command, check=True)
+            first, second = sheets.label_pictures([plain, plain], temp)
+            size = probe(second)
+            self.assertEqual((320, 224), (size["width"], size["height"]))
+            self.assertNotEqual(first.read_bytes(), second.read_bytes())
+
+    @skip_unless_ffmpeg
     def test_odd_sized_sheets_become_one_numbered_picture(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

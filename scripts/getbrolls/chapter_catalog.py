@@ -273,7 +273,7 @@ def mark_repeats(videos, hashes):
             video["same_as"] = videos[video["same_as"]]["same_as"]
 
 
-VIEW_PROMPT = """You look for footage for a documentary. Each attached picture is an overview of ONE whole video: evenly spaced frames in order, each with its number in the corner. Judge the pictures in order (picture 1..{count}).
+VIEW_PROMPT = """You look for footage for a documentary. Each attached picture is an overview of ONE whole video: evenly spaced frames in order, each with its number in the corner. The band above each picture carries its number, 1..{count}: read it there and give it as "picture". Judge the pictures in order.
 NEEDS lists the pictures the documentary wants: what must be seen, what would be wrong although it looks alike, and the stand-in that is accepted when the picture itself cannot be found. TITLES names each video, its channel, the day it was uploaded and the needs it was found for. Recordings are often uploaded long after the event, so only an upload before the event rules a video out.
 For each picture give:
 - source: who published it. "official" for a government, army, company or international body showing its own footage; "agency" for a news agency; "broadcaster" for a TV channel or newspaper; "creator" for anyone else.
@@ -398,8 +398,11 @@ def view(project, places, log):
             needs = "needs " + ", ".join(map(str, numbers)) if numbers else "no need yet"
             prompt += f"Picture {n}: {video['title']} | {video['channel']} | {video['date']} | {needs}\n"
         images = [_overview_path(project, ident) for ident in batch]
+        with tempfile.TemporaryDirectory(prefix="gb-view-") as work:
+            labelled = storyboard_sheets.label_pictures(images, work)
+            answer = ask(prompt, VIEW_SCHEMA, step="view", images=labelled, log=log)
         seen = {}
-        for picture in ask(prompt, VIEW_SCHEMA, step="view", images=images, log=log)["pictures"]:
+        for picture in answer["pictures"]:
             if 1 <= picture["picture"] <= len(batch):
                 ident = batch[picture["picture"] - 1]
                 shots = _seen_shots(picture, videos[ident]["cells"], asked, by_need)

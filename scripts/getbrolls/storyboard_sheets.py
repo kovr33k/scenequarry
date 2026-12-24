@@ -101,6 +101,23 @@ def tile(inputs, chains, target, cells, columns=COLUMNS):
     run(["ffmpeg", "-v", "error", "-y", *arguments, *picture], op="overview")
 
 
+def label_pictures(pictures, folder):
+    """Copies with "PICTURE 1", "PICTURE 2"... printed on a band above each picture, in this order.
+
+    A model that is shown several pictures loses count of them and describes a neighbour; it can read a label.
+    """
+    font, out = find_font(), []
+    for number, path in enumerate(pictures, 1):
+        target = Path(folder) / f"picture-{number}.jpg"
+        band = (
+            f"pad=iw:ih+44:0:44:color=yellow,drawtext=fontfile='{_filter_path(font)}':text='PICTURE {number}':"
+            "x=8:y=6:fontsize=34:fontcolor=black"
+        )
+        run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-vf", band, "-q:v", "3", str(target)], op="label")
+        out.append(target)
+    return out
+
+
 def build(info, target):
     """Write the overview to `target`; return {cells: [seconds], hashes: [int]} or raise ProviderError."""
     board = pick(info)

@@ -98,6 +98,7 @@ class GatherTests(unittest.TestCase):
         cues = [{"start_s": 30.0, "end_s": 34.0, "text": "no bomb"}]
         with (
             patch.object(catalog, "ask", side_effect=self.ask),
+            patch.object(catalog.storyboard_sheets, "label_pictures", side_effect=lambda paths, _work: paths),
             patch.object(catalog, "look_up", side_effect=self.look_up) as looked,
             patch.object(catalog, "youtube_hits", side_effect=self.hits),
             patch.object(

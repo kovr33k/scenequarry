@@ -130,7 +130,7 @@ def stretch(cuts, start, end):
     return (round(-minus_start, 2), round(stop, 2)) if length >= SHORTEST_STRETCH_S else None
 
 
-CHECK_PROMPT = """Each attached picture shows ONE short fragment of a video as {cells} frames in order, each with its number in the corner. Pictures are numbered 1..{count} in order. Check whether the fragment really shows what its NEED names, for the narration line given.
+CHECK_PROMPT = """Each attached picture shows ONE short fragment of a video as {cells} frames in order, each with its number in the corner. The band above each picture carries its number, 1..{count}: read it there and give it as "picture". Check whether the fragment really shows what its NEED names, for the narration line given.
 - fits: "yes", "weak" (related, not quite it) or "no". Judge only what is visible, together with the video title. What is named after NOT is "no".
 - first, last: numbers of the first and last frame of the best continuous stretch that shows it, without a change to another shot; 0 and 0 when nothing fits.
 - text_over: true when a caption, banner or title covers part of the picture in that stretch. Ignore channel logos.
@@ -206,7 +206,9 @@ def _check(fragments, videos, log):
             f"title: {videos[f['shot']['video']]['title']}"
             for n, f in enumerate(batch, 1)
         )
-        return ask(prompt, CHECK_SCHEMA, step="check", images=[f["sheet"] for f in batch], log=log)
+        with tempfile.TemporaryDirectory(prefix="gb-check-") as work:
+            pictures = storyboard_sheets.label_pictures([f["sheet"] for f in batch], work)
+            return ask(prompt, CHECK_SCHEMA, step="check", images=pictures, log=log)
 
     batches = [fragments[i : i + PICTURES_PER_LOOK] for i in range(0, len(fragments), PICTURES_PER_LOOK)]
     for batch, answer in in_parallel(look, batches):
