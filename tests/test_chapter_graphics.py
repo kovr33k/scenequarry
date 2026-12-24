@@ -97,7 +97,9 @@ class GraphicsTests(unittest.TestCase):
             place("intro-3", "graphics", line=SECOND, start_s=2.0, seconds=4.4, card=number),
             place("speech-1", "graphics", line=SPEECH, seconds=3.6, card=quote),
         )
-        self.args = Namespace(project=self.project, chapter=["ch-1"], author=0, model="first", fallback="second")
+        self.args = Namespace(
+            project=self.project, chapter=["ch-1"], author=0, workers=2, model="first", fallback="second"
+        )
         self.rendered = []
 
     def render(self, ledger, args):

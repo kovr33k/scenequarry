@@ -19,8 +19,9 @@ from test_graphics_style import pack_fixture
 
 from getbrolls import graphics_agent
 from getbrolls.cli import parse_args
-from getbrolls.graphics_author import author_command, validate_jsx
+from getbrolls.graphics_author import author_command, validate_jsx, written_ahead
 from getbrolls.ledger import Ledger
+from getbrolls.runtime import project_lock
 
 JSX = """import {useCurrentFrame,useVideoConfig} from 'remotion';
 import {scaleLinear} from 'd3';
@@ -100,6 +101,41 @@ class AuthorTests(unittest.TestCase):
 
     def state(self):
         return Ledger(self.project, recover=False).data["graphics"]
+
+    def ahead(self, change=lambda written: None):
+        """Author one scene the way chapter-graphics does: the model works before the lock is taken."""
+        original = self.fake
+
+        def fake(work, argv, timeout):
+            with project_lock(self.project, timeout=1):  # fails when the command itself holds the project
+                return original(work, argv, timeout)
+
+        flags = ["--project", self.project, "--occurrence", "scene-01"]
+        args = parse_args(["graphics-author", *flags, "--material-use", json.dumps(self.permission)])
+        with (
+            patch.object(graphics_agent, "_call", fake),
+            written_ahead(self.project, args),
+            project_lock(self.project, timeout=1),
+        ):
+            change(args.written)
+            return author_command(Ledger(self.project), args)
+
+    @patch("getbrolls.graphics_author.validate_jsx", return_value=None)
+    def test_a_scene_is_written_while_the_project_is_free_and_bound_under_its_lock(self, _parser):
+        self.response = {"conversation_id": "synthetic-1"}
+        run = self.ahead()["run"]
+        self.assertEqual(("success", "synthetic-1"), (run["status"], run["conversation_id"]))
+        self.assertEqual(run["source_ref"], self.state()["occurrences"]["scene-01"]["scene_content"]["source_ref"])
+        self.assertEqual([], list((Path(self.project) / "brolls" / "graphics-data" / "written").iterdir()))
+
+    @patch("getbrolls.graphics_author.validate_jsx", return_value=None)
+    def test_a_scene_assigned_anew_or_not_written_leaves_a_failed_run(self, _parser):
+        with self.assertRaisesRegex(ValueError, "Scene authoring failed"):
+            self.ahead(lambda written: written.update(assignment_sha256="0" * 64))
+        self.response = subprocess.TimeoutExpired("agent", 5)
+        with self.assertRaisesRegex(ValueError, "Scene authoring failed"):
+            self.ahead()
+        self.assertEqual(["failed", "timeout"], [run["status"] for run in self.state()["author_runs"]])
 
     def test_interruption_timeout_and_malformed_response(self):
         for exc, status in (

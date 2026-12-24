@@ -532,6 +532,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             )
             p.add_argument("--model", default="gemini-4-neon-high", help="Model that writes them (default %(default)s)")
             p.add_argument("--fallback", default="claude-sonnet-5-6", help="Model for a scene the first one failed")
+            p.add_argument("--workers", type=int, default=3, help="Scenes written at the same time (default 3)")
         if name in ("chapter-wanted", "chapter-gather", "chapter-plan"):
             p.add_argument("--beat", action="append", metavar="ID", help="Only this line; repeat for several")
         if name in ("chapter-wanted", "chapter-plan"):

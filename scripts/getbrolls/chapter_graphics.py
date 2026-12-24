@@ -12,12 +12,13 @@ import shutil
 import time
 import uuid
 from argparse import Namespace
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 from . import graphics
 from .chapter_plan import PLAN, plan
 from .chapter_script import chapter_beats, dossier_conclusions, publishers
+from .codex_agent import in_parallel
 from .ledger import Ledger, atomic_write
 from .runtime import command_lock_wait, project_lock, record_warning
 
@@ -239,23 +240,24 @@ def _scene_lock(project):
 
 
 def _author(project, ident, model, repair):
-    """One model writes the scene and code renders it, with the project locked only for this scene."""
-    from .graphics_author import author_command
+    """One model writes the scene with the project free; it is locked while code checks, binds and renders.
 
-    with _scene_lock(project):
+    A repair continues the conversation of a saved scene and stays under the lock.
+    """
+    from .graphics_author import author_command, written_ahead
+
+    args = Namespace(
+        occurrence=ident,
+        request=None,
+        model=model,
+        agent_command=None,
+        timeout=540,
+        repair=repair,
+        material_use=json.dumps(OWN_CODE),
+    )
+    with nullcontext() if repair else written_ahead(project, args), _scene_lock(project):
         ledger = Ledger(project)
-        author_command(
-            ledger,
-            Namespace(
-                occurrence=ident,
-                request=None,
-                model=model,
-                agent_command=None,
-                timeout=540,
-                repair=repair,
-                material_use=json.dumps(OWN_CODE),
-            ),
-        )
+        author_command(ledger, args)
         graphics.render_command(ledger, Namespace(occurrence=ident, repair=repair))
 
 
@@ -355,8 +357,8 @@ def graphics_command(args):
         except (ValueError, RuntimeError, OSError) as exc:
             record_warning("SCENE_FAILED", f"{ident}: {exc}")
             failed.append(ident)
-    for ident in _waiting(project, custom)[: args.author]:
-        model = make_scene(project, ident, [args.model, args.fallback])
+    models, chosen = [args.model, args.fallback], _waiting(project, custom)[: args.author]
+    for ident, model in in_parallel(lambda ident: make_scene(project, ident, models), chosen, args.workers):
         if model:
             authored[ident] = model
         else:

@@ -383,7 +383,7 @@ For wanted speech, the likeliest videos are searched for the words: in subtitles
 
 ### Graphics of the plan
 
-`chapter-graphics` joins neighbouring graphics of a beat into scenes of up to 14 s, times them on the voice and attaches the script's claims with their wording and publishers from the dossier. A place that needs one number, date or quoted sentence is filled from a template in `scripts/graphics/cards/` and rendered; neighbours that are all such cards stay apart, because then none of them needs an author. The others wait: `--author N` has `--model` write up to N of them, with one repair and then the `--fallback` model. Set the look and the editing frame rate once before the first run: `graphics-style --confirm-fps 30 --pack <folder>`, see [private style packs](#private-style-packs-and-external-authoring).
+`chapter-graphics` joins neighbouring graphics of a beat into scenes of up to 14 s, times them on the voice and attaches the script's claims with their wording and publishers from the dossier. A place that needs one number, date or quoted sentence is filled from a template in `scripts/graphics/cards/` and rendered; neighbours that are all such cards stay apart, because then none of them needs an author. The others wait: `--author N` has `--model` write up to N of them, with one repair and then the `--fallback` model. Up to `--workers` scenes (default 3) are written at the same time; the project is locked only while a scene is checked, bound and rendered. Set the look and the editing frame rate once before the first run: `graphics-style --confirm-fps 30 --pack <folder>`, see [private style packs](#private-style-packs-and-external-authoring).
 
 ### Watch the chapter
 

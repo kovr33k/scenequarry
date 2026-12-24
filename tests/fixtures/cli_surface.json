@@ -637,6 +637,18 @@
             "--fallback"
           ],
           "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": 3,
+          "dest": "workers",
+          "help": "Scenes written at the same time (default 3)",
+          "nargs": null,
+          "option_strings": [
+            "--workers"
+          ],
+          "required": false
         }
       ]
     },
