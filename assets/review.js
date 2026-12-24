@@ -61,7 +61,9 @@
       updatedAt: typeof prior?.updatedAt === "string" ? prior.updatedAt : undefined,
     };
   }
-  // One primary clip per beat; the beat cards show which one.
+  // One primary clip per beat, or per place when the beat has a picture plan.
+  const sameSlot = (a, b) => (a.place || b.place ? a.place === b.place : a.shot === b.shot);
+  // The beat cards show which one.
   function paintPrimaryTags() {
     document.querySelectorAll(".beat-pick[data-index]").forEach((card) => {
       const item = items[Number(card.dataset.index)];
@@ -426,7 +428,23 @@
     paintGallery();
     paintPlayer();
     paintGraphics();
+    window.GETBROLLS_CHOICE?.changed?.();
   }
+  // The chapter player keeps one choice per place; it is the same approval as in the review panel.
+  window.GETBROLLS_CHOICE = {
+    isChosen: (index) => decisions[items[index]?.id]?.primary === true,
+    choose(index) {
+      const item = items[index], undo = decisions[item.id].primary === true;
+      for (const other of items) {
+        const d = decisions[other.id];
+        if (other.id === item.id ? undo : sameSlot(other, item) && d.primary)
+          Object.assign(d, { state: "pending", primary: false, updatedAt: new Date().toISOString() });
+      }
+      if (!undo) Object.assign(decisions[item.id], { state: "approved", primary: true, updatedAt: new Date().toISOString() });
+      paintPrimaryTags();
+      persist();
+    },
+  };
   function paintPlayer() {
     if (!items.length || !viewer) return;
     const box = viewer.querySelector(".presenter .image-box");
@@ -538,7 +556,7 @@
         d.primary = primary.checked;
         if (d.primary)
           for (const other of items)
-            if (other.id !== item.id && other.shot === item.shot && decisions[other.id]?.primary) {
+            if (other.id !== item.id && sameSlot(other, item) && decisions[other.id]?.primary) {
               decisions[other.id].primary = false;
               decisions[other.id].updatedAt = new Date().toISOString();
             }

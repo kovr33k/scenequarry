@@ -4,10 +4,13 @@ import hashlib
 import json
 import os
 import tempfile
+import time
 import uuid
 from pathlib import Path
 
 from .models import id_stem, now
+
+REPLACE_WAITS_S = (0.05, 0.2, 0.5, 1.0, 2.0)
 
 
 def digest(path):
@@ -27,9 +30,20 @@ def atomic_write(path, text, *, newline=None):
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        temp.replace(path)
+        _replace(temp, path)
     finally:
         temp.unlink(missing_ok=True)
+
+
+def _replace(temp, path):
+    """Windows refuses to replace a file while another process reads it, so a short wait is worth it."""
+    for wait in REPLACE_WAITS_S:
+        try:
+            temp.replace(path)
+            return
+        except PermissionError:
+            time.sleep(wait)
+    temp.replace(path)
 
 
 def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator with one check per manifest field

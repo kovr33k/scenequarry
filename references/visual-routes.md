@@ -2,11 +2,13 @@
 type: reference
 status: current
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-23
 tags: [scenequarry, visual-routes, brief, dossier, graphics]
 ---
 
 # Visual routes — footage or graphics, per beat
+
+An imported scenario with chapters gets its pictures from the [chapter picture plan](../docs/GUIDE.md#chapter-picture-plan), which decides per stretch of narration; routes there are only a first idea.
 
 Read this before you set `route` on a BRIEF beat: after `import-beats`, while writing a brief by hand, or when a footage search ends short. Every beat carries one route and a one-line `route_reason`. The route is a proposal: collection never stops to wait for it, and the author can override any beat.
 

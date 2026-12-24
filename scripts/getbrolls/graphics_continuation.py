@@ -39,6 +39,30 @@ def handoff_command(ledger, args):  # noqa: C901 - one snapshot boundary checks 
             reviewed = graphics["versions"][request["reviewed_version"]]
             if request["content_sha256"] != g.graphics_content_sha256(reviewed):
                 raise ValueError("Reviewed version content changed; preserve the stale request.")
+    packet = scene_packet(ledger, occurrence, request, context)
+    ref = "graphics-data/handoff-" + occurrence["occurrence_id"] + "-" + uuid.uuid4().hex + ".json"
+    path = g._confine_planned(ledger.root, ledger.root / ref)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(packet, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        stream.write("\n")
+    checkpoint = {
+        "stage": "authoring",
+        "at": now(),
+        "outcome": "Scene context packet saved; host delegation remains external.",
+        "assignment_sha256": assignment_signature(occurrence),
+        "files": {ref: digest(path)},
+    }
+    occurrence.setdefault("work", {"checkpoints": [], "repairs": []})["checkpoints"].append(checkpoint)
+    ledger.save("graphics-handoff")
+    return {"occurrence": occurrence["occurrence_id"], "packet_ref": ref, "sha256": digest(path), "agents_launched": 0}
+
+
+def scene_packet(ledger, occurrence, request=None, context=None):
+    """Everything an author needs for one scene, copied from the ledger; writes nothing."""
+    from . import graphics as g
+
+    graphics = ledger.data["graphics"]
     refs = g._assignment_input_refs(occurrence)
     pairs = g._confine_refs(ledger.root, refs, g.INPUT_PREFIXES)
     versions = {
@@ -77,22 +101,7 @@ def handoff_command(ledger, args):  # noqa: C901 - one snapshot boundary checks 
             if group["source_occurrence_id"] == occurrence["occurrence_id"]
             or any(t["occurrence_id"] == occurrence["occurrence_id"] for t in group["targets"])
         ]
-    ref = "graphics-data/handoff-" + occurrence["occurrence_id"] + "-" + uuid.uuid4().hex + ".json"
-    path = g._confine_planned(ledger.root, ledger.root / ref)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("x", encoding="utf-8") as stream:
-        json.dump(packet, stream, ensure_ascii=False, indent=2, allow_nan=False)
-        stream.write("\n")
-    checkpoint = {
-        "stage": "authoring",
-        "at": now(),
-        "outcome": "Scene context packet saved; host delegation remains external.",
-        "assignment_sha256": assignment_signature(occurrence),
-        "files": {ref: digest(path)},
-    }
-    occurrence.setdefault("work", {"checkpoints": [], "repairs": []})["checkpoints"].append(checkpoint)
-    ledger.save("graphics-handoff")
-    return {"occurrence": occurrence["occurrence_id"], "packet_ref": ref, "sha256": digest(path), "agents_launched": 0}
+    return packet
 
 
 def _validate_checkpoint(checkpoint):

@@ -328,6 +328,568 @@
         }
       ]
     },
+    "chapter-draft": {
+      "help": "Play the chapter through as a small draft, then report holes, repeats and weak places",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "chapter",
+          "help": "Chapter id from BRIEF.md; repeat for several. Default: every chapter",
+          "nargs": null,
+          "option_strings": [
+            "--chapter"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "no_watch",
+          "help": "Only the checks made by code, without a model",
+          "nargs": 0,
+          "option_strings": [
+            "--no-watch"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": "gemini-4-neon-high",
+          "dest": "model",
+          "help": "Antigravity model that watches the draft",
+          "nargs": null,
+          "option_strings": [
+            "--model"
+          ],
+          "required": false
+        }
+      ]
+    },
+    "chapter-fragments": {
+      "help": "Fetch small copies of the planned shots, check them and offer up to three per place",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "chapter",
+          "help": "Chapter id from BRIEF.md; repeat for several. Default: every chapter",
+          "nargs": null,
+          "option_strings": [
+            "--chapter"
+          ],
+          "required": false
+        }
+      ]
+    },
+    "chapter-gather": {
+      "help": "Search and view footage for every wanted picture, and find the seconds of wanted speech",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "chapter",
+          "help": "Chapter id from BRIEF.md; repeat for several. Default: every chapter",
+          "nargs": null,
+          "option_strings": [
+            "--chapter"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "url",
+          "help": "YouTube link to add to the catalogue; repeat for several",
+          "nargs": null,
+          "option_strings": [
+            "--url"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": 600,
+          "dest": "limit",
+          "help": "Most videos to view in one run (default 600)",
+          "nargs": null,
+          "option_strings": [
+            "--limit"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "beat",
+          "help": "Only this line; repeat for several",
+          "nargs": null,
+          "option_strings": [
+            "--beat"
+          ],
+          "required": false
+        }
+      ]
+    },
+    "chapter-graphics": {
+      "help": "Turn the planned graphics of a chapter into assigned scenes with their facts",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "chapter",
+          "help": "Chapter id from BRIEF.md; repeat for several. Default: every chapter",
+          "nargs": null,
+          "option_strings": [
+            "--chapter"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": 0,
+          "dest": "author",
+          "help": "Have a model write up to N waiting scenes (default 0)",
+          "nargs": null,
+          "option_strings": [
+            "--author"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": "gemini-4-neon-high",
+          "dest": "model",
+          "help": "Model that writes them (default %(default)s)",
+          "nargs": null,
+          "option_strings": [
+            "--model"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": "claude-sonnet-5-6",
+          "dest": "fallback",
+          "help": "Model for a scene the first one failed",
+          "nargs": null,
+          "option_strings": [
+            "--fallback"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": 3,
+          "dest": "workers",
+          "help": "Scenes written at the same time (default 3)",
+          "nargs": null,
+          "option_strings": [
+            "--workers"
+          ],
+          "required": false
+        }
+      ]
+    },
+    "chapter-plan": {
+      "help": "Choose the found footage for every wanted picture, and search again for the missing ones",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "chapter",
+          "help": "Chapter id from BRIEF.md; repeat for several. Default: every chapter",
+          "nargs": null,
+          "option_strings": [
+            "--chapter"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "beat",
+          "help": "Only this line; repeat for several",
+          "nargs": null,
+          "option_strings": [
+            "--beat"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "file",
+          "help": "Use this answer instead of asking the planning model",
+          "nargs": null,
+          "option_strings": [
+            "--file"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "replace",
+          "help": "Decide again lines that were already decided",
+          "nargs": 0,
+          "option_strings": [
+            "--replace"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": "gpt-6.3-astra",
+          "dest": "model",
+          "help": "Codex model that decides (default %(default)s)",
+          "nargs": null,
+          "option_strings": [
+            "--model"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": [
+            "high",
+            "low",
+            "medium",
+            "xhigh"
+          ],
+          "default": "high",
+          "dest": "effort",
+          "help": "Its reasoning effort (default high)",
+          "nargs": null,
+          "option_strings": [
+            "--effort"
+          ],
+          "required": false
+        }
+      ]
+    },
+    "chapter-wanted": {
+      "help": "Decide what the viewer should see on every line of a chapter, before anything is searched",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "chapter",
+          "help": "Chapter id from BRIEF.md; repeat for several. Default: every chapter",
+          "nargs": null,
+          "option_strings": [
+            "--chapter"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "beat",
+          "help": "Only this line; repeat for several",
+          "nargs": null,
+          "option_strings": [
+            "--beat"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "file",
+          "help": "Use this answer instead of asking the planning model",
+          "nargs": null,
+          "option_strings": [
+            "--file"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "replace",
+          "help": "Decide again lines that were already decided",
+          "nargs": 0,
+          "option_strings": [
+            "--replace"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": "gpt-6.3-astra",
+          "dest": "model",
+          "help": "Codex model that decides (default %(default)s)",
+          "nargs": null,
+          "option_strings": [
+            "--model"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": [
+            "high",
+            "low",
+            "medium",
+            "xhigh"
+          ],
+          "default": "high",
+          "dest": "effort",
+          "help": "Its reasoning effort (default high)",
+          "nargs": null,
+          "option_strings": [
+            "--effort"
+          ],
+          "required": false
+        }
+      ]
+    },
     "deliver": {
       "help": "Organize collected clips and approved graphics in entrega/",
       "options": [

@@ -2,7 +2,7 @@
 type: reference
 status: current
 created: 2026-09-17
-updated: 2026-12-10
+updated: 2026-12-23
 tags: [scenequarry, brief, interview, onboarding]
 ---
 
@@ -54,7 +54,7 @@ A default is not an invention: it stays visible in the file and in your reply, a
 4. Collect beat by beat with `brief --beat ID --project ...`: it hands you ready `search`, `resolve --shot <id>` and `preview --narration` commands. Every candidate of a beat enters with `--shot <beat.id>` — that field links the beat to the candidate.
 5. Close with the usual human decision: Storyboard (`review` + `import-review --by NAME`) or an explicit chat statement (`approve --candidate ID --by NAME --channel chat --statement "exact words"`). Never infer approval from silence.
 
-## Checkpoints — the three stops with the person
+## Checkpoints — the two stops with the person
 
 Each checkpoint fits in a few lines and ends with a closed question. Do not repeat a checkpoint that already has an answer.
 
@@ -65,12 +65,7 @@ Each checkpoint fits in a few lines and ends with a closed question. Do not repe
 - What came from defaults and who signs the responsibility.
 - "Shall I lock it?" — and wait. A correction here is cheap; after downloading, it is not.
 
-### C2 — after the shortlist, before downloading
-
-- 5 to 8 candidates, one per line: title, channel/creator, duration.
-- The window `inspect` pointed to and the subtitle or chapter that justifies it.
-- Say what you have not checked yet; never describe a frame you did not see.
-- "Go ahead with these?" — the person picks, drops, or asks for another source.
+Between C1 and C3 there is no stop. A shortlist needs no confirmation, because looking at it fetches small working copies only: go on to `inspect` and `preview`, say what you have not checked yet, and never describe a frame you did not see.
 
 ### C3 — after the previews, instead of the board
 

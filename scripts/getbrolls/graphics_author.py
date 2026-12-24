@@ -7,14 +7,15 @@ import shutil
 import subprocess
 import tempfile
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
 from . import graphics as g
 from . import graphics_agent, graphics_style
-from .graphics_continuation import assignment_signature, check_repair, handoff_command
+from .graphics_continuation import assignment_signature, check_repair, handoff_command, scene_packet
 from .graphics_scenes import apply_content, normalize_scene, scene_readiness
-from .ledger import digest
+from .ledger import Ledger, digest
 from .models import now
 
 MAX_TIMEOUT = 3600
@@ -204,6 +205,45 @@ def _execute(folder, packet, args, run, diagnostics):
             raise ValueError("Expected only AuthorScene.jsx and content.json with unchanged inputs.")
 
 
+@contextmanager
+def written_ahead(project, args):
+    """Have the model write a new scene without the project lock: other scenes can be written at the same time.
+
+    Puts the result into `args.written`; `author_command` then only checks and binds it under the lock. A failure
+    travels the same way, so that it is recorded as a run like any other.
+    """
+    ledger = Ledger(project, recover=False)
+    _graphics, occ = g._require_occurrence(ledger, args.occurrence)
+    packet, fields = scene_packet(ledger, occ), ("conversation_id", "exit_code", "tokens_in", "tokens_out")
+    run = dict.fromkeys((*fields, "duration_ms", "quota_before", "quota_after"))
+    folder = graphics_style.safe(ledger.root / "graphics-data" / "written" / uuid.uuid4().hex)
+    folder.mkdir(parents=True)
+    args.resume, args.written = None, None
+    written = {"folder": folder, "run": run, "diagnostics": {}, "error": None}
+    written["assignment_sha256"] = packet["assignment_sha256"]
+    try:
+        try:
+            _execute(folder, packet, args, run, written["diagnostics"])
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+            written["error"] = exc
+        args.written = written
+        yield
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _take_written(folder, packet, args, run, diagnostics):
+    """Use the scene the model wrote before the lock, unless its assignment changed meanwhile."""
+    written, args.written = args.written, None
+    run.update(written["run"])
+    diagnostics.update(written["diagnostics"])
+    _collect(written["folder"], folder)
+    if written["error"]:
+        raise written["error"]
+    if written["assignment_sha256"] != packet["assignment_sha256"]:
+        raise OSError("The scene was assigned anew while the model was writing it; run again.")
+
+
 def _permission(args):
     permission = g._parse_material_use_args([args.material_use])[0]
     if (
@@ -359,7 +399,8 @@ def _attempt(ledger, args, packet, packet_sha256):
         "diagnostics_ref": (folder / "diagnostics.json").relative_to(ledger.root).as_posix(),
     }
     try:
-        _execute(folder, packet, args, run, diagnostics)
+        write = _take_written if getattr(args, "written", None) else _execute
+        write(folder, packet, args, run, diagnostics)
         updated = _bind(ledger.root, folder, graphics["occurrences"][args.occurrence], _permission(args), run)
         check_repair(graphics, updated, repair=args.repair)
     except (OSError, ValueError, TypeError, subprocess.SubprocessError, KeyboardInterrupt) as exc:

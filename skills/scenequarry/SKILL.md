@@ -7,7 +7,7 @@ metadata:
   type: "skill"
   status: "current"
   created: "2026-09-15"
-  updated: "2026-12-10"
+  updated: "2026-12-23"
   tags: "b-roll, youtube, instagram, tiktok, storyboard, motion-graphics"
 ---
 
@@ -49,6 +49,17 @@ Give every beat a `route` — `footage`, `graphics` or `footage+graphics` — an
 
 ## Step 3 — Search for literal footage
 
+**Imported scenario with chapters: work one chapter at a time**, in this order, each with `--chapter <ID> --project <project>`:
+
+1. `chapter-wanted` decides for every line what the viewer should see and why, before anything is searched. Read `wanted.json` before you search: a picture that only illustrates a noun, or a person who is not saying the quoted words, is decided again with `--beat <ID> --replace`. After a script change run steps 1 to 4 again without `--replace`: what still says the same keeps its pictures, and only the rest is searched.
+2. `chapter-gather` searches, views and listens for those pictures. Look for everything in `speech_not_heard` yourself, then add the recording with `--beat <ID> --url <link>`.
+3. `chapter-plan` chooses among the found shots and searches again for what is missing. Never pass a stand-in off as the wanted picture: tell the person what stands in `not_as_wanted`.
+4. `chapter-fragments` checks the real seconds and prepares up to three options per place. If the source refuses this computer (`SOURCE_REFUSED`, places that "wait"), run no other YouTube command for a few hours, then the same command again; run one chapter at a time.
+5. `chapter-graphics` prepares the planned scenes (once before it: `graphics-style --confirm-fps <editing fps>`, with `--pack <folder>` for the person's own style); `--author N` has a model write N of them. Ask before spending on more than the person agreed to.
+6. `chapter-draft` plays the chapter through and lists its problems. Use `--no-watch` while pictures still change; have a model watch the finished chapter once, because that costs a noticeable part of its weekly limit. Its remarks are hints: check a doubtful one against the source before replacing a picture. Fix what you can, then go to Step 5: the chapter player opens the Storyboard.
+
+These steps need no confirmation of the found videos: they fetch small working copies only. Details: [Chapter picture plan](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#chapter-picture-plan). The rest of this step and Step 4 are for single beats, for projects without chapters, and for gaps that need another source.
+
 For footage beats of an imported scenario, run `dossier-videos --project <project>` first: per beat, the videos the dossier cites with their noted timecodes and ready commands, then the research case's topic pool (`--search`). A dossier timecode is a note until you inspect it. Once Voiceover has voiced the beats, `voice-timing --project <project>` gives each beat's narration-clock window and word times; time graphics with `graphics-assign --timing explicit --voice-beat <id>`. For the episode assembler, `visuals-export --project <project>` writes `visuals.json`: which clip or graphic goes under which words.
 
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" brief --beat <ID> --project <project>` returns the beat's ready command. Every candidate enters with `--shot <beat.id>`. Check `library --search "term"` first: it remembers what worked, without approving or permitting anything. Sources, presets, batches, the planned search chain and special access routes are in [`${CLAUDE_PLUGIN_ROOT}/references/providers.md`](${CLAUDE_PLUGIN_ROOT}/references/providers.md). **Instagram Reel: read [`${CLAUDE_PLUGIN_ROOT}/references/instagram.md`](${CLAUDE_PLUGIN_ROOT}/references/instagram.md) before touching the browser** — that route breaks first.
@@ -57,7 +68,7 @@ For footage beats of an imported scenario, run `dossier-videos --project <projec
 
 The goal is **three suitable, distinct options per fragment**, each recorded with `search-confirm` after you actually open the material or a preview. Stop at three. With fewer, one second pass (`search-plan --pass 2`) over other catalogs is allowed; then report what you confirmed and why the rest is missing. An empty result never proves footage is absent.
 
-**Checkpoint C2.** List 5 to 8 candidates, one line each: title, channel or creator, duration and the `inspect` window. For images, show measured dimensions, never an invented duration. End with "go ahead with these?".
+Go on to previews without asking the person to confirm the found list. For images, state measured dimensions, never an invented duration.
 
 ## Step 4 — Inspect and preview
 

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import logs
 from .config import executable_override, venv_override
-from .http import ProviderError, ProviderTimeoutError
+from .http import ProviderError, ProviderTimeoutError, SourceRefusedError
 from .runtime import record_warning, redact, stderr_tail
 
 YOUTUBE_HOSTS = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "music.youtube.com"})
@@ -128,6 +128,7 @@ def _with_tail(message, stderr):
 
 # "login"/"sign in" alone is too broad (matches unrelated text); only these phrases mean auth is required.
 _LOGIN_RE = re.compile(r"sign in to confirm|login required", re.IGNORECASE)
+_BOT_RE = re.compile(r"confirm you.{1,3}re not a bot", re.IGNORECASE)
 # Anchored to real HTTP 429 context, not any standalone "429" (e.g. an ffmpeg "fps= 429" counter).
 _RATE_RE = re.compile(r"http error 429|429[:\s]+too many requests|rate.?limit", re.IGNORECASE)
 # "\bremoved\b" alone also matched yt-dlp's own "removed temporary file" cleanup message;
@@ -138,7 +139,12 @@ _UNAVAILABLE_RE = re.compile(r"\bprivate\b|\bunavailable\b|\bvideo (?:has been |
 def _classify_ytdlp_error(exc):
     stderr = exc.stderr or ""
     detail = stderr.lower()
-    if _RATE_RE.search(detail):
+    if _BOT_RE.search(detail):
+        category = "bot_check"
+        message = (
+            "The source asks to confirm that this is not a bot: too many requests. Wait a few hours and run again."
+        )
+    elif _RATE_RE.search(detail):
         category = "rate_limit"
         message = "the source's request limit (429); wait and try again"
     elif "ip address is blocked" in detail:
@@ -170,7 +176,8 @@ def _classify_ytdlp_error(exc):
         message = (
             "yt-dlp could not extract this source; check that it is still available and follow the platform guide."
         )
-    error = ProviderError(_with_tail(message, stderr))
+    refused = category in {"bot_check", "rate_limit", "ip_blocked"}
+    error = (SourceRefusedError if refused else ProviderError)(_with_tail(message, stderr))
     # Category returned alongside the error (not attached to it — ProviderError is owned
     # by http.py) so `run()` can log it as `class=` without re-parsing stderr or changing
     # the exception's message/type.

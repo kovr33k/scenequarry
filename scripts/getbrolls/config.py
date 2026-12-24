@@ -48,6 +48,8 @@ KEYS = {
     "GB_STATIC_FRAMES",
     "GB_YTDLP_PATH",
     "GB_VENV_PATH",
+    # Python with faster-whisper: chapter-gather uses it for videos that have no subtitles.
+    "GB_WHISPER_PYTHON",
     "GB_FFMPEG_PATH",
     "GB_FFPROBE_PATH",
     # TrueType font to label the contact sheet (CLI and the YouTube Bash helpers).
