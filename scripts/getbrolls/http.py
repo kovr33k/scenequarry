@@ -39,6 +39,12 @@ class BrowserVerificationError(ProviderError):
     error_code = "BROWSER_VERIFICATION_REQUIRED"
 
 
+class SourceRefusedError(ProviderError):
+    """The source refuses this computer for now (too many requests); asking again at once only prolongs it."""
+
+    error_code = "SOURCE_REFUSED"
+
+
 class ProviderTimeoutError(ProviderError):
     """The provider tool ran past its time limit: a transport condition, not invalid data."""
 

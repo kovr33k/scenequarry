@@ -1,5 +1,6 @@
 """chapter-fragments: planned shots become checked candidates that wait for the person."""
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -17,7 +18,7 @@ from getbrolls import chapter_fragments as fragments
 from getbrolls import commands
 from getbrolls.chapter_plan import plan
 from getbrolls.cli import parse_args
-from getbrolls.http import ProviderError
+from getbrolls.http import ProviderError, SourceRefusedError
 from getbrolls.ledger import Ledger
 from getbrolls.media import probe
 
@@ -179,11 +180,25 @@ class FragmentCommandTests(unittest.TestCase):
         page = Path(result["review"]).read_text(encoding="utf-8")
         self.assertIn('id="chapter-player-data"', page)
 
-    def test_a_text_slide_is_not_footage_but_a_clean_animation_may_be_offered(self):
+    def test_an_animation_may_show_how_a_thing_works_but_never_an_event(self):
         self.verdicts["Plant tour"] = {"filmed": False, "text_over": True}
         self.verdicts["Plant report"] = {"filmed": False}
+        self.assertIn("0 have a checked fragment", self.run_command()["summary"]["line"])
+        self.assertEqual([], self.candidates())
+        shots = [{"video": ident, "t": 15.0, "kind": "place"} for ident in (ONE, TWO)]
+        save_plan(self.project, place("intro-1", wants="object", shots=shots))
         self.run_command()
         self.assertEqual([(TWO, False)], [(c["source_id"], c["check"]["filmed"]) for c in self.candidates()])
+
+    def test_a_cut_file_that_ends_a_frame_late_is_still_previewed(self):
+        def late(path):
+            return {**probe(path), "duration_s": probe(path)["duration_s"] + 0.2}
+
+        with (
+            patch.dict(os.environ, {"GB_PREVIEW_MAX_SECONDS": "3"}),
+            patch.object(fragments, "probe", side_effect=late),
+        ):
+            self.assertIn("1 have a checked fragment", self.run_command()["summary"]["line"])
 
     def test_a_finished_place_is_left_alone_and_a_rejected_option_stays_rejected(self):
         self.run_command()
@@ -229,6 +244,20 @@ class FragmentCommandTests(unittest.TestCase):
     def test_one_video_that_cannot_be_fetched_does_not_stop_the_rest(self):
         self.run_command(broken=(TWO,))
         self.assertEqual([ONE], [c["source_id"] for c in self.candidates()])
+
+    def test_a_refusal_by_the_source_stops_asking_and_keeps_the_plan(self):
+        before, asked = plan(self.project), []
+
+        def refuse(arguments, **_options):
+            asked.append(arguments[-1])
+            raise SourceRefusedError("too many requests")
+
+        with patch.object(fragments.social, "run", side_effect=refuse), patch.object(fragments, "FETCH_WORKERS", 1):
+            result = fragments.fragments_command(self.args)
+        self.assertEqual(1, len(asked))
+        self.assertIn("0 lost their footage. 2 wait", result["summary"]["line"])
+        self.assertEqual(before, plan(self.project))
+        self.assertIn("2 place(s): 1 have a checked fragment", self.run_command()["summary"]["line"])
 
     def test_full_quality_is_fetched_only_after_approval_and_covers_the_approved_seconds(self):
         self.run_command()

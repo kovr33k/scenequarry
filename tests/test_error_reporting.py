@@ -56,6 +56,22 @@ class SocialErrorClassificationTests(unittest.TestCase):
 
         self.assertTrue(queue.is_cooldown_reason(msg))
 
+    def test_a_source_that_refuses_this_computer_is_told_apart_from_a_missing_video(self):
+        for stderr in ("ERROR: Sign in to confirm you\u2019re not a bot.", "ERROR: HTTP Error 429: Too Many Requests"):
+            with (
+                patch.object(social, "command", return_value=["yt-dlp"]),
+                patch("subprocess.run", side_effect=_cpe(stderr)),
+                self.assertRaises(http.SourceRefusedError),
+            ):
+                social.run(["--dummy"])
+        with (
+            patch.object(social, "command", return_value=["yt-dlp"]),
+            patch("subprocess.run", side_effect=_cpe("x")),
+            self.assertRaises(ProviderError) as ctx,
+        ):
+            social.run(["--dummy"])
+        self.assertNotIsInstance(ctx.exception, http.SourceRefusedError)
+
     def test_private_or_removed_video(self):
         msg = self._run_with_stderr("ERROR: Private video. Sign in if you've been granted access")
         self.assertIn("private", msg.lower())

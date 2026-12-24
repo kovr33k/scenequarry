@@ -20,7 +20,7 @@ from .chapter_plan import PLAN, next_step_down, plan
 from .chapter_script import USAGE, folder
 from .chapter_wanted import wanted
 from .codex_agent import FLAG, INTEGER, TEXT, array, ask, enum, in_parallel, obj, usage_lines, usage_since
-from .http import ProviderError, download
+from .http import ProviderError, SourceRefusedError, download
 from .ledger import Ledger, digest
 from .media import probe, review_preview, run
 from .models import id_stem, set_segment
@@ -134,7 +134,7 @@ CHECK_PROMPT = """Each attached picture shows ONE short fragment of a video as {
 - fits: "yes", "weak" (related, not quite it) or "no". Judge only what is visible, together with the video title. What is named after NOT is "no".
 - first, last: numbers of the first and last frame of the best continuous stretch that shows it, without a change to another shot; 0 and 0 when nothing fits.
 - text_over: true when a caption, banner or title covers part of the picture in that stretch. Ignore channel logos.
-- filmed: false when it is drawn or computer generated instead of filmed by a camera.
+- filmed: false when it is drawn, computer generated or made by an image or video AI instead of filmed by a camera. A dramatic picture that is too perfect, lit like a film poster or completely still is a sign of AI.
 - sharp: false when it is blurred or mostly a transition.
 - note: up to 12 English words on what is seen.
 
@@ -156,13 +156,17 @@ CHECK_SCHEMA = obj(
 
 
 def _collect(work, videos, jobs):
-    """Fetch every planned stretch, several videos at once, with its cuts and a numbered sheet."""
-    by_video = {}
+    """(fragments, places that must wait): every planned stretch with its cuts and a numbered sheet.
+
+    A place waits when the source refused this computer before its videos were tried.
+    """
+    by_video, tried = {}, set()
     for number, (place, rank, shot) in enumerate(jobs):
         by_video.setdefault(shot["video"], []).append((number, place, rank, shot))
 
     def fetch(group):
         ident, rows = group
+        tried.add(ident)
         raw, _warnings = social.run(
             ["--dump-single-json", "--skip-download", "--", videos[ident]["url"]], timeout=90, op="metadata"
         )
@@ -180,7 +184,16 @@ def _collect(work, videos, jobs):
             out.append({**fragment, "start_s": start, "length_s": length, **looks})
         return out
 
-    return [row for _group, rows in in_parallel(fetch, by_video.items(), FETCH_WORKERS) for row in rows or []]
+    def fetch_or_wait(group):
+        try:
+            return fetch(group)
+        except SourceRefusedError:
+            tried.discard(group[0])
+            raise
+
+    done = in_parallel(fetch_or_wait, by_video.items(), FETCH_WORKERS)
+    waiting = {place["id"] for (ident, rows), _out in done if ident not in tried for _n, place, _rank, _shot in rows}
+    return [row for _group, rows in done for row in rows or []], waiting
 
 
 def _check(fragments, videos, log):
@@ -223,8 +236,8 @@ def _usable(fragment):
     check = fragment.get("check")
     if not check or check["fits"] == "no" or not check["sharp"] or not fragment["stretch"]:
         return False
-    # Drawn and covered by text: a slide or a chart of another programme, not footage.
-    return check["filmed"] or not check["text_over"]
+    # An animation may explain how a thing works; an event, a place or a person has to be real footage.
+    return check["filmed"] or (fragment["place"]["wants"] == "object" and not check["text_over"])
 
 
 def _quality(fragment):
@@ -267,7 +280,7 @@ def _register(ledger, setup, fragment, rank):
     cut_out(fragment["path"], draft, start, end - start)
     c["draft"] = {"path": f"previews/{draft.name}", "sha256": digest(draft), "duration_s": probe(draft)["duration_s"]}
     label = {"title": c["title"], "id": c["id"], "offset": c["segment"]["start_s"], "duration": video["length_s"]}
-    longest = max(config["max_seconds"], math.ceil(end - start))
+    longest = max(config["max_seconds"], math.ceil(c["draft"]["duration_s"]))  # the file may end a frame later
     c["preview"].update(
         review_preview(draft, previews, stem, 0, c["draft"]["duration_s"], {**config, "max_seconds": longest}, label)
     )
@@ -319,13 +332,16 @@ def fragments_command(args):
     before = usage_lines(log)
     jobs = [(place, rank, shot) for place in open_places for rank, shot in enumerate(_to_cut(place))]
     with tempfile.TemporaryDirectory(prefix="gb-chapter-") as work:
-        fragments = _collect(Path(work), videos, jobs)
+        fragments, waiting = _collect(Path(work), videos, jobs)
         _check(fragments, videos, log)
         with project_lock(project, timeout=command_lock_wait()):
             ledger = Ledger(project)
-            added, empty = [], []
+            added, empty, later = [], [], 0
             for place in open_places:
                 usable = sorted((f for f in fragments if f["place"] is place and _usable(f)), key=_quality)
+                if not usable and place["id"] in waiting:
+                    later += 1
+                    continue
                 kept = [c for rank, f in enumerate(usable) if (c := _register(ledger, setup, f, rank))]
                 added += kept
                 # Options of an earlier plan that nobody decided on make room for the new ones.
@@ -343,9 +359,11 @@ def fragments_command(args):
             _reopen(project, set(empty))
             page = render(ledger)
     line = (
-        f"{len(open_places)} place(s): {len(open_places) - len(empty)} have a checked fragment, "
+        f"{len(open_places)} place(s): {len(open_places) - len(empty) - later} have a checked fragment, "
         f"{len(added)} option(s) in total, {len(empty)} lost their footage."
     )
+    if later:
+        line += f" {later} wait: the source refused this computer. Run the same command again in a few hours."
     return {
         "summary": {
             "line": line,

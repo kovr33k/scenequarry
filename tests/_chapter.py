@@ -149,6 +149,7 @@ def place(ident, kind="footage", line="La planta", **changes):
         "beat": beat,
         "chapter": "ch-1",
         "kind": kind,
+        "wants": "graphics" if kind == "graphics" else "event",
         "line": line,
         "start_s": 0.0,
         "seconds": 2.0,

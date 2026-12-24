@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 from .graphics_agent import AGENT_ENV
-from .http import ProviderError
+from .http import ProviderError, SourceRefusedError
 from .models import now
 from .runtime import record_warning, stderr_tail
 
@@ -121,11 +121,24 @@ def ask(prompt, schema, *, step, images=(), model=VIEWER, effort="high", timeout
 
 
 def in_parallel(work, jobs, workers=WORKERS):
-    """[(job, result or None)] in order; a failed job becomes a warning and never stops the others."""
-    out = []
+    """[(job, result or None)] in order; a failed job becomes a warning and never stops the others.
+
+    Only a source that refuses this computer stops the jobs that have not started: they stay undone.
+    """
+    out, refused = [], threading.Event()
+
+    def run(job):
+        if refused.is_set():
+            return None
+        try:
+            return work(job)
+        except SourceRefusedError:
+            refused.set()
+            raise
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         # The context carries the running command, so that a warning inside a job reaches its answer.
-        futures = [(job, pool.submit(contextvars.copy_context().run, work, job)) for job in jobs]
+        futures = [(job, pool.submit(contextvars.copy_context().run, run, job)) for job in jobs]
         for job, future in futures:
             try:
                 out.append((job, future.result()))
