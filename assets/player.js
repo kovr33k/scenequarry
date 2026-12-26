@@ -21,7 +21,9 @@
   };
   const picture = (place) => {
     if (!place) return null;
-    if (place.kind === "graphics") return place.graphic ? { src: place.graphic, from: place.graphic_from } : null;
+    // A scene shows a quotation at its source; its options stay one click away.
+    if (place.graphic && !shown.has(place.id)) return { src: place.graphic, from: place.graphic_from, sound: place.graphic_sound };
+    if (place.kind === "graphics") return null;
     const found = place.options[option(place)];
     return found?.src ? { src: found.src, from: 0 } : null;
   };
@@ -37,7 +39,8 @@
     const place = places[current], wanted = picture(place), next = picture(places[current + 1]);
     card.hidden = !!wanted;
     card.dataset.kind = place.kind;
-    card.querySelector("strong").textContent = place.kind === "graphics" ? "Graphic to be made" : "No picture yet";
+    const empty = { graphics: "Graphic to be made", document: "Original page to be shown" };
+    card.querySelector("strong").textContent = empty[place.kind] || "No picture yet";
     card.querySelector("span").textContent = place.why;
     if (wanted) {
       if (screens[front].dataset.src !== wanted.src) front = 1 - front;
@@ -45,12 +48,13 @@
     }
     screens.forEach((screen, i) => {
       screen.hidden = !wanted || i !== front;
+      screen.muted = screen.hidden || !wanted.sound;
       if (screen.hidden) screen.pause();
     });
     if (next && next.src !== wanted?.src) load(screens[1 - front], next);
     follow(true);
   }
-  // Keep the muted picture on the same second as the voice.
+  // Keep the picture on the same second as the voice.
   function follow(force) {
     const place = places[current], wanted = picture(place), screen = screens[front];
     if (!wanted) return;
@@ -130,9 +134,10 @@
     const footage = places.filter((p) => p.options.length);
     const done = footage.filter((p) => chosen(p) >= 0).length;
     const graphics = places.filter((p) => p.kind === "graphics").length;
+    const documents = places.filter((p) => p.kind === "document").length;
     const gaps = places.filter((p) => p.kind === "gap").length;
     const standIns = places.filter((p) => p.grade === "stand_in").length;
-    summary.textContent = `${done} of ${footage.length} footage places chosen · ${graphics} graphics · ${standIns} stand-ins · ${gaps} without a picture`;
+    summary.textContent = `${done} of ${footage.length} footage places chosen · ${graphics} graphics · ${documents} original pages · ${standIns} stand-ins · ${gaps} without a picture`;
   }
   function paint() {
     const place = places[current];

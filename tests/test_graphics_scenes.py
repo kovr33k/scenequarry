@@ -15,6 +15,7 @@ from _paths import ROOT
 from test_graphics_facts_workflow import _approve, _facts_payload
 from test_graphics_review import ENV, _project, _version_hashes
 
+from getbrolls.graphics import _publish_refs
 from getbrolls.graphics_scenes import normalize_scene
 from getbrolls.ledger import Ledger, digest
 
@@ -252,6 +253,20 @@ class SceneWorkflowTests(unittest.TestCase):
                 self.assertEqual(min(attempt, 2), len(work["repairs"]))
             self.assertEqual(3, len(Ledger(tmp, recover=False).data["graphics"]["versions"]))
             self.assertEqual(before, _version_hashes(tmp, "custom", "v1"))
+
+
+class SceneFilesTests(unittest.TestCase):
+    def test_only_an_authored_scene_gets_its_pictures_to_open(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sources = {}
+            for ref in ("graphics-data/page.png", "graphics-data/Scene.jsx"):
+                sources[ref] = Path(tmp, ref)
+                write(sources[ref], ref)
+            hashes = {ref: {"sha256": digest(path)} for ref, path in sources.items()}
+            for template, expected in (("custom", ["page.png"]), ("number", [])):
+                version = Path(tmp, template)
+                _publish_refs(version, {"template": template, "asset_refs": list(sources)}, sources, hashes)
+                self.assertEqual(expected, [path.name for path in version.glob("public/refs/graphics-data/*")])
 
 
 class GeographicInputTests(unittest.TestCase):

@@ -29,6 +29,8 @@ from .runtime import command_lock_wait, project_lock, record_warning
 SMALL_SIDE = 480
 CELLS = 12
 LEAD_S, WINDOW_S, SPARE_S = 4.0, 13.0, 1.0
+# A speaker is seen and heard for a moment before the translation of their words begins.
+BEFORE_SPEECH_S = 1.2
 LONGEST_FRAGMENT_S = 30.0
 SHORTEST_STRETCH_S = 1.5
 CUT_THRESHOLD = 10
@@ -40,7 +42,7 @@ MAX_PIECE_BYTES = 64 * 1024 * 1024
 def window(shot, seconds, length_s):
     """(start, end) in the source that is worth fetching for one planned shot."""
     if "to" in shot:
-        start, end = shot["t"] - 0.5, max(shot["to"], shot["t"] + seconds) + 0.5
+        start, end = shot["t"] - BEFORE_SPEECH_S - 0.3, max(shot["to"], shot["t"] + seconds) + 0.5
     else:
         start = shot["t"] - LEAD_S
         end = start + max(WINDOW_S, seconds + 2 * LEAD_S)
@@ -72,9 +74,9 @@ def small_stream(info):
     return max(small, key=lambda f: f.get("height") or 0)["url"] if small else None
 
 
-def fetch_small(info, target, start, end):
-    """Save [start, end] of the video in a small size without sound; only the needed seconds are transferred."""
-    stream = small_stream(info)
+def fetch_small(info, target, start, end, sound=False):
+    """Save [start, end] of the video in a small size; only the needed seconds are transferred. The playlist has no sound."""
+    stream = None if sound else small_stream(info)
     with tempfile.TemporaryDirectory(prefix="gb-piece-") as work:
         folder_ = Path(work)
         source, offset = folder_ / "source.bin", 0.0
@@ -90,18 +92,21 @@ def fetch_small(info, target, start, end):
                     piece = folder_ / f"{number:03}.bin"
                     out.write(download(urljoin(stream, name), piece, max_bytes=MAX_PIECE_BYTES).read_bytes())
         except ProviderError as exc:
-            record_warning("SMALL_COPY_FALLBACK", f"{info.get('id')}: {exc}")
+            if not sound:
+                record_warning("SMALL_COPY_FALLBACK", f"{info.get('id')}: {exc}")
             source, offset = folder_ / "source.mp4", start
             source.unlink(missing_ok=True)
             social.download_segment(info["webpage_url"], source, start, end, tolerant=True)
         fit = f"scale='if(gt(iw,ih),-2,min(iw,{SMALL_SIDE}))':'if(gt(iw,ih),min(ih,{SMALL_SIDE}),-2)',setsar=1"
-        cut_out(source, target, start - offset, end - start, fit)
+        cut_out(source, target, (start - offset, end - start), fit, sound)
 
 
-def cut_out(source, target, start, length, picture="null"):
-    """Re-encode one stretch exactly, without sound."""
+def cut_out(source, target, part, picture="null", sound=False):
+    """Re-encode one stretch exactly; `part` is its (start, length)."""
+    start, length = part
     where = ["-ss", str(max(0.0, round(start, 3))), "-i", str(source), "-t", str(round(length, 3))]
-    how = ["-vf", picture, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"]
+    how = ["-vf", picture, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"]
+    how += ["-c:a", "aac", "-b:a", "160k"] if sound else ["-an"]
     run(["ffmpeg", "-v", "error", "-y", *where, *how, "-movflags", "+faststart", str(target)], op="fragment")
 
 
@@ -196,13 +201,20 @@ def _collect(work, videos, jobs):
     return [row for _group, rows in done for row in rows or []], waiting
 
 
+def _seen(place):
+    """What the footage of a place has to show; behind a quoted page that is its author, not the text."""
+    if place["kind"] != "document":
+        return place["why"]
+    return f"the author of these words, or the moment they belong to: {place['card']['label'] or place['why']}"
+
+
 def _check(fragments, videos, log):
     """Add the viewing model's verdict and the exact stretch to every fragment."""
 
     def look(batch):
         prompt = CHECK_PROMPT.replace("{cells}", str(CELLS)).replace("{count}", str(len(batch)))
         prompt += "\n".join(
-            f"Picture {n}: NEED: {f['place']['why']} | NOT: {f['place']['not_this'] or '-'} | LINE: {f['place']['line'][:200]} | "
+            f"Picture {n}: NEED: {_seen(f['place'])} | NOT: {f['place']['not_this'] or '-'} | LINE: {f['place']['line'][:200]} | "
             f"title: {videos[f['shot']['video']]['title']}"
             for n, f in enumerate(batch, 1)
         )
@@ -224,7 +236,9 @@ def _exact(fragment, first, last):
     need, length = fragment["place"]["seconds"] + SPARE_S, fragment["length_s"]
     if "to" in fragment["shot"]:
         start = max(0.0, fragment["shot"]["t"] - fragment["start_s"])
-        return round(start, 2), round(min(length, max(start + need, fragment["shot"]["to"] - fragment["start_s"])), 2)
+        before = max(0.0, start - BEFORE_SPEECH_S, *(c + CUT_MARGIN_S for c in fragment["cuts"] if c < start))
+        stop = min(length, max(start + need, fragment["shot"]["to"] - fragment["start_s"]))
+        return round(min(before, start), 2), round(stop, 2)
     if not 1 <= first <= last <= CELLS:
         return None
     found = stretch(fragment["cuts"], (first - 1) * length / CELLS, last * length / CELLS)
@@ -275,11 +289,13 @@ def _register(ledger, setup, fragment, rank):
     c["format"] = format_report(c, rules)
     set_segment(c, round(fragment["start_s"] + start, 2), round(fragment["start_s"] + end, 2))
     c.update(place=place["id"], place_rank=rank, narration=place["line"], check=fragment["check"])
+    if "to" in fragment["shot"]:
+        c["speech"] = {"from_s": fragment["shot"]["t"], "to_s": fragment["shot"]["to"]}
     c["match"]["reason"] = place["why"]
     previews = ledger.root / "previews"
     stem = f"{id_stem(c['id'])}-r{c['segment']['revision']}"
     draft = previews / f"{stem}-draft.mp4"
-    cut_out(fragment["path"], draft, start, end - start)
+    cut_out(fragment["path"], draft, (start, end - start))
     c["draft"] = {"path": f"previews/{draft.name}", "sha256": digest(draft), "duration_s": probe(draft)["duration_s"]}
     label = {"title": c["title"], "id": c["id"], "offset": c["segment"]["start_s"], "duration": video["length_s"]}
     longest = max(config["max_seconds"], math.ceil(c["draft"]["duration_s"]))  # the file may end a frame later
@@ -328,7 +344,7 @@ def fragments_command(args):
     places = [p for p in plan(project)["places"] if not args.chapter or p["chapter"] in args.chapter]
     if not places:
         raise ValueError("There is no picture plan for this: run chapter-plan first.")
-    open_places = [p for p in places if p["kind"] == "footage" and not _finished(items, p)]
+    open_places = [p for p in places if p["kind"] in ("footage", "document") and p["shots"] and not _finished(items, p)]
     videos, log = catalogue(project)["videos"], folder(project) / USAGE
     setup = {"rules": rules, "config": settings(), "videos": videos}
     before = usage_lines(log)

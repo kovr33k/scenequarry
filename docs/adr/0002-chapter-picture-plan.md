@@ -2,7 +2,7 @@
 type: decision
 status: accepted
 created: 2026-12-23
-updated: 2026-12-24
+updated: 2026-12-26
 tags: [scenequarry, search, planning, storyboard]
 ---
 
@@ -24,7 +24,7 @@ The first practice run searched each beat on its own. It viewed 34 of 275 found 
 - **The planner points, it does not write.** It chooses shots by number from the catalogue, so it cannot invent a video, a time or a source. Code checks the answer and returns the wrong lines once.
 - **Real fragments are checked before a person sees them.** A small copy of the planned seconds is fetched, cut at real cuts and looked at again. Up to three options per place reach the Storyboard.
 - **The person decides once, on a film.** The list of found videos no longer waits for a confirmation, because nothing in it is downloaded beyond small working copies. Approval, permission, full-quality download and delivery stay with the person.
-- **Facts do not pass through a model.** Numbers, quotes and source credits travel from the approved script and the dossier to a graphic by code.
+- **Facts do not pass through a model.** Numbers and source credits travel from the approved script and the dossier to a graphic by code. Quotations are shown at their source since [ADR 0003](0003-quotations-at-their-source.md).
 
 ## Considered and rejected
 

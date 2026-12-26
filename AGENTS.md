@@ -18,7 +18,7 @@ In the GeoSpoiler project this repository lives at `tools/scenequarry`; the shar
 |---|---|
 | Operate the skill (collect, preview, review, deliver) | [SKILL.md](SKILL.md) — operating contract and canonical source; in the Claude Code plugin the discovered skill is the mirror [skills/scenequarry/SKILL.md](skills/scenequarry/SKILL.md). |
 | Choose footage or motion graphics per beat and use dossier videos | [references/visual-routes.md](references/visual-routes.md) |
-| Plan and collect the pictures of a whole chapter | [Chapter picture plan](docs/GUIDE.md#chapter-picture-plan) and its decision record, [ADR 0002](docs/adr/0002-chapter-picture-plan.md) |
+| Plan and collect the pictures of a whole chapter | [Chapter picture plan](docs/GUIDE.md#chapter-picture-plan) and its decision record, [ADR 0002](docs/adr/0002-chapter-picture-plan.md); quotations: [ADR 0003](docs/adr/0003-quotations-at-their-source.md) |
 | Install in Codex | Clone the repository, present it through [agents/openai.yaml](agents/openai.yaml) and invoke with `$scenequarry`. |
 | Install in Claude Code as a skill | Clone the repository into the agent's skills folder and invoke with `/scenequarry`. |
 | Install in Claude Code as a plugin | `/plugin marketplace add kovr33k/scenequarry`, invoke with `/scenequarry:scenequarry` and prepare the environment with [`/scenequarry-setup`](commands/scenequarry-setup.md). |

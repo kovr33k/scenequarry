@@ -15,6 +15,7 @@ from _cli import run_cli
 from _paths import ROOT
 
 from getbrolls.chapter_plan import plan
+from getbrolls.chapter_player import chapter_player
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate
 from getbrolls.review import _one_primary_per_beat
@@ -145,6 +146,32 @@ class PlayerTests(unittest.TestCase):
         self.assertEqual([("graphic:intro-1", 0)], [(s["id"], s["line_ms"]) for s in scenes["intro"]])
         (_clip, start, _end), *others = lay_out(clips["intro"], 4000)[0]
         self.assertEqual((1800, []), (start, others))
+
+    def test_a_quotation_begins_early_with_its_own_sound_in_player_and_export(self):
+        rows = [
+            place("intro-1", line="El director habla", seconds=2.4),
+            place("intro-2", "document", line="en Viena.", start_s=2.4, graphic="q", graphic_from_s=0.0),
+        ]
+        rows[1]["graphic_lead_s"] = 0.5
+        save_plan(self.project, *rows)
+        ledger = Ledger(self.project)
+        (ledger.root / "previews").mkdir(exist_ok=True)
+        made = ledger.root / "previews" / "scene.mp4"
+        made.write_bytes(b"scene")
+        artifact = {"path": "previews/scene.mp4", "duration_s": 2.5}
+        version = {"status": "complete", "artifact": artifact, "props": {"sound_cues": [{"file": "sounds/a.wav"}]}}
+        ledger.data["graphics"] = {
+            "occurrences": {"q": {"occurrence_id": "q", "current_version": "v1"}},
+            "versions": {"v1": version},
+        }
+        first, quoted = self.places(chapter_player(ledger, {}, {}))
+        self.assertEqual((0.0, 1.9, False), (first["start"], first["seconds"], first["graphic_sound"]))
+        self.assertEqual((1.9, 2.5, True), (quoted["start"], quoted["seconds"], quoted["graphic_sound"]))
+        self.assertEqual("previews/scene.mp4", quoted["graphic"])
+        words = [{"text": w, "start_s": n * 0.6, "end_s": n * 0.6 + 0.5} for n, w in enumerate(LINE.split())]
+        with patch("getbrolls.graphics.version_readiness", return_value={"deliverable": False}):
+            scenes, _missing = _graphics(ledger, {"intro": {"words": words}}, rows)
+        self.assertEqual([1300], [scene["line_ms"] for scene in scenes["intro"]])
 
     @unittest.skipUnless(shutil.which("node"), "Node required")
     def test_the_scripts_are_valid_javascript(self):

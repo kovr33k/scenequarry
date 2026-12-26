@@ -96,6 +96,7 @@ class GraphicsTests(unittest.TestCase):
             place("intro-2", line="x"),
             place("intro-3", "graphics", line=SECOND, start_s=2.0, seconds=4.4, card=number),
             place("speech-1", "graphics", line=SPEECH, seconds=3.6, card=quote),
+            place("speech-2", "graphics", line=SPEECH, seconds=3.6, card=number),
         )
         self.args = Namespace(
             project=self.project, chapter=["ch-1"], author=0, workers=2, model="first", fallback="second"
@@ -139,7 +140,7 @@ class GraphicsTests(unittest.TestCase):
         with patch.object(self, "render", slow):
             self.run_command()
         thread.join(30)
-        self.assertEqual(["intro-3", "other", "speech-1"], order)
+        self.assertEqual(["intro-3", "other", "speech-2"], order)
 
     def test_a_project_with_footage_needs_its_frame_rate_first(self):
         ledger = Ledger(self.project)
@@ -151,7 +152,7 @@ class GraphicsTests(unittest.TestCase):
     def test_scenes_get_the_voice_clock_the_facts_and_their_template(self):
         result = self.run_command()
         self.assertIn("3 scene(s): 2 from templates (0 rendered now), 1 need an author", result["summary"]["line"])
-        self.assertEqual((["intro-1"], ["intro-3", "speech-1"]), (result["waiting"], sorted(result["failed"])))
+        self.assertEqual((["intro-1"], ["intro-3", "speech-2"]), (result["waiting"], sorted(result["failed"])))
         found = self.occurrences()
         timing = found["intro-3"]["timing"]
         self.assertEqual(("explicit", 12.0, 4.4), (timing["basis"], timing["start_s"], round(timing["duration_s"], 3)))
@@ -162,11 +163,8 @@ class GraphicsTests(unittest.TestCase):
         card = self.content("intro-3")
         self.assertEqual({"label": "Uranio 235", "source": "Agencia, 2026", "big": "60 %"}, card["data"])
         self.assertEqual(14.0, card["beats"][0]["at_s"])
-        spoken = self.content("speech-1")["data"]["words"]
-        self.assertEqual("No quiero ninguna bomba, pero haremos lo mismo»", " ".join(w["text"] for w in spoken))
-        frames = [w["at_frame"] for w in spoken]
-        self.assertEqual(sorted(frames), frames)
-        self.assertGreater(frames[0], 0)
+        # Quoted words are never a graphic, not even in a plan made when they were.
+        self.assertNotIn("speech-1", found)
         places = {p["id"]: p for p in plan(self.project)["places"]}
         self.assertEqual(("intro-1", 0.0), (places["intro-1"]["graphic"], places["intro-1"]["graphic_from_s"]))
         self.assertNotIn("graphic", places["intro-2"])
@@ -178,7 +176,7 @@ class GraphicsTests(unittest.TestCase):
         self.assertEqual(before, json.dumps(self.occurrences(), sort_keys=True))
         write_voice(Path(self.project).parent, beats=("speech",))
         self.run_command()
-        self.assertEqual(10.0, self.occurrences()["speech-1"]["timing"]["start_s"])
+        self.assertEqual(10.0, self.occurrences()["speech-2"]["timing"]["start_s"])
         self.assertEqual("estimated", self.occurrences()["intro-3"]["timing"]["basis"])
 
     def test_only_the_asked_number_of_scenes_reaches_a_model(self):
@@ -219,7 +217,9 @@ class GraphicsTests(unittest.TestCase):
     def test_the_templates_obey_the_rules_for_authored_scenes(self):
         for card in sorted(scenes.CARDS.glob("*.jsx")):
             graphics_author.validate_jsx(card)
-        self.assertEqual({"number.jsx", "quote.jsx"}, {card.name for card in scenes.CARDS.glob("*.jsx")})
+        self.assertEqual(
+            {"document.jsx", "number.jsx", "speech.jsx"}, {card.name for card in scenes.CARDS.glob("*.jsx")}
+        )
 
 
 if __name__ == "__main__":

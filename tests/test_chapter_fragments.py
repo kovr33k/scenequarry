@@ -43,7 +43,7 @@ class PieceTests(unittest.TestCase):
         self.assertEqual((11.0, 24.0), fragments.window({"t": 15.0}, 3.0, 120))
         self.assertEqual((0.0, 11.0), fragments.window({"t": 2.0}, 3.0, 120))
         self.assertEqual((116.0, 120), fragments.window({"t": 120.0}, 3.0, 120))
-        self.assertEqual((29.5, 42.5), fragments.window({"t": 30.0, "to": 42.0}, 5.0, 120))
+        self.assertEqual((28.5, 42.5), fragments.window({"t": 30.0, "to": 42.0}, 5.0, 120))
         start, end = fragments.window({"t": 10.0, "to": 90.0}, 5.0, None)
         self.assertEqual(fragments.LONGEST_FRAGMENT_S, end - start)
 
@@ -66,9 +66,12 @@ class PieceTests(unittest.TestCase):
         self.assertIsNone(fragments.stretch([1.0, 2.0], 0, 3))
 
     def test_a_quote_keeps_its_spoken_bounds_and_a_flat_start_is_skipped(self):
-        base = {"start_s": 29.5, "length_s": 13.0, "cuts": [], "empty": []}
+        base = {"start_s": 28.5, "length_s": 14.0, "cuts": [], "empty": []}
         said = {**base, "place": {"seconds": 3.0}, "shot": {"t": 30.0, "to": 40.0}}
-        self.assertEqual((0.5, 10.5), fragments._exact(said, 0, 0))
+        # The speaker is there a moment before the words, but never across a cut.
+        self.assertEqual((0.3, 11.5), fragments._exact(said, 0, 0))
+        self.assertEqual((1.1, 11.5), fragments._exact({**said, "cuts": [1.0]}, 0, 0))
+        base = {"start_s": 29.5, "length_s": 13.0, "cuts": [], "empty": []}
         dark = {**base, "place": {"seconds": 3.0}, "shot": {"t": 33.0}, "empty": [0.0, 0.25, 0.5]}
         self.assertEqual((0.75, 4.75), fragments._exact(dark, 1, 12))
         self.assertIsNone(fragments._exact(dark, 0, 0))
@@ -222,7 +225,7 @@ class FragmentCommandTests(unittest.TestCase):
         save_catalogue(self.project, video(ONE, "Plant tour", length_s=900), video(TWO, "Plant report"))
         save_plan(self.project, place("intro-1", line=line, shots=later))
         self.assertIn("1 place(s)", self.run_command()["summary"]["line"])
-        self.assertEqual([(ONE, 500.0)], [(c["source_id"], c["segment"]["start_s"]) for c in self.candidates()])
+        self.assertEqual([(ONE, 498.8)], [(c["source_id"], c["segment"]["start_s"]) for c in self.candidates()])
         # The spoken words come first, even under a banner.
         save_plan(
             self.project, place("intro-1", line="Dijo", shots=[{"video": TWO, "t": 15.0, "kind": "place"}, *later])
