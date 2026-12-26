@@ -13,6 +13,7 @@ from argparse import Namespace
 from pathlib import Path
 
 from . import graphics, quote_media
+from .chapter_catalog import catalogue
 from .chapter_draft import _chosen
 from .chapter_graphics import _scene_lock, _waiting
 from .chapter_plan import PLAN, plan
@@ -98,14 +99,18 @@ def _candidate(ledger, place):
 
 
 def backdrop(ledger, places, place, record):
-    """The clip behind a page: the one its record names, this place's own, else footage of the same person."""
+    """The clip behind a page: the one its record names, this place's own, else footage of the same person.
+
+    An institution has no face: its page stands before what the same lines already showed."""
     named = record.get("backdrop")
     if named is not None:
         return next((c for c in ledger.data["items"] if c["id"] == named and _clip_source(ledger.root, c)), None)
     own = _candidate(ledger, place) if place["shots"] else None
     if own:
         return own
-    wanted = set(_tokens(record["labels"]["name"])[-1:])
+    name = record["labels"]["name"].split()
+    person = name and name[-1][:1].isupper() and not {"de", "del"} & set(name)
+    wanted = set(_tokens(name[-1])) if person else set()
     near = sorted(
         (p for p in places if p["kind"] == "footage" and p["shots"] and p["id"] != place["id"]),
         key=lambda p: (p["beat"] != place["beat"], p["chapter"] != place["chapter"]),
@@ -114,7 +119,8 @@ def backdrop(ledger, places, place, record):
         shown = set(
             _tokens(" ".join([other["why"], other["shows"], other["line"] if other["wants"] == "speech" else ""]))
         )
-        if wanted and wanted <= shown and other["wants"] in ("speech", "person", "event"):
+        fits = wanted <= shown if person else other["beat"] == place["beat"]
+        if fits and other["wants"] in ("speech", "person", "event"):
             c = _candidate(ledger, other)
             if c and not (c.get("check") or {}).get("text_over"):
                 return c
@@ -172,13 +178,23 @@ def _records(args, jobs):
     return out
 
 
+def _heard_in(place, videos):
+    """The recording of a spoken quotation as the captions have to describe it, or "" for a written one."""
+    if not spoken_at_source(place):
+        return ""
+    video = videos.get((place.get("shots") or [{}])[0].get("video")) or {}
+    known = [video.get("title"), video.get("channel"), "uploaded " + video["date"] if video.get("date") else ""]
+    return " | ".join(part for part in known if part) or "a recording given by hand"
+
+
 def _complete_labels(args, jobs, records, options):
     """Ask for the captions that no record has yet, a few quotations at a time."""
     open_ = [job for job in jobs if "keys" not in (records[job[0]["need"]].get("labels") or {})]
     if not open_:
         return
     conclusions, index = dossier_conclusions(args.project), materials(args.project, args.materials)
-    rows = [(place, beat, spoken_at_source(place), sources(beat, conclusions, index)) for place, beat, _times in open_]
+    videos = catalogue(args.project)["videos"]
+    rows = [(place, beat, _heard_in(place, videos), sources(beat, conclusions, index)) for place, beat, _times in open_]
     parts = [rows[i : i + QUOTES_PER_CALL] for i in range(0, len(rows), QUOTES_PER_CALL)]
     for part, answer in in_parallel(lambda part: ask_labels(part, options), parts):
         for place, *_rest in part:

@@ -8,6 +8,7 @@ const LAND = Easing.bezier(0.16, 1, 0.3, 1);
 const TRAVEL = Easing.bezier(0.65, 0, 0.35, 1);
 const CARD = {left: 763, width: 1065, far: 0.833, middle: 500};
 const TALLEST = 340;
+const COLUMN = 610;
 
 const ramp = (t, a, b, easing = LAND) =>
   interpolate(t, [a, Math.max(b, a + 0.01)], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing});
@@ -19,20 +20,23 @@ const measure = (text, size, weight, family) => {
   return pen.measureText(text).width;
 };
 
-const useFaces = (family) => {
+const useFaces = (families) => {
   const [handle] = React.useState(() => delayRender('measuring faces'));
   const [ready, setReady] = React.useState(false);
   React.useEffect(() => {
     let left = 100;
     const look = () => {
-      const found = [...document.fonts].filter((face) => face.family.replace(/["']/g, '') === family);
-      if ((found.length && found.every((face) => face.status === 'loaded')) || (left -= 1) < 0) {
+      const there = families.split('|').every((family) => {
+        const found = [...document.fonts].filter((face) => face.family.replace(/["']/g, '') === family);
+        return found.length && found.every((face) => face.status === 'loaded');
+      });
+      if (there || (left -= 1) < 0) {
         setReady(true);
         continueRender(handle);
       } else setTimeout(look, 30);
     };
     look();
-  }, [family, handle]);
+  }, [families, handle]);
   return ready;
 };
 
@@ -128,23 +132,26 @@ const Rising = ({t, at, height, children}) => (
   </div>
 );
 
-const Labels = ({labels, t, begin, colors, title, body}) => (
-  <>
-    <div style={{position: 'absolute', left: 96, top: 96, width: 560, color: colors.text, fontFamily: body}}>
-      {labels.date.map((line, i) => (
-        <Rising key={i} t={t} at={0.1 + i * 0.08} height={110}><div style={{font: `600 88px/104px "${title}"`, whiteSpace: 'nowrap'}}>{line}</div></Rising>
-      ))}
-      <div style={{height: 40}} />
-      <Rising t={t} at={0.45} height={labels.name.length > 22 ? 116 : 60}><div style={{fontWeight: 600, fontSize: 44, lineHeight: '56px'}}>{labels.name}</div></Rising>
-      <Rising t={t} at={0.53} height={140}><div style={{fontSize: 32, lineHeight: '44px', color: colors.secondary}}>{labels.role}</div></Rising>
-    </div>
-    <div style={{position: 'absolute', left: 96, bottom: 96, width: 600, fontFamily: body, fontSize: 26, lineHeight: '38px', color: colors.secondary}}>
-      <Rising t={t} at={0.8} height={labels.place.length > 40 ? 80 : 42}><div style={{fontSize: 28, lineHeight: '40px', color: colors.text}}>{labels.place}</div></Rising>
-      <Rising t={t} at={0.86} height={42}>{labels.link}</Rising>
-      <Rising t={t} at={begin + 0.35} height={42}>{labels.translated}</Rising>
-    </div>
-  </>
-);
+const Labels = ({labels, t, begin, colors, title, body}) => {
+  const date = Math.min(88, ...labels.date.map((line) => (88 * COLUMN) / measure(line, 88, 600, title)));
+  return (
+    <>
+      <div style={{position: 'absolute', left: 96, top: 96, width: COLUMN, color: colors.text, fontFamily: body}}>
+        {labels.date.map((line, i) => (
+          <Rising key={i} t={t} at={0.1 + i * 0.08} height={110}><div style={{font: `600 ${date}px/104px "${title}"`, whiteSpace: 'nowrap'}}>{line}</div></Rising>
+        ))}
+        <div style={{height: 40}} />
+        <Rising t={t} at={0.45} height={labels.name.length > 22 ? 116 : 60}><div style={{fontWeight: 600, fontSize: 44, lineHeight: '56px'}}>{labels.name}</div></Rising>
+        <Rising t={t} at={0.53} height={140}><div style={{fontSize: 32, lineHeight: '44px', color: colors.secondary}}>{labels.role}</div></Rising>
+      </div>
+      <div style={{position: 'absolute', left: 96, bottom: 96, width: 600, fontFamily: body, fontSize: 26, lineHeight: '38px', color: colors.secondary}}>
+        <Rising t={t} at={0.8} height={labels.place.length > 40 ? 80 : 42}><div style={{fontSize: 28, lineHeight: '40px', color: colors.text}}>{labels.place}</div></Rising>
+        <Rising t={t} at={0.86} height={42}>{labels.link}</Rising>
+        <Rising t={t} at={begin + 0.35} height={42}>{labels.translated}</Rising>
+      </div>
+    </>
+  );
+};
 
 export const AuthorScene = ({scene, style}) => {
   const {fps} = useVideoConfig();
@@ -153,7 +160,7 @@ export const AuthorScene = ({scene, style}) => {
   const title = style?.fonts?.[0]?.family || 'IBM Plex Sans';
   const body = style?.fonts?.[1]?.family || title;
   const {images, shapes, area, paras, labels, begin, backdrop} = scene.data;
-  const ready = useFaces(body);
+  const ready = useFaces(`${title}|${body}`);
   const plan = React.useMemo(() => ready && layOut({paras, area}, body), [ready, paras, area, body]);
   if (!plan) return null;
 

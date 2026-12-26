@@ -8,6 +8,7 @@ typed anew: a scene shows this picture first and lays the translation over it.
 import json
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 from pathlib import Path
@@ -26,6 +27,9 @@ HEAD, ONE_SHEET, SHEET_GAP = 700, 2600, 16
 REFUSED = (403, 429, 503)
 MISSING = 400
 LINK_CHARS = 42
+MARGIN = 24
+# A site without its scripts may start with an empty band; more than this is not shown.
+BLANK, BLANK_LEFT, ONE_COLOUR = 40, 14, 6
 
 
 def is_post(url):
@@ -73,6 +77,20 @@ def _browser():
     return graphics._require_browser(status)["path"]
 
 
+def _blank_top(picture):
+    """How many pixels of the page are one empty band at its very top."""
+    width, _height = struct.unpack(">II", picture.read_bytes()[16:24])
+    raw = subprocess.run(  # noqa: S603 - own argv without a shell
+        ["ffmpeg", "-v", "error", "-i", str(picture), "-f", "rawvideo", "-pix_fmt", "gray", "-"],  # noqa: S607
+        capture_output=True,
+        timeout=LIMIT_S,
+        check=True,
+    ).stdout
+    rows = [raw[at : at + width] for at in range(0, len(raw), width)]
+    band = next((n for n, row in enumerate(rows) if max(row) - min(row) > ONE_COLOUR), 0) // SCALE
+    return band - BLANK_LEFT if band > BLANK else 0
+
+
 def open_page(url, clips=(), files=()):
     """What is on the page, and the pictures of the asked clips in `files`."""
     if not public_url(url):
@@ -80,13 +98,14 @@ def open_page(url, clips=(), files=()):
     way = route(url)
     with tempfile.TemporaryDirectory(prefix="gb-page-") as folder:
         work = Path(folder)
+        head = {"x": 0, "y": 0, "w": way["width"], "h": HEAD}
         job = {
             **way,
             "browser": _browser(),
             "shapes": [selector for selector, _radius in way["shapes"]],
             "scale": SCALE,
-            "clips": list(clips),
-            "files": [str(file) for file in files],
+            "clips": [*clips, head],
+            "files": [*(str(file) for file in files), str(work / "head.png")],
             "answer": str(work / "answer.json"),
             "timeout_ms": LIMIT_S * 1000,
         }
@@ -109,6 +128,8 @@ def open_page(url, clips=(), files=()):
         if done.returncode or not (work / "answer.json").is_file():
             raise ProviderError(f"{url} could not be captured: {(done.stderr or '').strip()[-300:] or 'no detail'}")
         page = json.loads((work / "answer.json").read_text(encoding="utf-8"))
+        shown = page["status"] < MISSING and page["blocks"] and not way["shapes"]
+        page["blank"] = _blank_top(work / "head.png") if shown else 0
     if page["status"] in REFUSED:
         raise SourceRefusedError(f"{url} refuses this computer (HTTP {page['status']}).")
     if page["status"] >= MISSING or not page["blocks"]:
@@ -213,7 +234,12 @@ def sheets(page, area):
         clip = {"x": left - 4, "y": 0, "w": right - left + 8, "h": low + 4}
         return [{**clip, "at": 0}]
     whole = {"x": 0, "w": page["width"]}
-    start = area["top"] - HEAD
+    left, right = min(p["x"] for p in area["paras"]), max(p["x"] + p["w"] for p in area["paras"])
+    if right > page["width"]:
+        # A site that does not follow a narrow screen: the column of the quotation instead of its left half.
+        whole = {"x": max(0, left - MARGIN)}
+        whole["w"] = right + MARGIN - whole["x"]
+    head, start = page.get("blank") or 0, area["top"] - HEAD
     if area["top"] <= ONE_SHEET:
-        return [{**whole, "y": 0, "h": foot, "at": 0}]
-    return [{**whole, "y": 0, "h": HEAD, "at": 0}, {**whole, "y": start, "h": foot - start, "at": HEAD + SHEET_GAP}]
+        return [{**whole, "y": head, "h": foot - head, "at": 0}]
+    return [{**whole, "y": head, "h": HEAD, "at": 0}, {**whole, "y": start, "h": foot - start, "at": HEAD + SHEET_GAP}]

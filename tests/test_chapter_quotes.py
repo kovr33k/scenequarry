@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import _isolation  # noqa: F401
@@ -119,11 +120,12 @@ class TextTests(unittest.TestCase):
     def test_wrong_captions_are_asked_for_once_more(self):
         row = {**LABELS, "place": "speech-1", "pages": [URL, "https://invented.example/x"]}
         answers = [{"places": [{**row, "keys": []}]}, {"places": [row]}]
-        job = (place("speech-1", card=CARD), {"text": SPEECH}, False, f"He says it <{URL}>")
+        job = (place("speech-1", card=CARD), {"text": SPEECH}, "A lecture | School", f"He says it <{URL}>")
         with patch.object(quote_texts, "ask", side_effect=answers) as asked:
             found = quote_texts.ask_labels([job], {})
         self.assertEqual([URL], found["speech-1"]["pages"])
         self.assertIn("no key carries the main thought", asked.call_args.args[0])
+        self.assertIn("said on camera in: A lecture | School", asked.call_args.args[0])
 
     def test_the_post_itself_is_opened_when_a_search_shows_it(self):
         found = page(block(SPOKEN, 50, post="leader/134"))
@@ -178,6 +180,46 @@ class PageTests(unittest.TestCase):
         head, body = page_capture.sheets(low, area)
         self.assertEqual((0, page_capture.HEAD), (head["at"], head["h"]))
         self.assertEqual((page_capture.HEAD + page_capture.SHEET_GAP, 4300), (body["at"], body["y"]))
+
+    def test_a_wide_page_is_shown_by_its_column_and_without_its_empty_top(self):
+        wide = {**page(block("Title", 100), block(SPOKEN, 5000), height=9000), "width": 200, "blank": 90}
+        paras = page_capture.paragraphs(wide)
+        area = page_capture.region(paras, page_capture.locate(paras, "I do not", "the same"))
+        for sheet in page_capture.sheets(wide, area):
+            self.assertGreaterEqual(sheet["x"] + sheet["w"], max(p["x"] + p["w"] for p in area["paras"]))
+        self.assertEqual(90, page_capture.sheets(wide, area)[0]["y"])
+
+    @skip_unless_ffmpeg
+    def test_the_empty_top_of_a_page_is_measured(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for band, blank in ((300, 100 - page_capture.BLANK_LEFT), (60, 0)):
+                picture = Path(folder) / f"{band}.png"
+                draw = f"drawbox=y={band}:w=40:h=40:color=black:t=fill"
+                source = ["-f", "lavfi", "-i", f"color=white:s=90x600,{draw}"]
+                subprocess.run(["ffmpeg", "-v", "error", *source, "-frames:v", "1", str(picture)], check=True)
+                self.assertEqual(blank, page_capture._blank_top(picture))
+
+    def test_small_print_is_translated_in_larger_type(self):
+        def area(size):
+            return {"paras": page_capture.paragraphs(page(block(SPOKEN, 100, size=size)))}
+
+        self.assertEqual(1, quote_scenes._larger(area(16.0), 480))
+        self.assertAlmostEqual(quote_scenes.READABLE, quote_scenes._larger(area(8.5), 480) * 8.5 * 1065 / 480)
+        self.assertEqual(quote_scenes.LARGEST, quote_scenes._larger(area(4.0), 480))
+
+    def test_an_institution_stands_before_the_footage_of_its_own_lines(self):
+        there = place("un-1", shows="Un cartel en la ONU")
+        near, page_place = place("crimea-1", shows="El Parlamento"), place("crimea-2", "document")
+        ledger = SimpleNamespace(data={"items": []})
+        with patch.object(quotes, "_candidate", side_effect=lambda _ledger, p: {"id": p["id"]}):
+
+            def behind(name, *places):
+                found = quotes.backdrop(ledger, [*places, page_place], page_place, {"labels": {"name": name}})
+                return found and found["id"]
+
+            self.assertEqual("crimea-1", behind("Consejo de Seguridad de la ONU", there, near))
+            self.assertIsNone(behind("Consejo de Seguridad de la ONU", there))
+            self.assertEqual("un-1", behind("Ana Cartel", there, near))
 
     def test_a_refusal_is_not_worked_around(self):
         def answer(command, **_options):
@@ -319,6 +361,9 @@ class CommandTests(unittest.TestCase):
         row = place("speech-1", line=SPEECH, seconds=3.6, card=CARD, wants="speech", shots=[shot])
         save_plan(self.project, row)
         self.assertTrue(quotes.spoken_at_source(row))
+        videos = {ONE: {"title": "A lecture", "channel": "School", "date": "20220616"}}
+        self.assertEqual("A lecture | School | uploaded 20220616", quotes._heard_in(row, videos))
+        self.assertEqual("", quotes._heard_in({**row, "kind": "document"}, videos))
         self.assertIn("chapter-fragments", self.run_command()["waiting"]["speech-1"])
 
     @skip_unless_ffmpeg

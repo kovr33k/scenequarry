@@ -24,7 +24,7 @@ DATE_CHARS = 17
 SHORT_QUOTE = 12
 MARKED = re.compile(r"⟦(.*?)⟧", re.DOTALL)
 
-LABELS_PROMPT = """A documentary shows every quotation at its source: the recording in which the person says it, or the original page on which it was written. For each PLACE below return the words that stand beside it, in the language of the narration, using only what the narration and its SOURCES confirm.
+LABELS_PROMPT = """A documentary shows every quotation at its source: the recording in which the person says it, or the original page on which it was written. For each PLACE below return the words that stand beside it, in the language of the narration, using only what the narration and its SOURCES confirm. For a place said on camera the viewer sees the named recording: date and where are those of that very recording, also when the sources quote the same words from elsewhere; its upload is not earlier than the event.
 - place: its id.
 - date: when it was said or published, written out in full for the screen, without abbreviations, in one or two lines of up to 16 characters, such as "17 de septiembre" and "de 2022". Month and year when the day is not confirmed.
 - name: who said or wrote it, spelled as in the narration, else as its language usually writes the name. For a document its title or the body that adopted it.
@@ -129,15 +129,15 @@ def _too_long(row, quote):
 
 
 def ask_labels(jobs, options):
-    """{place id: captions} for [(place, beat, whether it is said on camera, sources)]; wrong ones are asked again."""
+    """{place id: captions} for [(place, beat, the recording it is said in or "", sources)]; wrong ones are asked again."""
     text = "\n".join(
-        f"PLACE {place['id']} ({'said on camera' if spoken else 'written'})\n"
+        f"PLACE {place['id']} ({'said on camera in: ' + heard if heard else 'written'})\n"
         f"  narration: {beat['text']}\n  QUOTE: {place['card']['big']}\n"
         f"  noted before: {place['card']['label']} | {place['card']['source']}\n  SOURCES: {behind or 'none'}"
-        for place, beat, spoken, behind in jobs
+        for place, beat, heard, behind in jobs
     )
     quotes, found = {place["id"]: place["card"]["big"] for place, *_rest in jobs}, {}
-    known = {place["id"]: behind for place, _beat, _spoken, behind in jobs}
+    known = {place["id"]: behind for place, _beat, _heard, behind in jobs}
     prompt = LABELS_PROMPT.replace("{short}", str(SHORT_QUOTE)) + text + "\n"
     for step in ("quote-labels", "quote-labels-fix"):
         answer, wrong = ask(prompt, LABELS_SCHEMA, step=step, **options), []

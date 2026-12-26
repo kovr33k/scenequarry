@@ -25,6 +25,8 @@ KEY_CHARS = 26
 KEY_HOLD_S = 1.7
 LEAD_IN_S, LEAD_OUT_S = 3.0, 1.5
 BOLD = 600
+# The translation of small print is set larger than the original: at least this many pixels of a 1080 picture.
+READABLE, CARD_WIDTH, LARGEST = 28, 1065, 1.6
 # Optional sounds of a page, each with its volume: files with these names in a folder of the project's style pack.
 SOUNDS = {"quote-open": 0.2, "quote-move": 0.1}
 
@@ -56,6 +58,12 @@ def _read_words(times):
     ]
 
 
+def _larger(area, width):
+    """How much larger than the original the translation is set, so that it can be read on the screen."""
+    letters = sorted(para["size"] for para in area["paras"] for _word in para["words"])
+    return min(LARGEST, max(1.0, READABLE / (letters[len(letters) // 2] * CARD_WIDTH / width)))
+
+
 def translated_paragraphs(area, texts, times, keys, shift):
     """Paragraphs of the scene: the type of the original with the words of the translation, the read ones timed."""
     read, marks = _read_words(times), key_marks(keys, times["words"])
@@ -75,7 +83,8 @@ def translated_paragraphs(area, texts, times, keys, shift):
             words.append(row)
         out.append(
             {
-                **{key: round(para[key], 2) for key in ("x", "w", "size", "line")},
+                **{key: round(para[key], 2) for key in ("x", "w")},
+                **{key: round(para[key] * area["larger"], 2) for key in ("size", "line")},
                 "y": round(para["y"] + shift, 2),
                 "gap": round(max(0.0, para["y"] - previous["y"] - previous["h"]), 2) if previous else 0,
                 "weight": BOLD if para["weight"] >= BOLD else 400,
@@ -211,6 +220,7 @@ def document_scene(ledger, job, record, found):
         if not target.is_file():
             quote_media.cut_backdrop(path, start, min(length / 1000, scene.seconds), scene.seconds, target)
         view["src"] = scene.add(target.name, behind, f"Backdrop from {behind['id']}")
+    area["larger"] = _larger(area, _shapes(whole, clips)[-1]["w"])
     begin = max(0.05, round(times["words"][0][1] - times["start"] - EARLY_S - BEGIN_S, 3))
     top, bottom, quote = (round(y + shift, 2) for y in (area["top"], area["bottom"], word[2]))
     scene.data = {
