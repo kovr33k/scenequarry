@@ -280,6 +280,7 @@ class CommandTests(unittest.TestCase):
         text = f"Dijo: ⟦{QUOTED}⟧. Nadie volvió a preguntar."
         return {
             "quote-labels": {"places": [{**LABELS, "place": "speech-1"}]},
+            "quote-captions": {"pictures": [{"picture": 1, "top": 80}]},
             "quote-find": {"found": True, "begins": "I do not want", "ends": "do the same.", "translated": "Traducido"},
             "quote-translate": {
                 "paragraphs": [{"n": 1, "text": "Habla"}, {"n": 2, "text": "Preguntaron."}, {"n": 3, "text": text}]
@@ -385,6 +386,7 @@ class CommandTests(unittest.TestCase):
 
         data, voice = scene()
         self.assertEqual(("example.org/video", ["unknown"]), (data["labels"]["link"], voice))
+        self.assertEqual((0.2, 1), (data["covered"], self.calls.count("quote-captions")))
         self.assertIn("video", data)
         shown = plan(self.project)["places"][0]
         self.assertEqual(("exact", True), (shown["grade"], quotes.spoken_at_source(shown)))
@@ -393,10 +395,39 @@ class CommandTests(unittest.TestCase):
         self.assertIn("paras", data)
         self.assertFalse(quotes.spoken_at_source(plan(self.project)["places"][0]))
 
+    def test_a_recording_with_other_words_gives_way_to_the_page(self):
+        def row(number, match):
+            ident, need = f"speech-{number}", f"speech-{number}:00000000"
+            shot = {"video": ONE, "t": 30.0, "to": 34.0, "kind": "person_speaking", "need": need}
+            moments.append({"need": need, "from": 30.0, "to": 34.0, "says": f"heard {number}", "match": match})
+            return place(ident, card=CARD, wants="speech", need=need, shots=[shot])
+
+        moments = []
+        rows = [row(1, "same_claim"), row(2, "same_claim"), row(3, "same_quote")]
+        answer = {"places": [{"place": "speech-1", "said": False}, {"place": "speech-2", "said": True}]}
+
+        def check():
+            quotes._own_recordings(self.args, rows)
+            quotes._check_words(self.args, rows, {})
+            return [quotes.spoken_at_source(found) for found in rows]
+
+        with (
+            patch.object(quotes, "catalogue", return_value={"videos": {ONE: {"speech": moments}}}),
+            patch.object(quote_texts, "ask", return_value=answer) as asked,
+        ):
+            self.assertEqual([False, True, True], check())
+            self.assertEqual([False, True, True], check())
+            self.assertEqual(1, asked.call_count)
+            self.assertIn("HEARD: heard 1", asked.call_args.args[0])
+            self.assertNotIn("speech-3", asked.call_args.args[0])
+            self.args.file = str(Path(self.project) / "said.json")
+            Path(self.args.file).write_text('{"quotes": [{"place": "speech-1", "said": true}]}', encoding="utf-8")
+            self.assertEqual([True, True, True], check())
+            self.assertEqual(1, asked.call_count)
+
     def test_captions_of_others_are_measured_once(self):
         clip = {"id": "clip-1", "check": {"text_over": True}}
         self.assertIsNone(quote_scenes.captions_height({}, clip))
-        self.assertEqual(0, quote_scenes.captions_height({}, {"id": "clip-2", "check": {"text_over": False}}))
         shot = {"video": ONE, "t": 30.0, "to": 34.0, "kind": "person_speaking", "need": "speech-1:00000000"}
         spoken = place("speech-1", card=CARD, wants="speech", shots=[shot])
         other = {**spoken, "id": "speech-2", "need": "speech-2:00000000"}

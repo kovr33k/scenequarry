@@ -22,6 +22,7 @@ A card only claims that somebody said this. A viewer of a documentary wants to s
 - **All visible text is translated**, in grey; only the words that are read turn dark. An untranslated rest beside a translated sentence looked like a mistake.
 - **The voice of the person stays audible** under the translator. The recording is sped up to end with the translation; slowing the translator down sounded wrong.
 - **A model finds, code checks.** The model names the page and the passage; code finds the passage on the captured page. The quotation inside the translation must be the narration word for word, so the approved script stays the only wording.
+- **The recording holds these very words, or it is not shown.** The same person saying something similar on another day looks convincing and is wrong: in the first full episode two of 29 recordings were of this kind. Such a quotation goes to its original page.
 - **A missing original stays a gap.** The place is listed as waiting. A graphic in its place would hide that the source was not found.
 
 ## Considered and rejected

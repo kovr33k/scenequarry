@@ -315,14 +315,15 @@ def captions_height(record, c):
     known = record.get("captions") or {}
     if "height" in known and known.get("clip") in (None, c["id"]):
         return known["height"]
-    return None if (c.get("check") or {}).get("text_over") else 0
+    return None
 
 
 def speech_scene(project, ledger, job, record, c):
     """The recording with its captions, and the person's voice as a sound of the scene."""
     place, _beat, times = job
     recording, covered = recording_of(project, ledger, place, c), captions_height(record, c)
-    covered = USUAL_CAPTIONS if covered is None else covered
+    if covered is None:
+        covered = USUAL_CAPTIONS if (c.get("check") or {}).get("text_over") else 0
     decided = [record["labels"], recording, c["approval"]["status"], covered]
     scene = Scene(ledger, place, times, "speech", decided)
     video, pages = scene.folder / "recording.mp4", record["labels"].get("pages") or []

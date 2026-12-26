@@ -37,6 +37,7 @@ from .quote_texts import (
     ask_captions,
     ask_labels,
     ask_translation,
+    ask_words,
     find_page,
     materials,
     sources,
@@ -59,8 +60,8 @@ RECORDINGS_PER_LOOK = 6
 
 def spoken_at_source(place):
     """Whether the plan or its corrections hold the very recording in which these words are said."""
-    if place.get("recording") == "picture":
-        return True
+    if place.get("recording"):
+        return place["recording"] == "picture"
     shot = (place.get("shots") or [{}])[0]
     return place["wants"] == "speech" and place["kind"] == "footage" and place["grade"] == "exact" and "to" in shot
 
@@ -125,7 +126,7 @@ def backdrop(ledger, places, place, record):
     if named is not None:
         return next((c for c in ledger.data["items"] if c["id"] == named and _clip_source(ledger.root, c)), None)
     own = _candidate(ledger, place) if place["shots"] else None
-    if own:
+    if own and not (own.get("check") or {}).get("text_over"):
         return own
     name = record["labels"]["name"].split()
     person = name and name[-1][:1].isupper() and not {"de", "del"} & set(name)
@@ -170,14 +171,59 @@ def _given(args):
     return rows
 
 
+def _asked(args, places):
+    """The quotations that this call is about."""
+    return [
+        place
+        for place in places
+        if quoted(place)
+        and (not args.chapter or place["chapter"] in args.chapter)
+        and (not args.beat or place["beat"] in args.beat)
+    ]
+
+
+def _check_words(args, places, options):
+    """Send a quotation to its original page when the recording that was found holds other words.
+
+    The search calls a moment the same quotation or only the same claim; the second is right often enough to be used
+    and wrong often enough to be checked."""
+    known, videos, open_ = read(args.project, QUOTES, {"quotes": {}})["quotes"], catalogue(args.project)["videos"], []
+    given = _given(args)
+    for place in _asked(args, places):
+        settled = "said" in given.get(place["id"], {}) or ("said" in known.get(place["need"], {}) and not args.replace)
+        if settled or place.get("recording") or not spoken_at_source(place):
+            continue
+        speech = (videos.get(place["shots"][0]["video"]) or {}).get("speech") or []
+        moments = [row for row in speech if row["need"] == place["need"]]
+        if moments and all(row.get("match") != "same_quote" for row in moments):
+            open_.append((place, " [...] ".join(row.get("says") or "" for row in moments)))
+    parts = [open_[i : i + QUOTES_PER_CALL] for i in range(0, len(open_), QUOTES_PER_CALL)]
+    said = {}
+    for _part, answer in in_parallel(lambda part: ask_words(part, options), parts):
+        said.update(answer or {})
+    for place, _heard in open_:
+        if said.get(place["id"]) is False:
+            place["recording"] = "page"
+    found = {place["need"]: said[place["id"]] for place, _heard in open_ if place["id"] in said}
+
+    def keep(data):
+        for need, value in found.items():
+            data["quotes"].setdefault(need, {})["said"] = value
+
+    if found:
+        update(args.project, QUOTES, {"format": 1, "quotes": {}}, keep)
+
+
 def _own_recordings(args, places):
-    """Mark the quotations whose recording was given by hand: shown, or only heard behind the page."""
+    """Mark the quotations whose recording was given by hand, shown or only heard behind the page, or holds other words."""
     known, given = read(args.project, QUOTES, {"quotes": {}})["quotes"], _given(args)
     for place in places:
         record = {**(known.get(place["need"]) or {}), **given.get(place["id"], {})} if quoted(place) else {}
         place.pop("recording", None)
         if record.get("recording"):
             place["recording"] = "voice" if record["recording"].get("voice_only") else "picture"
+        elif record.get("said") is False:
+            place["recording"] = "page"
 
 
 def _records(args, jobs):
@@ -187,7 +233,9 @@ def _records(args, jobs):
     if unknown:
         raise ValueError(f"No quotation in the asked part of the plan has this place: {', '.join(sorted(unknown))}.")
     for place, _beat, _times in jobs:
-        record = {} if args.replace else dict(known.get(place["need"]) or {})
+        record = dict(known.get(place["need"]) or {})
+        if args.replace:
+            record = {key: record[key] for key in ("said",) if key in record}
         quote = place["card"]["big"]
         if record.get("quote", quote) != quote:
             record["labels"] = {key: v for key, v in (record.get("labels") or {}).items() if key != "keys"}
@@ -224,7 +272,7 @@ def _complete_labels(args, jobs, records, options):
 
 
 def _measure_captions(ledger, jobs, records, setup):
-    """Have the captions of other channels measured in the recordings that carry some, several at a time."""
+    """Have the captions and logos of other channels measured in every recording once, several at a time."""
     open_ = []
     for place, _beat, _times in jobs:
         record = records[place["need"]]
@@ -294,10 +342,7 @@ def _pauses(project):
 def _jobs(args, places):
     """[(place, beat, times)] of the asked quotations."""
     beats, pauses, out = {beat["id"]: beat for beat in chapter_beats(args.project)}, _pauses(args.project), []
-    for place in places:
-        asked = not args.chapter or place["chapter"] in args.chapter
-        if not quoted(place) or not asked or (args.beat and place["beat"] not in args.beat):
-            continue
+    for place in _asked(args, places):
         try:
             beat = beats[place["beat"]]
             out.append((place, beat, timing(beat, places, place, pauses.get(beat["id"], 0.0))))
@@ -361,12 +406,13 @@ def quotes_command(args):
     from .rendering import render
 
     project, places = args.project, plan(args.project)["places"]
+    log = folder(project) / USAGE
+    before, setup, waiting = usage_lines(log), _setup(args, places, log), {}
     _own_recordings(args, places)
+    _check_words(args, places, setup["options"])
     jobs = _jobs(args, places)
     if not jobs:
         raise ValueError("The plan has no quotation for this: run chapter-wanted and chapter-plan first.")
-    log = folder(project) / USAGE
-    before, setup, waiting = usage_lines(log), _setup(args, places, log), {}
     records, ledger = _records(args, jobs), Ledger(project, recover=False)
 
     def keep(*needs):

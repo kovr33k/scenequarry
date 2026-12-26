@@ -59,8 +59,13 @@ TRANSLATE_PROMPT = """The original page of a quotation stands on screen and turn
 - text: its translation, about as long as the original. The words of QUOTE must stand in it exactly as the voice reads them, in the same order, each run of them inside ⟦ and ⟧, and nothing else inside those marks. What the page says between them stays outside the marks. Write the words around them so that the whole paragraph reads as one correct text. Do not repeat the quotation without marks.
 
 """
-CAPTIONS_PROMPT = """Each attached picture shows three frames of ONE recording side by side; the yellow band above them carries its number. Thin lines divide the height of the frames below the band into ten equal parts. Another channel may have laid captions, banners, a ticker or subtitles over the foot of the frames; the film hides them under its own lines and has to know how high they reach.
-- top: where the highest of them begins, in percent of the height of a frame, counted from its upper edge below the band: 90 when they fill the last tenth. Take the highest of the three frames. 100 when nothing was laid over the lower half. Ignore channel logos, anything in the upper half, and letters that stand in the filmed room, such as a plate on a lectern.
+WORDS_PROMPT = """A documentary shows the very recording in which a person says a quotation, with their own voice under the translator. For each PLACE compare QUOTE, the translated words of the script, with HEARD, the subtitles of the recording in its own language. A machine wrote the subtitles: they hold errors, hesitations and words of other speakers.
+- said: true when the quotation translates words that are heard there, also when it shortens them, cuts between them or changes their order. False when the person only expresses a similar opinion in other words, when a wish has become a fact, when the claim is stronger or weaker, or when the words are missing. Such a quotation comes from another occasion, and the film shows its original page instead.
+
+"""
+WORDS_SCHEMA = obj(places=array(obj(place=TEXT, said=FLAG)))
+CAPTIONS_PROMPT = """Each attached picture shows three frames of ONE recording side by side; the yellow band above them carries its number. Thin lines divide the height of the frames below the band into ten equal parts. Another channel may have laid captions, banners, a ticker, subtitles or its logo over the foot of the frames; the film hides them under its own lines and has to know how high they reach.
+- top: where the highest of them begins, in percent of the height of a frame, counted from its upper edge below the band: 90 when they fill the last tenth. Take the highest of the three frames. 100 when nothing was laid over the lower half. Ignore anything in the upper half, and letters that stand in the filmed room, such as a plate on a lectern.
 
 """
 CAPTIONS_SCHEMA = obj(pictures=array(obj(picture=INTEGER, top=INTEGER)))
@@ -162,6 +167,14 @@ def ask_labels(jobs, options):
             + "\nReturn only these places, corrected and complete.\n"
         )
     return found
+
+
+def ask_words(rows, options):
+    """{place id: whether the recording holds the quoted words} for [(place, heard words)]."""
+    text = "\n".join(f"PLACE {p['id']}\n  QUOTE: {p['card']['big']}\n  HEARD: {heard}" for p, heard in rows)
+    answer = ask(WORDS_PROMPT + text + "\n", WORDS_SCHEMA, step="quote-words", **options)
+    asked = {p["id"] for p, _heard in rows}
+    return {row["place"]: row["said"] for row in answer["places"] if row["place"] in asked}
 
 
 def ask_captions(sheets, options):
