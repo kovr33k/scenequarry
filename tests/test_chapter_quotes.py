@@ -393,6 +393,34 @@ class CommandTests(unittest.TestCase):
         self.assertIn("paras", data)
         self.assertFalse(quotes.spoken_at_source(plan(self.project)["places"][0]))
 
+    def test_captions_of_others_are_measured_once(self):
+        clip = {"id": "clip-1", "check": {"text_over": True}}
+        self.assertIsNone(quote_scenes.captions_height({}, clip))
+        self.assertEqual(0, quote_scenes.captions_height({}, {"id": "clip-2", "check": {"text_over": False}}))
+        shot = {"video": ONE, "t": 30.0, "to": 34.0, "kind": "person_speaking", "need": "speech-1:00000000"}
+        spoken = place("speech-1", card=CARD, wants="speech", shots=[shot])
+        other = {**spoken, "id": "speech-2", "need": "speech-2:00000000"}
+        records = {p["need"]: {} for p in (spoken, other)}
+        jobs = [(p, {}, {}) for p in (spoken, other)]
+        answer = {"pictures": [{"picture": 2, "top": 100}, {"picture": 1, "top": 68}]}
+
+        def measure():
+            quotes._measure_captions(None, jobs, records, {"project": self.project, "options": {}})
+
+        with (
+            patch.object(quotes, "_candidate", return_value=clip),
+            patch.object(quotes, "recording_of", return_value={}),
+            patch.object(quote_media, "three_frames"),
+            patch.object(quotes, "label_pictures", side_effect=lambda pictures, _folder: pictures),
+            patch.object(quote_texts, "ask", return_value=answer) as asked,
+        ):
+            measure()
+            measure()
+        self.assertEqual(1, asked.call_count)
+        self.assertEqual([0.32, 0], [row["captions"]["height"] for row in records.values()])
+        self.assertEqual(0.32, quote_scenes.captions_height(records[spoken["need"]], clip))
+        self.assertIsNone(quote_scenes.captions_height(records[spoken["need"]], {**clip, "id": "clip-9"}))
+
     def test_a_plan_without_quotations_says_so(self):
         save_plan(self.project, place("speech-1"))
         with self.assertRaisesRegex(ValueError, "no quotation"):

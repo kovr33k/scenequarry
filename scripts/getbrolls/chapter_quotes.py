@@ -9,6 +9,7 @@ where a person or an agent can correct it.
 """
 
 import json
+import tempfile
 from argparse import Namespace
 from pathlib import Path
 
@@ -23,9 +24,27 @@ from .codex_agent import in_parallel, usage_lines, usage_since
 from .http import ProviderError, SourceRefusedError
 from .ledger import Ledger, atomic_write
 from .models import now
-from .quote_scenes import bind, bring_sounds, document_scene, own_recording, speech_scene
-from .quote_texts import ask_labels, ask_translation, find_page, materials, sources, wrong_labels, wrong_translation
+from .quote_scenes import (
+    bind,
+    bring_sounds,
+    captions_height,
+    document_scene,
+    own_recording,
+    recording_of,
+    speech_scene,
+)
+from .quote_texts import (
+    ask_captions,
+    ask_labels,
+    ask_translation,
+    find_page,
+    materials,
+    sources,
+    wrong_labels,
+    wrong_translation,
+)
 from .runtime import command_lock_wait, project_lock, record_warning
+from .storyboard_sheets import label_pictures
 from .visuals_export import _clip_source, _tokens
 
 QUOTES = "quotes.json"
@@ -33,7 +52,7 @@ QUOTES = "quotes.json"
 LEAD_S = {"document": 2.6, "speech": quote_media.AHEAD_S}
 LONGEST_PAUSE_S = 2.0
 QUOTES_PER_CALL = 8
-RENDERERS = 2
+RECORDINGS_PER_LOOK = 6
 
 # ---------- What is quoted, and when ----------
 
@@ -204,6 +223,34 @@ def _complete_labels(args, jobs, records, options):
                 record["labels"].pop("place", None)
 
 
+def _measure_captions(ledger, jobs, records, setup):
+    """Have the captions of other channels measured in the recordings that carry some, several at a time."""
+    open_ = []
+    for place, _beat, _times in jobs:
+        record = records[place["need"]]
+        c = (own_recording(record) or _candidate(ledger, place)) if spoken_at_source(place) else None
+        if c and captions_height(record, c) is None:
+            open_.append((place, record, c))
+    with tempfile.TemporaryDirectory(prefix="gb-captions-") as folder_:
+
+        def frames(row):
+            place, _record, c = row
+            target = Path(folder_) / f"{place['id']}.jpg"
+            quote_media.three_frames(recording_of(setup["project"], ledger, place, c), target)
+            return target
+
+        def look(part):
+            work = Path(folder_) / part[0][0][0]["id"]
+            work.mkdir()
+            return ask_captions(label_pictures([sheet for _row, sheet in part], work), setup["options"])
+
+        seen = [(row, sheet) for row, sheet in in_parallel(frames, open_) if sheet]
+        parts = [seen[i : i + RECORDINGS_PER_LOOK] for i in range(0, len(seen), RECORDINGS_PER_LOOK)]
+        for part, heights in in_parallel(look, parts):
+            for ((_place, record, c), _sheet), height in zip(part, heights or [], strict=False):
+                record["captions"] = {"clip": c["id"], "height": height}
+
+
 def _document(ledger, job, record, setup):
     """The scene of a written quotation; what was found on the way stays in its record."""
     place, quote = job[0], job[0]["card"]["big"]
@@ -328,6 +375,7 @@ def quotes_command(args):
         update(project, QUOTES, {"format": 1, "quotes": {}}, lambda data: data["quotes"].update(found))
 
     _complete_labels(args, jobs, records, setup["options"])
+    _measure_captions(ledger, jobs, records, setup)
     keep(*records)
 
     def prepare(job):

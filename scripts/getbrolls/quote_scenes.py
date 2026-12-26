@@ -27,6 +27,8 @@ LEAD_IN_S, LEAD_OUT_S = 3.0, 1.5
 BOLD = 600
 # The translation of small print is set larger than the original: at least this many pixels of a 1080 picture.
 READABLE, CARD_WIDTH, LARGEST = 28, 1065, 1.6
+# The height of a lower third, for captions that could not be measured.
+USUAL_CAPTIONS = 0.2
 # Optional sounds of a page, each with its volume: files with these names in a folder of the project's style pack.
 SOUNDS = {"quote-open": 0.2, "quote-move": 0.1}
 
@@ -279,7 +281,7 @@ def _voice(ledger, scene, recording, video):
     return voice.stem
 
 
-def _recording(project, ledger, place, c):
+def recording_of(project, ledger, place, c):
     """{path, first_s, last_s}: a file in which the quoted words are heard; a small one is fetched when none is here."""
     from . import social
     from .chapter_catalog import catalogue
@@ -308,18 +310,28 @@ def _recording(project, ledger, place, c):
     return {"path": path, "first_s": max(0.0, said["from_s"] - origin), "last_s": said["to_s"] - origin}
 
 
+def captions_height(record, c):
+    """How much of the picture's height captions of others take at its foot; None when nobody has measured it."""
+    known = record.get("captions") or {}
+    if "height" in known and known.get("clip") in (None, c["id"]):
+        return known["height"]
+    return None if (c.get("check") or {}).get("text_over") else 0
+
+
 def speech_scene(project, ledger, job, record, c):
     """The recording with its captions, and the person's voice as a sound of the scene."""
     place, _beat, times = job
-    recording = _recording(project, ledger, place, c)
-    scene = Scene(ledger, place, times, "speech", [record["labels"], recording, c["approval"]["status"]])
+    recording, covered = recording_of(project, ledger, place, c), captions_height(record, c)
+    covered = USUAL_CAPTIONS if covered is None else covered
+    decided = [record["labels"], recording, c["approval"]["status"], covered]
+    scene = Scene(ledger, place, times, "speech", decided)
     video, pages = scene.folder / "recording.mp4", record["labels"].get("pages") or []
     scene.sounds = [(_voice(ledger, scene, recording, video), 0.0)]
     scene.data = {
         "video": scene.add(video.name, c, f"Recording {c['id']}"),
         "seconds": scene.seconds,
         "labels": _labels(record, (c.get("own") or {}).get("url") or (pages or [c.get("source_url")])[0]),
-        "covered": bool((c.get("check") or {}).get("text_over")),
+        "covered": covered,
         "keys": key_lines(times, record["labels"]["keys"]),
     }
     scene.voice_of = c

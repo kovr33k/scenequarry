@@ -2,7 +2,7 @@ import React from 'react';
 import {AbsoluteFill, Easing, OffthreadVideo, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 
 // Words said on camera: the real recording with its date, the speaker, a small link and the main thought as it is said.
-// scene.data: {video, seconds, covered, labels, keys: [{from, to, lines: [{text, at, main}]}]}. The voice of the recording is a sound of the scene.
+// scene.data: {video, seconds, covered (height of foreign captions at the foot, 0..0.5), labels, keys: [{from, to, lines: [{text, at, main}]}]}. The voice of the recording is a sound of the scene.
 const LAND = Easing.bezier(0.16, 1, 0.3, 1);
 const LEAVE = Easing.bezier(0.6, 0, 0.9, 0.35);
 
@@ -38,12 +38,15 @@ export const AuthorScene = ({scene, style}) => {
   const title = style?.fonts?.[0]?.family || 'IBM Plex Sans';
   const body = style?.fonts?.[1]?.family || title;
   const {video, seconds, labels, keys, covered} = scene.data;
+  // Captions of another channel are moved out of the picture as far as that keeps the person whole, and the rest is hidden.
+  const zoom = covered ? Math.min(1.3, 1 / (1 - Math.max(0, covered - 0.1))) : 1;
+  const foot = covered ? Math.max(0, 1 - (1 - covered) * zoom) * 100 + 1.5 : 0;
+  const shade = [['f2', foot + 4 * (foot > 0)], ['d9', Math.max(20, foot + 9)], ['66', Math.max(38, foot + 20)], ['00', Math.max(52, foot + 34)]];
   const apart = labels.name.length + labels.role.length > 36;
   return (
     <AbsoluteFill style={{background: colors.background}}>
-      <OffthreadVideo muted src={staticFile(video)} style={{width: '100%', height: '100%', objectFit: 'cover', transformOrigin: '55% 24%', transform: `scale(${1.02 + (0.03 * t) / seconds})`}} />
-      {/* Captions of another channel at the foot of the picture must not be read through the shade. */}
-      <AbsoluteFill style={{background: `linear-gradient(to top, ${colors.background}${covered ? 'ff' : 'f2'} ${covered ? 24 : 0}%, ${colors.background}${covered ? 'f2 32' : 'd9 20'}%, ${colors.background}${covered ? '99 42' : '66 38'}%, ${colors.background}00 ${covered ? 56 : 52}%)`}} />
+      <OffthreadVideo muted src={staticFile(video)} style={{width: '100%', height: '100%', objectFit: 'cover', transformOrigin: zoom > 1 ? '50% 0%' : '55% 24%', transform: `scale(${zoom * (1.02 + (0.03 * t) / seconds)})`}} />
+      <AbsoluteFill style={{background: `linear-gradient(to top, ${colors.background} ${foot}%, ${shade.map(([alpha, at]) => `${colors.background}${alpha} ${at}%`).join(', ')})`}} />
       <div style={{position: 'absolute', left: 96, bottom: 84, color: colors.text, fontFamily: body}}>
         <Rising t={t} at={0.15} height={100} style={{font: `600 72px/88px "${title}"`}}>{labels.date.join(' ')}</Rising>
         {apart ? (

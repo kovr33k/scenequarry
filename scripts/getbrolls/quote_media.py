@@ -152,6 +152,15 @@ def cut_backdrop(path, start, length, seconds, target):
     )
 
 
+def three_frames(source, target):
+    """Three frames of the quoted words side by side, with a line at every tenth of the height."""
+    lasts = max(0.3, source["last_s"] - source["first_s"])
+    grid = "drawgrid=w=iw:h=ih/10:t=1:c=white@0.6"
+    picture = f"fps={3 / lasts:.4f}:start_time=0,scale=512:-2,setsar=1,{grid},tile=3x1"
+    where = ["-ss", f"{source['first_s']:.3f}", "-t", f"{lasts:.3f}", "-i", str(source["path"])]
+    run(["ffmpeg", "-v", "error", "-y", *where, "-vf", picture, "-frames:v", "1", str(target)], op="quote-frames")
+
+
 def crop_picture(path, clip, scale, target):
     """One clip out of a page picture that was made elsewhere, such as a page of a PDF file."""
     box = ":".join(str(round(clip[key] * scale)) for key in ("w", "h", "x", "y"))

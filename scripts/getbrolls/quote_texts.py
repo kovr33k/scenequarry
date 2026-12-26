@@ -59,6 +59,11 @@ TRANSLATE_PROMPT = """The original page of a quotation stands on screen and turn
 - text: its translation, about as long as the original. The words of QUOTE must stand in it exactly as the voice reads them, in the same order, each run of them inside ⟦ and ⟧, and nothing else inside those marks. What the page says between them stays outside the marks. Write the words around them so that the whole paragraph reads as one correct text. Do not repeat the quotation without marks.
 
 """
+CAPTIONS_PROMPT = """Each attached picture shows three frames of ONE recording side by side; the yellow band above them carries its number. Thin lines divide the height of the frames below the band into ten equal parts. Another channel may have laid captions, banners, a ticker or subtitles over the foot of the frames; the film hides them under its own lines and has to know how high they reach.
+- top: where the highest of them begins, in percent of the height of a frame, counted from its upper edge below the band: 90 when they fill the last tenth. Take the highest of the three frames. 100 when nothing was laid over the lower half. Ignore channel logos, anything in the upper half, and letters that stand in the filmed room, such as a plate on a lectern.
+
+"""
+CAPTIONS_SCHEMA = obj(pictures=array(obj(picture=INTEGER, top=INTEGER)))
 TRANSLATE_SCHEMA = obj(paragraphs=array(obj(n=INTEGER, text=TEXT)))
 
 
@@ -157,6 +162,14 @@ def ask_labels(jobs, options):
             + "\nReturn only these places, corrected and complete.\n"
         )
     return found
+
+
+def ask_captions(sheets, options):
+    """How much of the height captions of others take from the foot of each picture, 0 for none."""
+    prompt = CAPTIONS_PROMPT + f"There are {len(sheets)} pictures. Return each once.\n"
+    answer = ask(prompt, CAPTIONS_SCHEMA, step="quote-captions", images=sheets, **options)
+    tops = {row["picture"]: row["top"] for row in answer["pictures"]}
+    return [round(1 - min(100, max(50, tops.get(n, 100))) / 100, 2) for n in range(1, len(sheets) + 1)]
 
 
 def marked_words(text):
