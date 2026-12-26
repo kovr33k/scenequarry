@@ -771,6 +771,161 @@
         }
       ]
     },
+    "chapter-quotes": {
+      "help": "Show the quotations of a chapter at their source: the recording, or the page that turns into a translation",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "chapter",
+          "help": "Chapter id from BRIEF.md; repeat for several. Default: every chapter",
+          "nargs": null,
+          "option_strings": [
+            "--chapter"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "beat",
+          "help": "Only this line; repeat for several",
+          "nargs": null,
+          "option_strings": [
+            "--beat"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "page",
+          "help": "Original page of one quotation",
+          "nargs": null,
+          "option_strings": [
+            "--page"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "materials",
+          "help": "Materials folder of the research case, for the addresses of its sources",
+          "nargs": null,
+          "option_strings": [
+            "--materials"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": 3,
+          "dest": "workers",
+          "help": "Quotations prepared at the same time (default 3)",
+          "nargs": null,
+          "option_strings": [
+            "--workers"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "file",
+          "help": "Use this answer instead of asking the planning model",
+          "nargs": null,
+          "option_strings": [
+            "--file"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "replace",
+          "help": "Decide again lines that were already decided",
+          "nargs": 0,
+          "option_strings": [
+            "--replace"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": "gpt-6.3-astra",
+          "dest": "model",
+          "help": "Codex model that decides (default %(default)s)",
+          "nargs": null,
+          "option_strings": [
+            "--model"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": [
+            "high",
+            "low",
+            "medium",
+            "xhigh"
+          ],
+          "default": "high",
+          "dest": "effort",
+          "help": "Its reasoning effort (default high)",
+          "nargs": null,
+          "option_strings": [
+            "--effort"
+          ],
+          "required": false
+        }
+      ]
+    },
     "chapter-wanted": {
       "help": "Decide what the viewer should see on every line of a chapter, before anything is searched",
       "options": [

@@ -197,6 +197,7 @@ python3 scripts/gb.py chapter-wanted ...   # decide what every line needs on scr
 python3 scripts/gb.py chapter-gather ...   # search and view footage for every wanted picture
 python3 scripts/gb.py chapter-plan ...     # choose, and search again for what is missing
 python3 scripts/gb.py chapter-fragments ...  # check the real fragments, up to three per place
+python3 scripts/gb.py chapter-quotes ...   # quotations at their source: the recording or the original page
 python3 scripts/gb.py chapter-graphics ... # timed graphics scenes with facts from the dossier
 python3 scripts/gb.py chapter-draft ...    # watch the chapter through and list its problems
 python3 scripts/gb.py search ...    # search candidates in the chosen source

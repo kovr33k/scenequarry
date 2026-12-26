@@ -12,6 +12,7 @@ from _chapter import INTRO, SPEECH, make_project, save_wanted, wish
 from _cli import run_cli
 
 from getbrolls import chapter_wanted as wanting
+from getbrolls.chapter_catalog import need_line
 from getbrolls.chapter_script import chapter_beats
 from getbrolls.runtime import SELF_LOCKING_COMMANDS
 
@@ -106,6 +107,18 @@ class WantedTests(unittest.TestCase):
         self.assertEqual(["this line has no places"], self.read(answer)[1]["speech"])
         self.assertIn("split it", wanting._wrong(row("place", "x"), 9.5)[0])
         self.assertEqual([], wanting._wrong(row("speech", "x"), 9.5))
+
+    def test_quoted_words_are_a_document_and_never_a_graphic(self):
+        said = SPEECH.partition(" ")[2]
+        page = row("document", "Dijo", card="quote", big=said, queries=[], speaker="The Leader", occasion="2018")
+        self.good["beats"][1]["places"] = [page]
+        places, mistakes = self.read()
+        self.assertEqual(({}, "document", "quote"), (mistakes, places[-1]["kind"], places[-1]["card"]["kind"]))
+        self.assertIn("in those days", need_line(places[-1]))
+        self.good["beats"][1]["places"] = [{**page, "kind": "graphics"}]
+        self.assertIn("makes a graphic of quoted words", self.read()[1]["speech"][0])
+        self.good["beats"][1]["places"] = [{**page, "card": "none"}]
+        self.assertIn("names no quoted words", self.read()[1]["speech"][0])
 
     def test_only_the_wrong_lines_go_back_once(self):
         bad = json.loads(json.dumps(self.good))

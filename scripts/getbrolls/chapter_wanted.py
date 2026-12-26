@@ -35,33 +35,37 @@ Think about a line before you name a picture. What is it there to do: prove a cl
 - A consequence, a contrast, an irony: the concrete fact behind it that a camera could have filmed.
 - A general thought: the case that makes it concrete, taken from the narration or its sources. Not a symbol such as a flag, a handshake or a chessboard.
 - A number, a comparison, a chronology, a mechanism, where something lies: graphics.
-- Written words, such as a law, a decree, a post, an article, a press release or a transcript: graphics. No camera filmed them. Want the moment around the text instead, when there was one: the signing, the vote, the announcement, the people it hit.
+- Written words that the narration quotes, such as a post, an article, a law, a treaty or a letter: document. The viewer sees the original page itself, and it turns into the language of the narration while the voice reads it.
+- Written words that are only mentioned: the moment around the text, when there was one: the signing, the vote, the announcement, the people it hit.
+- A quotation, spoken or written, is never a graphic. Its place starts on the words that introduce it, when they stand in the same line.
 Footage is searched on YouTube, so want something that a camera has filmed and that somebody would upload.
 When a camera could have filmed what the line is about, want the film rather than a graphic. Neighbouring places must read as one film: vary subject and scale, never want the same picture twice, at most {speakers} speaking people in a row.
 
 For every line you are asked for return its places in order. Write purpose, shows, not_this and stand_in in the language of the narration.
 - words: the first three or four words of the narration on which this picture starts, copied exactly. The first place of a line starts on its first word.
 - purpose: up to 12 words, what the picture must do for the viewer here.
-- kind: "speech" for a person heard saying it, "event", "person", "place", "object" or "graphics".
-- shows: up to 25 words, the picture itself: who or what, where, when. For graphics only the fact it must make clear, never its design.
+- kind: "speech" for a person heard saying it, "document" for a quoted text, "event", "person", "place", "object" or "graphics".
+- shows: up to 25 words, the picture itself: who or what, where, when. For graphics only the fact it must make clear, never its design. For a document, which text by whom, where and when it was published.
 - not_this: up to 15 words, what a search will also bring and would be wrong or empty here, though it looks alike.
 - names: people, places and events that must be recognisable, by the name used for them internationally.
-- speaker, occasion: for speech, who says it, and where or to whom and when. Otherwise empty.
-- queries: {queries} YouTube queries for this very picture, the more promising first, worded differently and in the languages in which it was most likely uploaded. Three to six words, the way a channel would title the video: who, what, the place or the year. YouTube returns nothing for a long query, so leave out exact days, explanations and words such as footage or official. For speech name the speaker, the occasion and one or two key words of the statement, one query in the speaker's own language. None for graphics.
-- stand_in: up to 20 words, the next best picture that is still true and still serves the purpose, and clearly easier to find: another camera, another moment of the same event, the place on those days. Or what a graphic must make clear instead. Empty when only the picture itself would do.
-- stand_in_kind: "footage", "graphics" or "none".
+- speaker, occasion: for speech and documents, who says or wrote it, and where or to whom and when. Otherwise empty.
+- queries: {queries} YouTube queries for this very picture, the more promising first, worded differently and in the languages in which it was most likely uploaded. Three to six words, the way a channel would title the video: who, what, the place or the year. YouTube returns nothing for a long query, so leave out exact days, explanations and words such as footage or official. For speech name the speaker, the occasion and one or two key words of the statement, one query in the speaker's own language. For a document look for its author in those days: the film shows them behind the page. None for graphics.
+- stand_in: up to 20 words, the next best picture that is still true and still serves the purpose, and clearly easier to find: another camera, another moment of the same event, the place on those days. Or what a graphic must make clear instead. For quoted speech whose recording may not exist, the original text of it. Empty when only the picture itself would do.
+- stand_in_kind: "footage", "graphics", "document" or "none". Quoted words never take "graphics".
 - stand_in_query: one YouTube query of the same kind for a footage stand-in, otherwise empty.
-- card: for graphics and graphic stand-ins. "number" when one single number on screen carries the place, "quote" when it is a person's quoted words, otherwise "none".
-- big: for a card, the number with its unit or the quoted words, copied exactly from the narration of this place; otherwise empty.
+- card: "quote" for every place that carries quoted words, whatever its kind. "number" for graphics and graphic stand-ins when one single number on screen carries the place. Otherwise "none".
+- big: for a card, the number with its unit or the quoted words from the first to the last, copied exactly from the narration of this place; otherwise empty.
 - label and source: for a card, in the language of the narration. label: up to 7 words saying what the number counts, with its unit or currency when big leaves it out, or who said the words and when. source: a short credit taken from the sources of that line, or empty.
 - keep: 0, unless EARLIER PICTURES are listed below and one of them still serves.
 
-Usually one place lasts 3 to 7 seconds; never less than {shortest} s or more than {longest} s, except speech, which runs as long as its quote. Do not split one spoken quote.
+Usually one place lasts 3 to 7 seconds; never less than {shortest} s or more than {longest} s, except speech and documents, which run as long as their quote. Do not split one quote.
 """
 EARLIER_PROMPT = """
 EARLIER PICTURES were decided for an earlier version of this script, each after the words it was for, and footage has been found for them. When a stretch of the new narration makes the same point and such a picture still serves it, give the number of that picture in keep, together with words and purpose; the other fields may stay empty. When the point, the person, the event or a number on screen is a different one, decide anew with keep 0, even if the words look alike. Use each earlier picture at most once.
 """
-KINDS = ("speech", "event", "person", "place", "object", "graphics")
+KINDS = ("speech", "document", "event", "person", "place", "object", "graphics")
+# Quoted words last as long as they are read.
+QUOTED_KINDS = ("speech", "document")
 PLACE_FIELDS = {
     "words": TEXT,
     "purpose": TEXT,
@@ -73,7 +77,7 @@ PLACE_FIELDS = {
     "occasion": TEXT,
     "queries": array(TEXT),
     "stand_in": TEXT,
-    "stand_in_kind": enum("footage", "graphics", "none"),
+    "stand_in_kind": enum("footage", "graphics", "document", "none"),
     "stand_in_query": TEXT,
     "card": enum("none", "number", "quote"),
     "big": TEXT,
@@ -128,19 +132,35 @@ def _card(row, line):
     return {"kind": row["card"], "big": big, "label": row["label"].strip(), "source": row["source"].strip()}
 
 
+def words_in_marks(line, at_least):
+    """The longest words in quotation marks within a line, when they are a statement and not just a term."""
+    found = [a or b or c for a, b, c in re.findall(r'«([^»]+)»|“([^”]+)”|"([^"]+)"', line)]
+    longest = max(found, key=len, default="")
+    return longest if len(longest.split()) >= at_least else ""
+
+
+def quoted(place):
+    """Whether a place carries somebody's quoted words, which are shown at their source."""
+    return (place.get("card") or {}).get("kind") == "quote"
+
+
 def _wrong(row, seconds):
     """What is wrong with one wish, in words its author can act on."""
     problems, name = [], f"the place on {row['words']!r}"
-    if seconds > LONGEST_PLACE_S and row["kind"] != "speech":
+    if seconds > LONGEST_PLACE_S and row["kind"] not in QUOTED_KINDS:
         problems.append(f"{name} would last {seconds:.1f} s; split it")
     if seconds < SHORTEST_PLACE_S:
         problems.append(f"{name} would last {seconds:.1f} s; merge it with its neighbour")
-    if row["kind"] != "graphics" and not any(q.strip() for q in row["queries"]):
+    if row["kind"] not in ("graphics", "document") and not any(q.strip() for q in row["queries"]):
         problems.append(f"{name} needs at least one query")
     if row["kind"] == "speech" and not row["speaker"].strip():
         problems.append(f"{name} needs its speaker")
     if row["stand_in_kind"] == "footage" and not row["stand_in_query"].strip():
         problems.append(f"{name} needs a query for its footage stand-in")
+    if row["card"] == "quote" and row["kind"] == "graphics":
+        problems.append(f"{name} makes a graphic of quoted words; want speech or a document")
+    if row["kind"] == "document" and row["card"] != "quote":
+        problems.append(f"{name} wants a document but names no quoted words in big")
     return problems
 
 
@@ -186,6 +206,10 @@ def read_wanted(beats, answer):
             ident, line = f"{beat['id']}-{number + 1}", _line(beat, index, stop)
             queries = [q.strip() for q in row["queries"] if q.strip()][:QUERIES]
             wrong += _wrong_keep(row, line, taken) if row.get("need") else []
+            if line.count("«") > line.count("»") or line.count("“") > line.count("”"):
+                wrong.append(
+                    f"the place on {row['words']!r} ends inside a quotation; keep the whole quotation in one place"
+                )
             need = row.get("need") or _need(ident, row)
             while need in taken:
                 need += "+"
@@ -229,6 +253,8 @@ def _as_row(place, words):
     card = place["card"] or {"kind": "none", "big": "", "label": "", "source": ""}
     row = {key: place[key] for key in PLACE_FIELDS if key in place}
     row |= {"card": card["kind"], **{key: card[key] for key in ("big", "label", "source")}}
+    if quoted(place) and place["kind"] == "graphics":
+        row["kind"] = "document"  # A wish made before quotations were shown at their source.
     return {**row, "words": words, "need": place["need"], "was": place["line"]}
 
 

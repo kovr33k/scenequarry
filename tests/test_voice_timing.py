@@ -96,6 +96,19 @@ class VoiceTimingTests(unittest.TestCase):
         self.assertEqual(["intro"], [b["id"] for b in result["beats"]])
         self.assertEqual(str(self.voice.resolve()), result["voice"])
 
+    def test_a_voice_with_translated_quotations_is_used_while_it_matches_the_voice(self):
+        dubbed = self.episode / "voice-dubbed" / "voice.json"
+        dubbed.parent.mkdir()
+        data = {"format": 1, "made_from_layout_sha256": "one", "beats": [_voice_beat(BEATS[0], 0.0, 4.0)]}
+        dubbed.write_text(json.dumps(data), encoding="utf-8")
+        plain = json.loads(self.voice.read_text(encoding="utf-8"))
+        self.voice.write_text(json.dumps({**plain, "assembly_layout_sha256": "one"}), encoding="utf-8")
+        result = run_cli("voice-timing", "--beat", "intro", project=self.project)
+        self.assertEqual((str(dubbed.resolve()), 4.0), (result["voice"], result["beats"][0]["end_s"]))
+        self.voice.write_text(json.dumps({**plain, "assembly_layout_sha256": "two"}), encoding="utf-8")
+        refused = run_cli("voice-timing", project=self.project, expect=2)
+        self.assertIn("made from an earlier voice", json.dumps(refused))
+
     def test_a_take_of_older_text_is_stale_not_a_timing(self):
         self.write_voice([_voice_beat(BEATS[0], 0.0, 2.5, text="Texto anterior del bit.")])
         result = run_cli("voice-timing", "--beat", "intro", project=self.project)

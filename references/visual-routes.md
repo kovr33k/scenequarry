@@ -20,9 +20,9 @@ Take the first rule that fits the beat.
 
 | Route | Use when the beat… |
 |---|---|
-| `footage` | names a real filmed event, person or place. |
-| `footage+graphics` | names something filmed **and** its point is a figure, date, quote or label. Graphics ride over the footage. Prefer this to bare graphics whenever footage of the subject exists. |
-| `graphics` | is essentially numbers, a comparison, a chronology, a map, a mechanism, or quoted text (a post, a document). Motion graphics through the [graphics workflow](graphics-workflow.md). |
+| `footage` | names a real filmed event, person or place, or quotes somebody: the recording of those words, or the original page ([quotations at their source](../docs/GUIDE.md#quotations-at-their-source)). |
+| `footage+graphics` | names something filmed **and** its point is a figure, date or label. Graphics ride over the footage. Prefer this to bare graphics whenever footage of the subject exists. |
+| `graphics` | is essentially numbers, a comparison, a chronology, a map or a mechanism. Never a quotation. Motion graphics through the [graphics workflow](graphics-workflow.md). |
 | `pending` | is not decided yet. `import-beats` leaves new beats here. |
 
 A footage chain that ends with fewer than three confirmed options is a reason to propose graphics to the author for a decision.

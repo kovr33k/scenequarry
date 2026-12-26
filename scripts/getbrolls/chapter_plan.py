@@ -4,7 +4,8 @@ A planning model compares the viewed footage with the pictures wanted before the
 at shots by their number, so it cannot invent a video or a time, and it says whether a shot is the
 wanted picture or only its stand-in. Code checks the answer. Every place without its picture is
 searched again in other words; what is still missing then goes down one step at a time: the named
-stand-in, a graphic, an open gap. Nothing slides down silently, the plan keeps the grade.
+stand-in, a graphic, an open gap. Quoted words never become a graphic: without their recording they
+are shown on the original page. Nothing slides down silently, the plan keeps the grade.
 """
 
 import json
@@ -12,13 +13,23 @@ from pathlib import Path
 
 from .chapter_catalog import add_videos, catalogue, find_speech, need_line, search, view, wanted_footage
 from .chapter_script import USAGE, folder, read
-from .chapter_wanted import QUERIES, SPEAKERS_IN_A_ROW, asked_beats, save_places, wanted
+from .chapter_wanted import (
+    QUERIES,
+    QUOTED_KINDS,
+    SPEAKERS_IN_A_ROW,
+    asked_beats,
+    quoted,
+    save_places,
+    wanted,
+    words_in_marks,
+)
 from .codex_agent import TEXT, array, ask, enum, obj, usage_lines, usage_since
 from .runtime import record_warning
 
 PLAN = "plan.json"
 ALTERNATIVES = 2
 SEARCH_ROUNDS = QUERIES
+SAID_WORDS = 4  # words in quotation marks that count as something a person said
 FROM_WANTED = ("id", "beat", "chapter", "line", "start_s", "seconds", "purpose", "shows", "not_this", "card", "need")
 
 CHOICE_PROMPT = """Choose the footage of a documentary chapter. WANTED lists every place in order: its narration, what the picture must do there, the picture that was wanted before anything was searched, what would be wrong although it looks alike, and the stand-in that is accepted when the picture itself cannot be found. FOOTAGE holds everything that was found and viewed: for each video its title, channel, who published it, day of upload, length and picture height, then its shots. A shot has a number, its source time and what the frame shows; [text] means a caption covers part of it. "exact for" and "stand-in for" are a first opinion from single frames: check it against the description and the title. A recording is often uploaded long after the event. A shot marked "says" is the exact moment where the person says the words of the named place.
@@ -33,6 +44,7 @@ For every place that wants footage return:
 
 Rules:
 - For speech only a shot that says the words of that very place is exact.
+- A document is shown on its own page. Its footage only stands behind that page: the author in those days, calm and without text. Grade it none, without queries, when there is no such shot.
 - Never present footage of one event as another, or one person, place or machine as another.
 - Never the same shot twice. Neighbours must read as one film: vary subject and scale, at most {speakers} speaking people in a row.
 - Between equally right shots prefer one without text, of 720 lines or more, from an official publisher, under a free licence.
@@ -116,12 +128,25 @@ def options(videos, place, grade, used):
     return list(best.values())
 
 
+def _mark_quotation(place, exact):
+    """Mark quoted words that the wish left unmarked; a term of a few words counts only when somebody is heard saying it."""
+    said = "" if quoted(place) else words_in_marks(place.get("line") or "", SAID_WORDS if exact else SAID_WORDS + 1)
+    if said:
+        place["card"] = {"kind": "quote", "big": said, "label": "", "source": ""}
+
+
 def _settle(place, wish, grade, shots, missing=""):
     """Write one outcome into a place of the plan; without shots it takes the next step down."""
-    if not shots:
+    if wish["kind"] == "speech":
+        _mark_quotation(place, grade == "exact" and bool(shots))
+    kind, heard = "footage", wish["kind"] == "speech" and grade == "exact" and shots
+    if quoted(place) and not heard:
+        # The page itself is the picture; what was found is only the footage behind it.
+        kind, grade = "document", "stand_in" if wish["kind"] == "speech" else "exact"
+    elif not shots:
         graphic = wish["kind"] == "graphics" or wish["stand_in_kind"] == "graphics"
         grade = ("exact" if wish["kind"] == "graphics" else "stand_in") if graphic else "none"
-    kind = "footage" if shots else "graphics" if grade != "none" else "gap"
+        kind = "graphics" if graphic else "gap"
     shots = [{key: shot[key] for key in ("video", "t", "to", "kind") if key in shot} for shot in shots]
     place.update(kind=kind, grade=grade, shots=shots[: ALTERNATIVES + 1], missing="" if grade == "exact" else missing)
     place["why"] = wish["stand_in"] if grade == "stand_in" and wish["stand_in"] else wish["shows"]
@@ -138,7 +163,7 @@ def _wrong_choice(row, wish, refs, taken):
     """What is wrong with one choice, in words the planner can act on."""
     problems, ref = [], refs.get(row["shot"])
     if row["grade"] == "none":
-        return [] if any(q.strip() for q in row["queries"]) else ["needs new queries"]
+        return [] if wish["kind"] == "document" or any(q.strip() for q in row["queries"]) else ["needs new queries"]
     if ref is None:
         return [f"shot number {row['shot']!r} is not in FOOTAGE"]
     if row["shot"] in taken:
@@ -192,7 +217,7 @@ def _wishes_text(wishes):
         if wish["kind"] == "graphics":
             rows.append(head + "a graphic, needs no footage")
         else:
-            wants = f"{wish['kind']}: {wish['shows']}" if wish["kind"] == "speech" else wish["kind"]
+            wants = f"{wish['kind']}: {wish['shows']}" if wish["kind"] in QUOTED_KINDS else wish["kind"]
             tried = "; ".join(q for q in (*wish["queries"], wish["stand_in_query"]) if q)
             rows.append(f"{head}wants {wants} | {need_line(wish)}\n  tried: {tried}")
     return "\n".join(rows)
@@ -246,7 +271,7 @@ def search_again(project, places, wishes, used, log):
         waiting = [p for p in places if _missing(p, by_need[p["need"]])]
         jobs = [(p["queries"][turn], by_need[p["need"]], False) for p in waiting if len(p["queries"]) > turn]
         if not turn:
-            asked = [p for p in waiting if p["kind"] != "footage" and by_need[p["need"]]["stand_in_query"]]
+            asked = [p for p in waiting if not p["shots"] and by_need[p["need"]]["stand_in_query"]]
             jobs += [(by_need[p["need"]]["stand_in_query"], by_need[p["need"]], False) for p in asked]
         sources = search(project, jobs, log) if jobs else {}
         if not sources:
@@ -265,7 +290,7 @@ def search_again(project, places, wishes, used, log):
     videos = catalogue(project)["videos"]
     for place in places:
         wish = by_need[place["need"]]
-        if place["kind"] != "footage" and wish["kind"] != "graphics":
+        if not place["shots"] and wish["kind"] != "graphics":
             shots = options(videos, wish, "stand_in", used | turned_down)
             _settle(place, wish, "stand_in", shots, place["missing"])
             used.update((shot["video"], shot["t"]) for shot in shots[:1])
@@ -273,7 +298,24 @@ def search_again(project, places, wishes, used, log):
 
 
 def plan(project):
-    return read(project, PLAN, {"format": 1, "places": []})
+    data = read(project, PLAN, {"format": 1, "places": []})
+    for place in [*data["places"], *(data.get("earlier") or [])]:
+        # A plan made before quotations were shown at their source.
+        if place.get("kind") == "graphics" and quoted(place):
+            place["kind"] = "document"
+        if place.get("wants") == "speech" and place.get("grade") == "exact" and place.get("shots"):
+            _mark_quotation(place, True)
+    return data
+
+
+def screen_times(places):
+    """[(start in the beat, seconds)] of places on screen: a quotation begins before its words, in the time of the last picture."""
+    out = []
+    for n, place in enumerate(places):
+        after = places[n + 1] if n + 1 < len(places) and places[n + 1]["beat"] == place["beat"] else {}
+        lead, given = place.get("graphic_lead_s") or 0.0, after.get("graphic_lead_s") or 0.0
+        out.append((round(place["start_s"] - lead, 3), round(place["seconds"] + lead - given, 3)))
+    return out
 
 
 def _used_shots(places):
@@ -319,7 +361,8 @@ def plan_command(args):
     for place, problems in mistakes.items():
         record_warning("PLAN_CHECK", f"{place}: " + "; ".join(problems))
     save_places(project, PLAN, beats, places)
-    footage = [p for p in places if p["wants"] != "graphics"]
+    documents = [p for p in places if p["kind"] == "document"]
+    footage = [p for p in places if p["wants"] != "graphics" and p["kind"] != "document"]
     count = {
         grade: sum(p["grade"] == grade and p["kind"] == "footage" for p in footage) for grade in ("exact", "stand_in")
     }
@@ -328,6 +371,7 @@ def plan_command(args):
         f"{len(places)} place(s) for {len(beats)} beat(s), {len(footage)} of them want footage: {count['exact']} have "
         f"the wanted picture ({improved} after another search), {count['stand_in']} a stand-in, "
         f"{sum(p['kind'] == 'graphics' for p in footage)} a graphic instead, {len(gaps)} nothing."
+        + (f" {len(documents)} quotation(s) go on their original page." if documents else "")
         + (f" {len(kept)} place(s) keep their earlier choice." if kept else "")
     )
     return {
@@ -335,7 +379,7 @@ def plan_command(args):
         "plan": str(folder(project) / PLAN),
         "not_as_wanted": [
             {"place": p["id"], "has": p["kind"], "wanted": p["shows"], "missing": p["missing"]}
-            for p in footage
+            for p in [*footage, *documents]
             if p["grade"] != "exact"
         ],
         "models": usage_since(log, before),

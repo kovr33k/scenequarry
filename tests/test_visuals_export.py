@@ -128,6 +128,14 @@ class ExportTests(unittest.TestCase):
         self.assertEqual((0, 2), (result["approved"], result["draft"]))
         self.assertEqual(before, (self.project / "brolls" / "manifest.json").read_bytes())
 
+    def test_a_fragment_of_a_speech_starts_on_the_words_when_it_is_a_plain_picture(self):
+        self.add("first", "En 1994 Ucrania firmó un memorando.")
+        ledger = Ledger(self.project)
+        ledger.data["items"][0]["speech"] = {"from_s": 23.0, "to_s": 31.0}
+        ledger.save("test")
+        # The fragment begins at 22 s of its video, the words at 23 s.
+        self.assertEqual(3.0, self.export()[1]["visuals"][0]["source_in_s"])
+
     def test_approved_clips_replace_the_other_candidates_of_the_beat(self):
         self.add("pending", TEXT)
         self.add("rejected", TEXT, "rejected")

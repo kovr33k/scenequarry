@@ -52,6 +52,7 @@ SUMMARIES = {
     "chapter-gather": "Search and view footage for every wanted picture, and find the seconds of wanted speech",
     "chapter-plan": "Choose the found footage for every wanted picture, and search again for the missing ones",
     "chapter-fragments": "Fetch small copies of the planned shots, check them and offer up to three per place",
+    "chapter-quotes": "Show the quotations of a chapter at their source: the recording, or the page that turns into a translation",
     "chapter-graphics": "Turn the planned graphics of a chapter into assigned scenes with their facts",
     "chapter-draft": "Play the chapter through as a small draft, then report holes, repeats and weak places",
     "visuals-export": "Write visuals.json for the episode assembler: each beat's clips and graphics on the voice clock",
@@ -180,6 +181,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         "chapter-gather",
         "chapter-plan",
         "chapter-fragments",
+        "chapter-quotes",
         "chapter-graphics",
         "chapter-draft",
         "visuals-export",
@@ -533,9 +535,15 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
             p.add_argument("--model", default="gemini-4-neon-high", help="Model that writes them (default %(default)s)")
             p.add_argument("--fallback", default="claude-sonnet-5-6", help="Model for a scene the first one failed")
             p.add_argument("--workers", type=int, default=3, help="Scenes written at the same time (default 3)")
-        if name in ("chapter-wanted", "chapter-gather", "chapter-plan"):
+        if name in ("chapter-wanted", "chapter-gather", "chapter-plan", "chapter-quotes"):
             p.add_argument("--beat", action="append", metavar="ID", help="Only this line; repeat for several")
-        if name in ("chapter-wanted", "chapter-plan"):
+        if name == "chapter-quotes":
+            p.add_argument("--page", action="append", metavar="PLACE=URL", help="Original page of one quotation")
+            p.add_argument(
+                "--materials", help="Materials folder of the research case, for the addresses of its sources"
+            )
+            p.add_argument("--workers", type=int, default=3, help="Quotations prepared at the same time (default 3)")
+        if name in ("chapter-wanted", "chapter-plan", "chapter-quotes"):
             p.add_argument("--file", help="Use this answer instead of asking the planning model")
             p.add_argument("--replace", action="store_true", help="Decide again lines that were already decided")
             p.add_argument("--model", default=PLANNER, help="Codex model that decides (default %(default)s)")

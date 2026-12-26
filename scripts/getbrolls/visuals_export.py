@@ -86,7 +86,9 @@ def _clip_source(root, c):
         return path, 0.0, math.inf, approved
     if start is None or end is None or end <= start:
         return None
-    return path, source_in, math.floor((end - start) * 1000), approved
+    # A fragment of a speech begins a moment before the words; as a plain picture it starts on them.
+    before = max(0.0, (c.get("speech") or {}).get("from_s", start) - start)
+    return path, source_in + before, math.floor((end - start - before) * 1000), approved
 
 
 def _place_start_ms(place, voiced):
@@ -167,7 +169,8 @@ def _graphics(ledger, voiced, places):
         artifact = version.get("artifact") if version.get("status") == "complete" else None
         place = planned.get(occ["occurrence_id"])
         if place:
-            found = place["beat"], _place_start_ms(place, voiced)
+            lead = round((place.get("graphic_lead_s") or 0.0) * 1000)
+            found = place["beat"], max(0, _place_start_ms(place, voiced) - lead)
         else:
             found = _graphic_beat(occ, voiced) if artifact else None
         if not artifact or not found or not (ledger.root / artifact["path"]).is_file():
