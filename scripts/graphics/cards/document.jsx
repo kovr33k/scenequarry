@@ -8,6 +8,7 @@ const LAND = Easing.bezier(0.16, 1, 0.3, 1);
 const TRAVEL = Easing.bezier(0.65, 0, 0.35, 1);
 const CARD = {left: 763, width: 1065, far: 0.833, middle: 500};
 const TALLEST = 340;
+const FOOT = 24;
 const COLUMN = 610;
 
 const ramp = (t, a, b, easing = LAND) =>
@@ -179,6 +180,8 @@ export const AuthorScene = ({scene, style}) => {
   const shade = backdrop ? mix(0.3, 0.82, ramp(t, 0, 0.7, TRAVEL)) : 1;
   const holds = (shape) => shape === shapes.find((one) => area.quote >= one.y && area.quote <= one.y + one.h && one.w === main.w);
   const fade = area.from_start ? 0 : ramp(t, begin, begin + 0.6, Easing.linear) * 0.93;
+  // A translation is often longer than its original: the paper grows with it.
+  const grown = (shape) => (holds(shape) ? Math.max(0, plan.end + FOOT - shape.y - shape.h) * ramp(t, begin, begin + 0.6, TRAVEL) : 0);
 
   return (
     <AbsoluteFill style={{background: colors.background}}>
@@ -190,7 +193,7 @@ export const AuthorScene = ({scene, style}) => {
         {shapes.map((shape, i) => {
           const image = images[shape.image];
           return (
-            <div key={i} style={{position: 'absolute', left: shape.x, top: shape.y, width: shape.w, height: shape.h, borderRadius: shape.r, overflow: 'hidden', background: '#fff', filter: 'brightness(.955)'}}>
+            <div key={i} style={{position: 'absolute', left: shape.x, top: shape.y, width: shape.w, height: shape.h + grown(shape), borderRadius: shape.r, overflow: 'hidden', background: grown(shape) ? paras[paras.length - 1].paper : '#fff', filter: 'brightness(.955)'}}>
               <Img src={staticFile(image.src)} style={{position: 'absolute', left: image.x - shape.x, top: image.y - shape.y, width: image.w, height: image.h, maxWidth: 'none'}} />
               {holds(shape) ? (
                 <>

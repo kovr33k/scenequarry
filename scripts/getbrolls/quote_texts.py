@@ -193,13 +193,16 @@ def marked_words(text):
         out += [(word, True) for word in match.group(1).split()]
         at = match.end()
     out += [(word, False) for word in text[at:].split()]
-    # A mark in the middle of a word, such as a closing bracket or a full stop, belongs to the word before it.
-    joined = []
+    # A closing bracket or a full stop belongs to the word before it, an opening quotation mark to the word after it.
+    joined, opening = [], ""
     for word, quote in out:
-        if joined and not _tokens(word) and re.fullmatch(r"[.,;:!?…»”)\]]+", word):
+        if re.fullmatch(r"[«“„(\[¿¡]+", word):
+            opening += word
+        elif joined and not _tokens(word) and re.fullmatch(r"[.,;:!?…»”)\]]+", word):
             joined[-1] = (joined[-1][0] + word, joined[-1][1])
         else:
-            joined.append((word, quote))
+            joined.append((opening + word, quote))
+            opening = ""
     return joined
 
 

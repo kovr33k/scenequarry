@@ -324,14 +324,16 @@ def speech_scene(project, ledger, job, record, c):
     recording, covered = recording_of(project, ledger, place, c), captions_height(record, c)
     if covered is None:
         covered = USUAL_CAPTIONS if (c.get("check") or {}).get("text_over") else 0
-    decided = [record["labels"], recording, c["approval"]["status"], covered]
+    pages = record["labels"].get("pages") or []
+    labels = _labels(record, (c.get("own") or {}).get("url") or (pages or [c.get("source_url")])[0])
+    decided = [record["labels"], labels["link"], recording, c["approval"]["status"], covered]
     scene = Scene(ledger, place, times, "speech", decided)
-    video, pages = scene.folder / "recording.mp4", record["labels"].get("pages") or []
+    video = scene.folder / "recording.mp4"
     scene.sounds = [(_voice(ledger, scene, recording, video), 0.0)]
     scene.data = {
         "video": scene.add(video.name, c, f"Recording {c['id']}"),
         "seconds": scene.seconds,
-        "labels": _labels(record, (c.get("own") or {}).get("url") or (pages or [c.get("source_url")])[0]),
+        "labels": labels,
         "covered": covered,
         "keys": key_lines(times, record["labels"]["keys"]),
     }

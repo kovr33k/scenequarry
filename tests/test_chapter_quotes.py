@@ -107,6 +107,7 @@ class TextTests(unittest.TestCase):
             [("Dijo", False), ("que", False), ("«la", True), ("idea».", True)],
             quote_texts.marked_words("Dijo que ⟦«la idea»⟧."),
         )
+        self.assertEqual([("Dijo:", False), ("«Eso", True)], quote_texts.marked_words("Dijo: «⟦Eso⟧"))
 
     def test_the_stressed_words_are_words_of_the_quotation(self):
         self.assertEqual([], quote_texts.wrong_labels(LABELS, QUOTED))
@@ -168,10 +169,23 @@ class PageTests(unittest.TestCase):
         span = page_capture.locate(paras, "I do not want", "do the same")
         self.assertEqual(((2, 0), (2, 11)), span)
         self.assertIsNone(page_capture.locate(paras, "never said", "do the same"))
+        glued = page_capture.paragraphs(page(block("It was tested recently...What we have is ready.", 100)))
+        self.assertEqual(((0, 3), (0, 7)), page_capture.locate(glued, "What we have", "is ready"))
+        twice = page_capture.paragraphs(
+            page(block("The decree of the parliament. The decree of the parliament is void.", 100))
+        )
+        self.assertEqual(((0, 5), (0, 11)), page_capture.locate(twice, "The decree of", "is void"))
         area = page_capture.region(paras, span)
         self.assertEqual([0, 1, 2], [para["number"] for para in area["paras"]])
         self.assertTrue(area["from_start"])
         self.assertEqual([0], [sheet["at"] for sheet in page_capture.sheets(PAGE, area)])
+
+    def test_an_advertisement_beside_the_quotation_is_not_its_text(self):
+        advertisement = {**block("Subscribe now", 100), "paper": "rgb(44, 44, 164)"}
+        paras = page_capture.paragraphs(page(advertisement, block(SPOKEN, 160)))
+        area = page_capture.region(paras, page_capture.locate(paras, "I do not", "the same"))
+        self.assertEqual([1], [para["number"] for para in area["paras"]])
+        self.assertFalse(area["from_start"])
 
     def test_a_quotation_far_down_the_page_gets_a_second_sheet(self):
         low = page(block("Title", 100), block(SPOKEN, 5000), height=9000)
@@ -388,6 +402,8 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(("example.org/video", ["unknown"]), (data["labels"]["link"], voice))
         self.assertEqual((0.2, 1), (data["covered"], self.calls.count("quote-captions")))
         self.assertIn("video", data)
+        data, _voice = scene(url="http://example.org/official")
+        self.assertEqual("example.org/official", data["labels"]["link"])
         shown = plan(self.project)["places"][0]
         self.assertEqual(("exact", True), (shown["grade"], quotes.spoken_at_source(shown)))
         data, voice = scene(voice_only=True, permitted=True)

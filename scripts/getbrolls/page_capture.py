@@ -160,25 +160,35 @@ def text_of(paras):
     return "\n".join(f"{n}. " + " ".join(w[0] for w in para["words"]) for n, para in enumerate(paras, 1))
 
 
+def _spoken(text):
+    """The words of a text, with the two around an omission apart: "tested recently...What we have"."""
+    return [token for part in re.split(r"\.{2,}|[…—]", text) for token in _tokens(part)]
+
+
 def locate(paras, begins, ends):
     """((paragraph, word), (paragraph, word)) of the first and last word of the original quotation, or None."""
     flat = [
         (token, (p, w))
         for p, para in enumerate(paras)
         for w, word in enumerate(para["words"])
-        for token in _tokens(word[0])
+        for token in _spoken(word[0])
     ]
 
     def find(text, after):
-        wanted = _tokens(text)
+        wanted = _spoken(text)
         for i in range(after, len(flat) - len(wanted) + 1 if wanted else 0):
             if [token for token, _at in flat[i : i + len(wanted)]] == wanted:
                 return i, i + len(wanted) - 1
         return None
 
     first = find(begins, 0)
-    last = first and find(ends, first[0])
-    return (flat[first[0]][1], flat[last[1]][1]) if first and last else None
+    last = find(ends, first[0]) if first else None
+    if not first or not last:
+        return None
+    # The same words may stand earlier on the page: the quotation starts where they come last before its end.
+    while (later := find(begins, first[0] + 1)) and later[0] <= last[0]:
+        first = later
+    return flat[first[0]][1], flat[last[1]][1]
 
 
 def region(paras, span):
@@ -207,8 +217,14 @@ def region(paras, span):
                 chosen.append(n)
                 edge = para
             n += step
+    chosen.sort()
+    # A box of another colour at the edge is an advertisement or a button and not a part of the text.
+    while paras[chosen[0]].get("paper") != paras[first].get("paper"):
+        chosen.pop(0)
+    while paras[chosen[-1]].get("paper") != paras[last].get("paper"):
+        chosen.pop()
     out = []
-    for n in sorted(chosen):
+    for n in chosen:
         words = [w for w in paras[n]["words"] if top <= w[2] + w[4] and w[2] <= bottom]
         if words:
             y = min(w[2] for w in words)
