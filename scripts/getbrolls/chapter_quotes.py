@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import graphics, quote_media
 from .chapter_catalog import catalogue
-from .chapter_draft import _chosen
+from .chapter_draft import _chosen, _voice
 from .chapter_graphics import _scene_lock, _waiting
 from .chapter_plan import PLAN, plan
 from .chapter_script import USAGE, chapter_beats, dossier_conclusions, folder, read, update
@@ -329,23 +329,18 @@ def _prepare(ledger, job, record, setup):
     return speech_scene(setup["project"], ledger, job, record, c)
 
 
-def _pauses(project):
-    """{beat id: seconds of silence after it}."""
-    from .voice_timing import _read_voice, voice_path
-
-    try:
-        return {row.get("id"): row.get("pause_after_s") or 0.0 for row in _read_voice(voice_path(project))["beats"]}
-    except (ValueError, OSError):
-        return {}
-
-
 def _jobs(args, places):
     """[(place, beat, times)] of the asked quotations."""
-    beats, pauses, out = {beat["id"]: beat for beat in chapter_beats(args.project)}, _pauses(args.project), []
+    beats, voices, out = {beat["id"]: beat for beat in chapter_beats(args.project)}, _voice(args.project), []
     for place in _asked(args, places):
         try:
             beat = beats[place["beat"]]
-            out.append((place, beat, timing(beat, places, place, pauses.get(beat["id"], 0.0))))
+            voice = voices.get(beat["id"]) or {}
+            times = timing(beat, places, place, voice.get("pause_s", 0.0))
+            spoken = times["words"][0][1], times["words"][-1][2]
+            # Voices are recorded quieter than a finished film: the person and the sounds follow the translator.
+            times["level"] = quote_media.loudness_of(voice["take"], *spoken) if voice else quote_media.FINISHED
+            out.append((place, beat, times))
         except (KeyError, ValueError) as exc:
             record_warning("QUOTE_NOT_SAID", f"{place['id']}: {exc}")
     return out

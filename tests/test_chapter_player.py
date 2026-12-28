@@ -172,6 +172,12 @@ class PlayerTests(unittest.TestCase):
         with patch("getbrolls.graphics.version_readiness", return_value={"deliverable": False}):
             scenes, _missing = _graphics(ledger, {"intro": {"words": words}}, rows)
         self.assertEqual([1300], [scene["line_ms"] for scene in scenes["intro"]])
+        # A scene that opens its beat is timed from the silence before the voice, not from the first word.
+        rows[1].update(start_s=0.0, graphic_lead_s=0.0, line="El director habla")
+        late = {"intro": {"words": [{**w, "start_s": w["start_s"] + 0.9, "end_s": w["end_s"] + 0.9} for w in words]}}
+        with patch("getbrolls.graphics.version_readiness", return_value={"deliverable": False}):
+            scenes, _missing = _graphics(ledger, late, rows)
+        self.assertEqual([0], [scene["line_ms"] for scene in scenes["intro"]])
 
     @unittest.skipUnless(shutil.which("node"), "Node required")
     def test_the_scripts_are_valid_javascript(self):

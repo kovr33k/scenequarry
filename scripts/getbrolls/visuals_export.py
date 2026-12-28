@@ -170,7 +170,9 @@ def _graphics(ledger, voiced, places):
         place = planned.get(occ["occurrence_id"])
         if place:
             lead = round((place.get("graphic_lead_s") or 0.0) * 1000)
-            found = place["beat"], max(0, _place_start_ms(place, voiced) - lead)
+            # A scene that opens its beat is timed from the silence before the first word.
+            start = _place_start_ms(place, voiced) if place["start_s"] else 0
+            found = place["beat"], max(0, start - lead)
         else:
             found = _graphic_beat(occ, voiced) if artifact else None
         if not artifact or not found or not (ledger.root / artifact["path"]).is_file():

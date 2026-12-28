@@ -29,7 +29,7 @@ BOLD = 600
 READABLE, CARD_WIDTH, LARGEST = 28, 1065, 1.6
 # The height of a lower third, for captions that could not be measured.
 USUAL_CAPTIONS = 0.2
-# Optional sounds of a page, each with its volume: files with these names in a folder of the project's style pack.
+# Optional sounds of a page, each with its volume beside a finished voice-over: files with these names in a folder of the project's style pack.
 SOUNDS = {"quote-open": 0.2, "quote-move": 0.1}
 
 
@@ -264,7 +264,8 @@ def _bring_recording(ledger, own):
     if not path.is_file():
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, path)
-    return {"path": path, "first_s": float(own["from_s"]), "last_s": float(own["to_s"])}
+    span = {"path": path, "first_s": float(own["from_s"]), "last_s": float(own["to_s"])}
+    return {**span, "own_to_s": float(own["own_voice_to_s"])} if own.get("own_voice_to_s") else span
 
 
 def _voice(ledger, scene, recording, video):
@@ -276,7 +277,7 @@ def _voice(ledger, scene, recording, video):
     voice = ledger.root / "sounds" / f"quote-{scene.name}.wav"
     if not voice.is_file() or (video and not video.is_file()):
         voice.parent.mkdir(parents=True, exist_ok=True)
-        when = {"first": first, "last": last, "heard": heard}
+        when = {"first": first, "last": last, "heard": heard, "level": times["level"]}
         quote_media.cut_recording(recording, when, scene.seconds, (video, voice))
     return voice.stem
 
@@ -356,7 +357,7 @@ def bring_sounds(root):
 
 def _effects(scene, fps, frames):
     """The sounds of a scene: the voice of the recording, and the two page sounds when the project has them."""
-    out = []
+    out, beside = [], 10 ** ((scene.times["level"] - quote_media.FINISHED) / 20)
     for name, at in scene.sounds:
         path = next(iter(sorted((scene.ledger.root / "sounds").glob(name + ".*"))), None)
         if path is None:
@@ -376,7 +377,7 @@ def _effects(scene, fps, frames):
                 "start_frame": start,
                 "source_start_s": 0,
                 "duration_s": math.floor(seconds * fps) / fps,
-                "gain": SOUNDS.get(name, 1.0),
+                "gain": round(SOUNDS[name] * beside, 3) if own else 1.0,
             }
         )
     return out

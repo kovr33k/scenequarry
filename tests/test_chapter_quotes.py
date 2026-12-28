@@ -1,6 +1,7 @@
 """chapter-quotes: quoted words are shown at their source, in step with the voice."""
 
 import json
+import math
 import shutil
 import subprocess
 import tempfile
@@ -270,12 +271,34 @@ class RecordingTests(unittest.TestCase):
             source, video, voice = (Path(temp) / name for name in ("source.mp4", "cut.mp4", "cut.wav"))
             inputs = ["-f", "lavfi", "-i", "testsrc=s=160x90:r=25:d=9", "-f", "lavfi", "-i", "sine=d=9"]
             subprocess.run(["ffmpeg", "-v", "error", *inputs, "-pix_fmt", "yuv420p", str(source)], check=True)
-            times = {"heard": 0.5, "first": 1.5, "last": 4.5}
+            times = {"heard": 0.5, "first": 1.5, "last": 4.5, "level": quote_media.FINISHED}
             quote_media.cut_recording({"path": source, "first_s": 2.0, "last_s": 8.0}, times, 6.0, (video, voice))
             self.assertTrue(quote_media.has_sound(source))
             self.assertFalse(quote_media.has_sound(video))
             self.assertAlmostEqual(6.0, quote_media.sound_seconds(voice), delta=0.1)
             self.assertAlmostEqual(6.2, quote_media.sound_seconds(video), delta=0.1)
+
+    @skip_unless_ffmpeg
+    def test_the_person_gives_way_to_the_translator_at_once(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source, voice = Path(temp) / "source.mp4", Path(temp) / "cut.wav"
+            inputs = ["-f", "lavfi", "-i", "testsrc=s=160x90:r=25:d=12", "-f", "lavfi", "-i", "sine=d=12"]
+            subprocess.run(["ffmpeg", "-v", "error", *inputs, "-pix_fmt", "yuv420p", str(source)], check=True)
+            times, span = {"heard": 0.1, "first": 1.1, "last": 5.0, "level": -24.0}, {"first_s": 2.0, "last_s": 9.0}
+            quote_media.cut_recording({"path": source, **span}, times, 6.0, (None, voice))
+            alone, under = quote_media.loudness_of(voice, 0.2, 0.9), quote_media.loudness_of(voice, 1.4, 2.8)
+            self.assertAlmostEqual(-24.0 - quote_media.BESIDE, alone, delta=1.5)
+            self.assertAlmostEqual(alone + 20 * math.log10(quote_media.UNDER), under, delta=1.5)
+            # Another interpreter speaks from the third second of the file: the scene keeps only the person's own voice.
+            quote_media.cut_recording({"path": source, **span, "own_to_s": 3.0}, times, 6.0, (None, voice))
+            self.assertGreater(quote_media.loudness_of(voice, 0.2, 0.8), -30)
+            printed = subprocess.run(
+                ["ffmpeg", "-ss", "1.2", "-i", str(voice), "-af", "volumedetect", "-f", "null", "-"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stderr
+            self.assertIn("max_volume: -91.0 dB", printed)
 
 
 class CommandTests(unittest.TestCase):

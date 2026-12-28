@@ -17,9 +17,13 @@ FRAME_S = 0.02
 PAUSE_S, SHORT_PAUSE_S, FASTEST_PAUSE = 0.45, 0.3, 3.0
 SILENCE = "silencedetect=noise=-32dB:d=0.35"
 AHEAD_S = 1.0
+OWN_FADE_S = 0.12
 TAIL_S = 1.2
 QUIET, UNDER, BETWEEN = 0.05, 0.17, 0.55
+# Loudness in LUFS: of a finished voice-over, and how much quieter than the translator the person is.
+FINISHED, BESIDE = -16.0, 2.0
 VOICE_RATE = 48000
+SILENT = -60.0
 
 
 def has_sound(path):
@@ -44,6 +48,15 @@ def has_sound(path):
 def sound_seconds(path):
     shown = ["-show_entries", "format=duration", "-of", "csv=p=0", str(path)]
     return float(run(["ffprobe", "-v", "error", *shown], op="quote-probe").strip())
+
+
+def loudness_of(path, start, end):
+    """LUFS of the voice between two seconds of a file; a finished voice-over when it is too short to measure."""
+    where = ["-ss", str(start), "-t", str(round(end - start, 3)), "-i", str(path)]
+    measure = "ebur128=metadata=1,ametadata=print:key=lavfi.r128.I:file=-"
+    printed = run(["ffmpeg", "-v", "error", *where, "-vn", "-af", measure, "-f", "null", "-"], op="quote-loudness")
+    values = [float(v) for v in re.findall(r"r128\.I=(-?[\d.]+)", printed)]
+    return round(values[-1], 1) if values and values[-1] > SILENT else FINISHED
 
 
 def pauses(path, start, end):
@@ -94,12 +107,21 @@ def loudness(times, seconds):
     return [*points, (ends + 0.25, BETWEEN)] if seconds - ends > PAUSE_S else points
 
 
+def _own_voice(until, pieces, late):
+    """The filter that ends the sound where an interpreter begins, at second `until` of the file; empty without one."""
+    if not until:
+        return ""
+    heard = sum((min(b, until) - a) / speed for a, b, speed in pieces if a < until)
+    return f"afade=t=out:st={max(0, late + heard - OWN_FADE_S):.2f}:d={OWN_FADE_S},"
+
+
 def cut_recording(source, times, seconds, files):
     """Write the picture and the voice of a quotation for a scene of `seconds`.
 
-    `source` is {path, first_s, last_s}, where the person starts and stops in the file; `times` holds the scene
-    seconds of the first and last translated word and of the person's first word. The picture holds its first or
-    last frame where the file ends too early; without a file for it only the voice is written.
+    `source` is {path, first_s, last_s}, where the person starts and stops in the file, and own_to_s where another voice
+    begins, such as an interpreter: from there the recording is silent. `times` holds the scene seconds of the
+    first and last translated word and of the person's first word, and the translator's loudness. The picture holds its
+    first or last frame where the file ends too early; without a file for it only the voice is written.
     """
     path, video, voice = source["path"], *files
     length, room = probe(path)["duration_s"], times["last"] + TAIL_S - times["heard"]
@@ -128,9 +150,11 @@ def cut_recording(source, times, seconds, files):
         f"trim=0:{seconds + 0.2:.3f},scale='min(1920,iw)':-2,setsar=1[out]"
     )
     sound.append(
-        f"{joined}:v=0:a=1,loudnorm=I=-18:TP=-2:LRA=11,aresample={VOICE_RATE},adelay={int(late * 1000)}:all=1,"
-        f"apad=whole_dur={seconds:.3f},atrim=0:{seconds:.3f},volume='{_curve(loudness(times, seconds))}':eval=frame,"
-        f"afade=t=out:st={max(0, seconds - 0.4):.2f}:d=0.4[out]"
+        f"{joined}:v=0:a=1,loudnorm=I={times['level'] - BESIDE}:TP=-2:LRA=11,aresample={VOICE_RATE},"
+        f"adelay={int(late * 1000)}:all=1,apad=whole_dur={seconds:.3f},atrim=0:{seconds:.3f},"
+        # The volume is set once a frame. loudnorm gives out its first three seconds as one, with uneven times after.
+        f"asetnsamples=n={VOICE_RATE // 100},asetpts=N/SR/TB,volume='{_curve(loudness(times, seconds))}':eval=frame,"
+        f"{_own_voice(source.get('own_to_s'), pieces, late)}afade=t=out:st={max(0, seconds - 0.4):.2f}:d=0.4[out]"
     )
     # Two runs: in one, the picture and the sound of a cut recording can wait for each other for ever.
     source_file = ["ffmpeg", "-v", "error", "-y", "-i", str(path), "-filter_complex"]
