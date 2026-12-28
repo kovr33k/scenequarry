@@ -265,6 +265,12 @@ class RecordingTests(unittest.TestCase):
         at_once = quote_media.loudness({"heard": 0.0, "first": 0.1, "last": 6.0}, 6.1)
         self.assertNotIn(1, [volume for _t, volume in at_once])
 
+    def loudest(self, path, start, seconds):
+        """The highest level in dB between two seconds of a file; -91.0 is silence."""
+        part = ["-ss", str(start), "-t", str(seconds), "-i", str(path), "-af", "volumedetect", "-f", "null", "-"]
+        printed = subprocess.run(["ffmpeg", *part], capture_output=True, text=True, check=True).stderr
+        return printed.split("max_volume: ")[1].split(" dB")[0]
+
     @skip_unless_ffmpeg
     def test_picture_and_voice_have_the_length_of_the_scene(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -277,6 +283,18 @@ class RecordingTests(unittest.TestCase):
             self.assertFalse(quote_media.has_sound(video))
             self.assertAlmostEqual(6.0, quote_media.sound_seconds(voice), delta=0.1)
             self.assertAlmostEqual(6.2, quote_media.sound_seconds(video), delta=0.1)
+
+    @skip_unless_ffmpeg
+    def test_a_file_that_begins_with_the_words_waits_for_its_moment(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source, voice = Path(temp) / "source.mp4", Path(temp) / "cut.wav"
+            inputs = ["-f", "lavfi", "-i", "testsrc=s=160x90:r=25:d=5", "-f", "lavfi", "-i", "sine=d=5"]
+            subprocess.run(["ffmpeg", "-v", "error", *inputs, "-pix_fmt", "yuv420p", str(source)], check=True)
+            times = {"heard": 3.6, "first": 4.6, "last": 6.7, "level": quote_media.FINISHED}
+            quote_media.cut_recording({"path": source, "first_s": 0.05, "last_s": 1.5}, times, 7.5, (None, voice))
+            self.assertAlmostEqual(7.5, quote_media.sound_seconds(voice), delta=0.05)
+            self.assertEqual("-91.0", self.loudest(voice, 0.0, 3.5))
+            self.assertGreater(float(self.loudest(voice, 3.7, 0.7)), -25)
 
     @skip_unless_ffmpeg
     def test_the_person_gives_way_to_the_translator_at_once(self):
@@ -292,13 +310,7 @@ class RecordingTests(unittest.TestCase):
             # Another interpreter speaks from the third second of the file: the scene keeps only the person's own voice.
             quote_media.cut_recording({"path": source, **span, "own_to_s": 3.0}, times, 6.0, (None, voice))
             self.assertGreater(quote_media.loudness_of(voice, 0.2, 0.8), -30)
-            printed = subprocess.run(
-                ["ffmpeg", "-ss", "1.2", "-i", str(voice), "-af", "volumedetect", "-f", "null", "-"],
-                capture_output=True,
-                text=True,
-                check=True,
-            ).stderr
-            self.assertIn("max_volume: -91.0 dB", printed)
+            self.assertEqual("-91.0", self.loudest(voice, 1.2, 4.0))
 
 
 class CommandTests(unittest.TestCase):
@@ -425,6 +437,13 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(("example.org/video", ["unknown"]), (data["labels"]["link"], voice))
         self.assertEqual((0.2, 1), (data["covered"], self.calls.count("quote-captions")))
         self.assertIn("video", data)
+        # A voice that was cut again under the same name belongs to a new version of the scene.
+        effect = self.occurrence()["audio"]["effects"][0]
+        voice = Ledger(self.project, recover=False).root / effect["ref"]
+        tone = ["-f", "lavfi", "-i", "sine=f=300:d=3", str(voice)]
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *tone], check=True)
+        scene()
+        self.assertNotEqual(effect["sha256"], self.occurrence()["audio"]["effects"][0]["sha256"])
         data, _voice = scene(url="http://example.org/official")
         self.assertEqual("example.org/official", data["labels"]["link"])
         shown = plan(self.project)["places"][0]

@@ -151,9 +151,10 @@ def cut_recording(source, times, seconds, files):
     )
     sound.append(
         f"{joined}:v=0:a=1,loudnorm=I={times['level'] - BESIDE}:TP=-2:LRA=11,aresample={VOICE_RATE},"
-        f"adelay={int(late * 1000)}:all=1,apad=whole_dur={seconds:.3f},atrim=0:{seconds:.3f},"
-        # The volume is set once a frame. loudnorm gives out its first three seconds as one, with uneven times after.
-        f"asetnsamples=n={VOICE_RATE // 100},asetpts=N/SR/TB,volume='{_curve(loudness(times, seconds))}':eval=frame,"
+        # loudnorm gives out its first three seconds as one frame, and it and adelay leave uneven times behind; the
+        # length is cut by those times and the volume is set once a frame.
+        f"adelay={int(late * 1000)}:all=1,asetnsamples=n={VOICE_RATE // 100},asetpts=N/SR/TB,"
+        f"apad=whole_dur={seconds:.3f},atrim=0:{seconds:.3f},volume='{_curve(loudness(times, seconds))}':eval=frame,"
         f"{_own_voice(source.get('own_to_s'), pieces, late)}afade=t=out:st={max(0, seconds - 0.4):.2f}:d=0.4[out]"
     )
     # Two runs: in one, the picture and the sound of a cut recording can wait for each other for ever.

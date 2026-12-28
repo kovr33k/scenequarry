@@ -383,6 +383,12 @@ def _effects(scene, fps, frames):
     return out
 
 
+def _sounds_kept(root, occ):
+    """Whether the sound files are still those of the bound scene; a removed one was cut anew."""
+    effects = (occ.get("audio") or {}).get("effects") or []
+    return all((root / e["ref"]).is_file() and digest(root / e["ref"]) == e["sha256"] for e in effects)
+
+
 def bind(ledger, scene, beat, setup):
     """Register a scene and its files; False when nothing about it changed."""
     from .graphics_audio import normalize_audio
@@ -393,7 +399,8 @@ def bind(ledger, scene, beat, setup):
     ident, changed = _assign(ledger, [moved], beat, setup["context"][beat["chapter"]], setup["language"])
     data = ledger.data["graphics"]
     occ, source = data["occurrences"][ident], scene.folder / "AuthorScene.jsx"
-    if not changed and (occ.get("scene_content") or {}).get("source_ref") == scene.ref(source.name):
+    same = not changed and (occ.get("scene_content") or {}).get("source_ref") == scene.ref(source.name)
+    if same and _sounds_kept(ledger.root, occ):
         return False
     for key in ("facts", "props_before_facts", "background", "audio"):
         occ.pop(key, None)
