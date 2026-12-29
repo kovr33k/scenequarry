@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import _isolation  # noqa: F401
-from _chapter import ONE, SPEECH, make_project, place, save_plan
+from _chapter import ONE, SPEECH, make_project, place, save_plan, save_wanted, wish
 from _cli import run_cli
 from _media import skip_unless_ffmpeg
 from _paths import ROOT
@@ -20,6 +20,7 @@ from _paths import ROOT
 from getbrolls import chapter_quotes as quotes
 from getbrolls import graphics_author, page_capture, quote_media, quote_scenes, quote_texts
 from getbrolls.chapter_plan import plan, screen_times
+from getbrolls.chapter_wanted import wanted
 from getbrolls.http import ProviderError
 from getbrolls.ledger import Ledger
 
@@ -396,6 +397,38 @@ class CommandTests(unittest.TestCase):
         self.args.file = None
         self.run_command()
         self.assertEqual(after, self.occurrence()["scene_content"]["source_ref"])
+
+    def test_a_phrase_that_somebody_kept_repeating_goes_back_to_the_narrator(self):
+        shot = {"video": ONE, "t": 30.0, "to": 34.0, "kind": "person_speaking"}
+        row = place("speech-1", line=SPEECH, seconds=3.6, card=CARD, wants="speech", shots=[shot])
+        save_plan(self.project, {**row, "graphic": "speech-1", "graphic_lead_s": 1.0, "recording": "page"})
+        save_wanted(self.project, wish("speech-1", "speech", card=CARD))
+        self.args.file = str(Path(self.project) / "fix.json")
+        Path(self.args.file).write_text('{"quotes": [{"place": "speech-1", "told": true}]}', encoding="utf-8")
+        for _again in range(2):
+            self.assertIn("0 quotation(s)", self.run_command()["summary"]["line"])
+            shown, wanted_ = plan(self.project)["places"][0], wanted(self.project)[0]
+            self.assertEqual(("footage", "person", "told"), (shown["kind"], shown["wants"], shown["card"]["kind"]))
+            self.assertEqual(("person", "told"), (wanted_["kind"], wanted_["card"]["kind"]))
+            self.assertFalse({"graphic", "graphic_lead_s", "recording"} & set(shown))
+        self.assertEqual(([], []), (self.calls, self.rendered))
+
+    def test_a_quotation_can_begin_before_its_opening_mark(self):
+        line = "El líder: otros la tienen, «pero yo no»."
+        save_plan(self.project, place("speech-1", "document", line=line, card={**CARD, "big": "pero yo no"}))
+        save_wanted(self.project, wish("speech-1", "document", line=line, card={**CARD, "big": "pero yo no"}))
+        self.args.file = str(Path(self.project) / "fix.json")
+
+        def recast(words):
+            rows = {"quotes": [{"place": "speech-1", "words": words}]}
+            Path(self.args.file).write_text(json.dumps(rows), encoding="utf-8")
+            quotes._recast(self.args)
+            return plan(self.project)["places"][0]["card"]["big"], wanted(self.project)[0]["card"]["big"]
+
+        whole = "otros la tienen, pero yo no"
+        self.assertEqual((whole, whole), recast(whole))
+        with self.assertRaisesRegex(ValueError, "does not hold these words"):
+            recast("otros la quieren")
 
     def test_a_quotation_without_its_page_waits_and_says_why(self):
         self.args.page = ["speech-1=https://example.org/missing"]

@@ -120,6 +120,17 @@ class WantedTests(unittest.TestCase):
         self.good["beats"][1]["places"] = [{**page, "card": "none"}]
         self.assertIn("names no quoted words", self.read()[1]["speech"][0])
 
+    def test_words_that_somebody_kept_repeating_are_only_told(self):
+        said = SPEECH.partition(" ")[2]
+        plain = row("person", "Dijo", card="told", big=said)
+        self.good["beats"][1]["places"] = [plain]
+        places, mistakes = self.read()
+        self.assertEqual({}, mistakes)
+        self.assertEqual((True, False), (wanting.told(places[-1]), wanting.quoted(places[-1])))
+        self.assertEqual("told", wanting._as_row(places[-1], "Dijo")["card"])
+        self.good["beats"][1]["places"] = [{**plain, "kind": "speech", "speaker": "The Leader"}]
+        self.assertIn("only tells; want ordinary footage", self.read()[1]["speech"][0])
+
     def test_only_the_wrong_lines_go_back_once(self):
         bad = json.loads(json.dumps(self.good))
         bad["beats"][1]["places"][0]["speaker"] = ""

@@ -19,7 +19,7 @@ from .chapter_draft import _chosen, _voice
 from .chapter_graphics import _scene_lock, _waiting
 from .chapter_plan import PLAN, plan
 from .chapter_script import USAGE, chapter_beats, dossier_conclusions, folder, read, update
-from .chapter_wanted import SHORTEST_PLACE_S, quoted
+from .chapter_wanted import QUOTED_KINDS, SHORTEST_PLACE_S, WANTED, quoted
 from .codex_agent import in_parallel, usage_lines, usage_since
 from .http import ProviderError, SourceRefusedError
 from .ledger import Ledger, atomic_write
@@ -155,7 +155,7 @@ def _merge(record, given):
     for key, value in given.items():
         if key in ("labels", "page") and isinstance(value, dict):
             record[key] = {**(record.get(key) or {}), **value}
-        elif key != "place":
+        elif key not in ("place", "told", "words"):
             record[key] = value
 
 
@@ -169,6 +169,51 @@ def _given(args):
         ident, _sign, url = pair.partition("=")
         rows.setdefault(ident, {})["page"] = {"url": url}
     return rows
+
+
+def _recast(args):
+    """Apply the corrections that say what is quoted: other words of the line, or that the narrator only tells them.
+
+    They change the wish as well, so that a later plan knows them. Returns the places that are only told."""
+    given = {ident: row for ident, row in _given(args).items() if row.get("told") or row.get("words")}
+    seen = set()
+
+    def change(data):
+        for place in data["places"]:
+            row = given.get(place["id"])
+            if not row:
+                continue
+            seen.add(place["id"])
+            if row.get("told"):
+                _tell(place)
+            elif " ".join(_tokens(row["words"])) not in " ".join(_tokens(place["line"])):
+                raise ValueError(f"The line of {place['id']} does not hold these words: {row['words']}")
+            else:
+                place["card"] = {
+                    "label": "",
+                    "source": "",
+                    **(place["card"] or {}),
+                    "kind": "quote",
+                    "big": row["words"],
+                }
+
+    for name in (WANTED, PLAN) if given else ():
+        update(args.project, name, {"places": []}, change)
+    if missing := set(given) - seen:
+        raise ValueError(f"The plan has no such place: {', '.join(sorted(missing))}.")
+    return {ident for ident, row in given.items() if row.get("told")}
+
+
+def _tell(place):
+    """Leave a wish or its choice with the footage alone."""
+    place["card"] = {"big": "", "label": "", "source": "", **(place["card"] or {}), "kind": "told"}
+    for key in ("kind", "wants"):
+        if place.get(key) in QUOTED_KINDS:
+            place[key] = "person"
+    if "shots" in place:
+        place["kind"] = "footage" if place["shots"] else "gap"
+        for key in ("graphic", "graphic_from_s", "graphic_lead_s", "recording"):
+            place.pop(key, None)
 
 
 def _asked(args, places):
@@ -228,7 +273,8 @@ def _own_recordings(args, places):
 
 def _records(args, jobs):
     """{key of the wish: what is known about its quotation}, with the corrections of this call."""
-    known, given, out = read(args.project, QUOTES, {"quotes": {}})["quotes"], _given(args), {}
+    known, out = read(args.project, QUOTES, {"quotes": {}})["quotes"], {}
+    given = {ident: row for ident, row in _given(args).items() if not row.get("told")}
     unknown = set(given) - {place["id"] for place, _beat, _times in jobs}
     if unknown:
         raise ValueError(f"No quotation in the asked part of the plan has this place: {', '.join(sorted(unknown))}.")
@@ -400,13 +446,14 @@ def quotes_command(args):
     """Show the quotations of the asked chapters at their source, and render what is ready."""
     from .rendering import render
 
+    recast = _recast(args)
     project, places = args.project, plan(args.project)["places"]
     log = folder(project) / USAGE
     before, setup, waiting = usage_lines(log), _setup(args, places, log), {}
     _own_recordings(args, places)
     _check_words(args, places, setup["options"])
     jobs = _jobs(args, places)
-    if not jobs:
+    if not jobs and not recast:
         raise ValueError("The plan has no quotation for this: run chapter-wanted and chapter-plan first.")
     records, ledger = _records(args, jobs), Ledger(project, recover=False)
 

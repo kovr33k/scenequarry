@@ -37,6 +37,7 @@ Think about a line before you name a picture. What is it there to do: prove a cl
 - A number, a comparison, a chronology, a mechanism, where something lies: graphics.
 - Written words that the narration quotes, such as a post, an article, a law, a treaty or a letter: document. The viewer sees the original page itself, and it turns into the language of the narration while the voice reads it.
 - Written words that are only mentioned: the moment around the text, when there was one: the signing, the vote, the announcement, the people it hit.
+- Said once, or said again and again? A quotation belongs to one occasion, also when only a few words of it stand inside the narrator's own sentence. A narrator who reminds the viewer of what somebody kept repeating, without an occasion ("he used to say"), is only telling it: want neither a recording of those words nor a page, but ordinary footage of what the line is about, such as that person in those days.
 - A quotation, spoken or written, is never a graphic. Its place starts on the words that introduce it, when they stand in the same line.
 Footage is searched on YouTube, so want something that a camera has filmed and that somebody would upload.
 When a camera could have filmed what the line is about, want the film rather than a graphic. Neighbouring places must read as one film: vary subject and scale, never want the same picture twice, at most {speakers} speaking people in a row.
@@ -53,8 +54,8 @@ For every line you are asked for return its places in order. Write purpose, show
 - stand_in: up to 20 words, the next best picture that is still true and still serves the purpose, and clearly easier to find: another camera, another moment of the same event, the place on those days. Or what a graphic must make clear instead. For quoted speech whose recording may not exist, the original text of it. Empty when only the picture itself would do.
 - stand_in_kind: "footage", "graphics", "document" or "none". Quoted words never take "graphics".
 - stand_in_query: one YouTube query of the same kind for a footage stand-in, otherwise empty.
-- card: "quote" for every place that carries quoted words, whatever its kind. "number" for graphics and graphic stand-ins when one single number on screen carries the place. Otherwise "none".
-- big: for a card, the number with its unit or the quoted words from the first to the last, copied exactly from the narration of this place; otherwise empty.
+- card: "quote" for every place that carries quoted words, whatever its kind. "told" for quoted words that somebody kept repeating and the narrator only tells. "number" for graphics and graphic stand-ins when one single number on screen carries the place. Otherwise "none".
+- big: for a card, the number with its unit or the quoted words from the first to the last, copied exactly from the narration of this place. When the marks open in the middle of the person's sentence and its beginning stands before them as theirs, begin there. Otherwise empty.
 - label and source: for a card, in the language of the narration. label: up to 7 words saying what the number counts, with its unit or currency when big leaves it out, or who said the words and when. source: a short credit taken from the sources of that line, or empty.
 - keep: 0, unless EARLIER PICTURES are listed below and one of them still serves.
 
@@ -79,7 +80,7 @@ PLACE_FIELDS = {
     "stand_in": TEXT,
     "stand_in_kind": enum("footage", "graphics", "document", "none"),
     "stand_in_query": TEXT,
-    "card": enum("none", "number", "quote"),
+    "card": enum("none", "number", "quote", "told"),
     "big": TEXT,
     "label": TEXT,
     "source": TEXT,
@@ -125,7 +126,7 @@ def _card(row, line):
     """The ready-made card for a graphic, only when its number or quote really is in the narration."""
     big = row["big"].strip(" .,;:")
     said = _tokens(big) and " ".join(_tokens(big)) in " ".join(_tokens(line))
-    if row["card"] not in ("number", "quote") or not said:
+    if row["card"] not in ("number", "quote", "told") or not said:
         return None
     if row["card"] == "number" and not any(char.isdigit() for char in big):
         return None
@@ -144,6 +145,11 @@ def quoted(place):
     return (place.get("card") or {}).get("kind") == "quote"
 
 
+def told(place):
+    """Whether the narrator only recalls here what somebody kept repeating, over ordinary footage."""
+    return (place.get("card") or {}).get("kind") == "told"
+
+
 def _wrong(row, seconds):
     """What is wrong with one wish, in words its author can act on."""
     problems, name = [], f"the place on {row['words']!r}"
@@ -159,7 +165,9 @@ def _wrong(row, seconds):
         problems.append(f"{name} needs a query for its footage stand-in")
     if row["card"] == "quote" and row["kind"] == "graphics":
         problems.append(f"{name} makes a graphic of quoted words; want speech or a document")
-    if row["kind"] == "document" and row["card"] != "quote":
+    if row["card"] == "told" and row["kind"] in QUOTED_KINDS:
+        problems.append(f"{name} shows words at their source that the narrator only tells; want ordinary footage")
+    elif row["kind"] == "document" and row["card"] != "quote":
         problems.append(f"{name} wants a document but names no quoted words in big")
     return problems
 

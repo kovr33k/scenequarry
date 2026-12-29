@@ -20,6 +20,7 @@ from .chapter_wanted import (
     asked_beats,
     quoted,
     save_places,
+    told,
     wanted,
     words_in_marks,
 )
@@ -130,8 +131,9 @@ def options(videos, place, grade, used):
 
 def _mark_quotation(place, exact):
     """Mark quoted words that the wish left unmarked; a term of a few words counts only when somebody is heard saying it."""
-    said = "" if quoted(place) else words_in_marks(place.get("line") or "", SAID_WORDS if exact else SAID_WORDS + 1)
-    if said:
+    if quoted(place) or told(place):
+        return
+    if said := words_in_marks(place.get("line") or "", SAID_WORDS if exact else SAID_WORDS + 1):
         place["card"] = {"kind": "quote", "big": said, "label": "", "source": ""}
 
 

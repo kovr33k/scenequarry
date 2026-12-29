@@ -43,6 +43,12 @@ PURPOSE = (
 )
 
 
+def _number(place):
+    """The ready-made card of a place, or None. Quoted words are never a card."""
+    card = place.get("card") or {}
+    return card if card.get("kind") == "number" else None
+
+
 def scenes(places):
     """Groups of places that make one scene: neighbours of one beat, together at most LONGEST_SCENE_S.
 
@@ -62,7 +68,7 @@ def scenes(places):
             else:
                 groups.append([place])
         previous = place
-    return [part for g in groups for part in ([[p] for p in g] if all(p.get("card") for p in g) else [g])]
+    return [part for g in groups for part in ([[p] for p in g] if all(_number(p) for p in g) else [g])]
 
 
 def _said(beat, group):
@@ -300,7 +306,7 @@ def _prepare(project, args):
                 record_warning("BEAT_MISSING", f"{group[0]['id']}: its beat is no longer in BRIEF.md.")
                 continue
             ident, changed = _assign(ledger, group, beat, context[beat["chapter"]], language)
-            card = group[0].get("card") if len(group) == 1 else None
+            card = _number(group[0]) if len(group) == 1 else None
             # What a stopped run left out is added now, so look at the scene and not only at the change.
             occ = ledger.data["graphics"]["occurrences"][ident]
             if changed or "facts" not in occ:

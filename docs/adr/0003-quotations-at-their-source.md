@@ -2,7 +2,7 @@
 type: decision
 status: accepted
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-29
 tags: [scenequarry, quotations, graphics]
 ---
 
@@ -23,6 +23,7 @@ A card only claims that somebody said this. A viewer of a documentary wants to s
 - **The voice of the person stays audible** under the translator. The recording is sped up to end with the translation; slowing the translator down sounded wrong.
 - **A model finds, code checks.** The model names the page and the passage; code finds the passage on the captured page. The quotation inside the translation must be the narration word for word, so the approved script stays the only wording.
 - **The recording holds these very words, or it is not shown.** The same person saying something similar on another day looks convincing and is wrong: in the first full episode two of 29 recordings were of this kind. Such a quotation goes to its original page.
+- **What somebody kept repeating is not a quotation.** "There can be no nuclear war, the chancellor used to say" has no day and no recording to show. The narrator tells it over ordinary footage; a page and a second voice made a passing reminder look like evidence.
 - **A missing original stays a gap.** The place is listed as waiting. A graphic in its place would hide that the source was not found.
 
 ## Considered and rejected
