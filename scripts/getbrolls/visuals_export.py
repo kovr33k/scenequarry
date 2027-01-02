@@ -160,6 +160,10 @@ def opening_id(chapter):
     return f"opening-{chapter}"
 
 
+def caption_id(place):
+    return f"caption-{place}"
+
+
 def _graphics(ledger, voiced, places):
     """Graphic rows per beat. A planned scene starts where its first place does."""
     from .graphics import version_readiness
@@ -168,10 +172,10 @@ def _graphics(ledger, voiced, places):
     rows, missing = {}, []
     planned = {p["graphic"]: p for p in reversed(places) if p.get("graphic") and p["beat"] in voiced}
     planned_beats = {p["beat"] for p in places}
-    # An opening stands between two chapters and not in a beat: chapter-openings puts it in afterwards.
-    openings = {opening_id(p.get("chapter")) for p in places}
+    # chapter-openings and chapter-captions put their scenes in afterwards: between two chapters, and over a clip.
+    later = {opening_id(p.get("chapter")) for p in places} | {caption_id(p["id"]) for p in places}
     for occ in (graphics.get("occurrences") or {}).values():
-        if occ["occurrence_id"] in openings:
+        if occ["occurrence_id"] in later:
             continue
         version = (graphics.get("versions") or {}).get(occ.get("current_version")) or {}
         artifact = version.get("artifact") if version.get("status") == "complete" else None

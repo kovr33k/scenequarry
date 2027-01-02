@@ -262,6 +262,7 @@ SELF_LOCKING_COMMANDS = (
     "chapter-graphics",
     "chapter-draft",
     "chapter-openings",
+    "chapter-captions",
 )
 
 

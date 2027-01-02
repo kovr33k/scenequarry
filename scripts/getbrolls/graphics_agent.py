@@ -25,11 +25,11 @@ AGENT_ENV = (
     "TMP",
 )
 MAX_METRIC = 100000000000
-PROMPT = "Read packet.json and contract.txt. Follow the style rules. Write only AuthorScene.jsx and content.json in this directory. Do not execute code or access other directories."
+PROMPT = "Read packet.json and contract.txt. Follow the style rules. Write nothing but AuthorScene.jsx and content.json in this directory. Do not execute code or access other directories."
 RETRY_PROMPT = (
     "Your scene was rejected: {error}\n"
     "The working directory is now {work}. It holds the same inputs and your last AuthorScene.jsx and content.json. "
-    "Fix this problem there and keep the design and meaning unchanged. Write only AuthorScene.jsx and content.json in "
+    "Fix this problem there and keep the design and meaning unchanged. Write nothing but these two files in "
     "this directory. Do not execute code or access other directories."
 )
 CONVERSATION = r"[A-Za-z0-9][A-Za-z0-9-]{0,99}"

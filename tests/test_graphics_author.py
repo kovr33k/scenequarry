@@ -17,10 +17,11 @@ from test_graphics_review import ENV, _approve, _project, _review_payload, _writ
 from test_graphics_scenes import scene_fixture
 from test_graphics_style import pack_fixture
 
-from getbrolls import graphics_agent
+from getbrolls import graphics_agent, scene_footage
 from getbrolls.cli import parse_args
 from getbrolls.graphics_author import author_command, validate_jsx, written_ahead
-from getbrolls.ledger import Ledger
+from getbrolls.ledger import Ledger, digest
+from getbrolls.models import candidate
 from getbrolls.runtime import project_lock
 
 JSX = """import {useCurrentFrame,useVideoConfig} from 'remotion';
@@ -45,6 +46,7 @@ class AuthorTests(unittest.TestCase):
             "conditions": "Synthetic fixture only",
         }
         self.response = {}
+        self.code = JSX
         self.calls = []
 
     def fake(self, work, argv, timeout):
@@ -55,7 +57,8 @@ class AuthorTests(unittest.TestCase):
             return subprocess.CompletedProcess(argv, 0, QUOTA, "")
         self.assertNotIn(self.project, (work / "packet.json").read_text())
         self.assertFalse((work / "primary.png").exists())
-        (work / "AuthorScene.jsx").write_text(JSX)
+        if self.code:
+            (work / "AuthorScene.jsx").write_text(self.code)
         if isinstance(self.response, BaseException):
             raise self.response
         (work / "content.json").write_text(json.dumps(self.content))
@@ -83,7 +86,7 @@ class AuthorTests(unittest.TestCase):
     def prompts(self):
         return [argv for argv in self.calls if argv[1] == "-p"]
 
-    def author(self, *flags):
+    def author(self, *flags, clips=()):
         args = parse_args(
             [
                 "graphics-author",
@@ -96,6 +99,7 @@ class AuthorTests(unittest.TestCase):
                 *flags,
             ]
         )
+        args.clips = clips
         with patch.object(graphics_agent, "_call", self.fake):
             return author_command(Ledger(self.project), args)
 
@@ -136,6 +140,127 @@ class AuthorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Scene authoring failed"):
             self.ahead()
         self.assertEqual(["failed", "timeout"], [run["status"] for run in self.state()["author_runs"]])
+
+    def samples(self, **files):
+        pack = Path(self.project) / "pack"
+        manifest = pack_fixture(pack)
+        manifest["samples"] = {name: {"use": "Synthetic " + name, "file": name + ".jsx"} for name in files}
+        for name, code in files.items():
+            (pack / (name + ".jsx")).write_text(code)
+        (pack / "style.json").write_text(json.dumps(manifest))
+        run_cli("graphics-style", "--pack", pack, project=self.project)
+
+    def scene(self):
+        content = self.state()["occurrences"]["scene-01"]["scene_content"]
+        return content, (Path(self.project) / "brolls" / content["source_ref"]).read_text()
+
+    @patch("getbrolls.graphics_author.validate_jsx", return_value=None)
+    def test_a_fitting_sample_needs_only_its_content(self, _parser):
+        self.samples(term=JSX + "// term", ruler=JSX + "// ruler")
+        self.code, right = None, self.content
+        long = {**right, "caption": "x" * 141, "sample": "term"}
+        self.conversation(
+            {"content": {**right, "sample": "atlas"}, "total": 10},
+            {"content": {**right, "sample": "ruler"}, "total": 20},
+            {"content": long, "total": 10},
+            {"content": {**right, "sample": "ruler"}, "total": 20},
+        )
+        self.author()
+        self.assertIn("style.json has no sample 'atlas', only: term, ruler.", self.prompts()[1][2])
+        self.assertIn("Synthetic term", self.seen[0]["style.json"])
+        content, code = self.scene()
+        self.assertEqual((JSX + "// ruler", right["data"]), (code, content["data"]))
+        # The copy of a sample is no scene of the author's own: a retry may name another one.
+        self.author()
+        self.assertEqual(JSX + "// term", self.seen[3]["AuthorScene.jsx"])
+        self.assertEqual(JSX + "// ruler", self.scene()[1])
+
+    @patch("getbrolls.graphics_author.validate_jsx", return_value=None)
+    def test_a_scene_written_from_a_sample_stays_the_authors_own(self, _parser):
+        self.samples(term=JSX + "// term")
+        self.content["sample"] = "term"
+        self.author()
+        self.assertEqual(JSX, self.scene()[1])
+
+    def clip(self, name, **changes):
+        """One clip of the film with its small copy, as chapter-fragments leaves it."""
+        c = candidate("youtube", name, "Visit")
+        c |= {"place": "scene-01", "check": {"fits": "yes", "note": "A plant from the air", "text_over": True}}
+        c["draft"] = {"path": f"previews/{name}-r1-draft.mp4", "duration_s": 6.0}
+        c["preview"] |= {"contact_sheet_path": f"previews/{name}-r1-sheet.jpg", "frame_times_s": [30.0, 31.5]}
+        c["segment"] = {"start_s": 30.0, "end_s": 36.0, "revision": 1}
+        for ref in (c["draft"]["path"], c["preview"]["contact_sheet_path"]):
+            path = Path(self.project) / "brolls" / ref
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(ref.encode())
+        return {**c, **changes}
+
+    @patch("getbrolls.scene_footage.probe", return_value={"duration_s": 6.0, "width": 640, "height": 360})
+    @patch("getbrolls.graphics_author.validate_jsx", return_value=None)
+    def test_a_scene_shows_the_clips_it_was_offered_and_later_their_fetched_copies(self, _parser, _probe):
+        ledger = Ledger(self.project)
+        shown, other = self.clip("shown"), self.clip("other")
+        ledger.data["items"] += [shown, other]
+        ledger.save("test")
+        places = [{"id": "scene-01", "chapter": "ch-1", "beat": "scene"}]
+        clips = scene_footage.offered(ledger, places, "scene-01")
+        self.content["data"] = {"src": "refs/previews/shown-r1-draft.mp4"}
+        self.conversation({"content": self.content, "total": 10}, {"content": self.content, "total": 10})
+        self.author(clips=clips)
+        row = json.loads(self.seen[0]["footage.json"])[0]
+        self.assertEqual(
+            ("refs/previews/shown-r1-draft.mp4", 6.0, [640, 360], "A plant from the air", True, [0.0, 1.5]),
+            tuple(row[key] for key in ("src", "seconds", "size", "shows", "text_over", "frames_s")),
+        )
+        occ = self.state()["occurrences"]["scene-01"]
+        self.assertIn("previews/shown-r1-draft.mp4", occ["asset_refs"])
+        self.assertNotIn("previews/other-r1-draft.mp4", occ["asset_refs"])
+        bound = next(e for e in occ["material_use"] if e["ref"] == "previews/shown-r1-draft.mp4")
+        self.assertEqual(("unknown", "restricted"), (bound["rendered_use"], bound["raw_redistribution"]))
+
+        ledger = Ledger(self.project)
+        self.assertFalse(scene_footage.renewed(ledger, "scene-01"))
+        c = next(c for c in ledger.data["items"] if c["id"] == shown["id"])
+        full = Path(self.project) / "brolls" / "clips" / "shown.mp4"
+        full.parent.mkdir(exist_ok=True)
+        full.write_bytes(b"full copy")
+        c["approval"]["status"], c["rights"]["status"] = "approved", "permitted"
+        c["output"] = {"path": "clips/shown.mp4", "sha256": digest(full), "verified": True}
+        self.assertTrue(scene_footage.renewed(ledger, "scene-01"))
+        occ = self.state()["occurrences"]["scene-01"]
+        self.assertEqual({"src": "refs/clips/shown.mp4"}, occ["scene_content"]["data"])
+        self.assertNotIn("previews/shown-r1-draft.mp4", occ["asset_refs"])
+        bound = next(e for e in occ["material_use"] if e["ref"] == "clips/shown.mp4")
+        self.assertEqual("permitted", bound["rendered_use"])
+        self.assertFalse(scene_footage.renewed(Ledger(self.project), "scene-01"))
+
+        # A scene written anew without the clip no longer depends on it.
+        self.content = {**self.content, "data": {}}
+        self.conversation({"content": self.content, "total": 10})
+        self.author()
+        self.assertNotIn("clips/shown.mp4", self.state()["occurrences"]["scene-01"]["asset_refs"])
+
+    def test_the_author_is_offered_the_nearest_fitting_clips_spare_ones_first(self):
+        places = [
+            {"id": f"{beat}-{n}", "chapter": "ch-1", "beat": beat} for beat in ("a", "b", "c", "d") for n in (1, 2)
+        ]
+        places.append({"id": "e-1", "chapter": "ch-2", "beat": "e"})
+        bad = {"fits": "weak", "note": "", "text_over": False}
+        ledger = Ledger(self.project)
+        ledger.data["items"] = [
+            self.clip("far", place="d-1"),
+            self.clip("next", place="b-1", place_rank=1),
+            self.clip("elsewhere", place="e-1"),
+            self.clip("shown", place="a-2", place_rank=0),
+            self.clip("spare", place="a-2", place_rank=2),
+            self.clip("weak", place="a-1", check=bad),
+            self.clip("gone", place="a-1", draft={"path": "previews/gone.mp4"}),
+            self.clip("after-next", place="c-1", place_rank=1),
+            self.clip("last", place="c-2", place_rank=0),
+        ]
+        names = [clip["candidate"]["source_id"] for clip in scene_footage.offered(ledger, places, "a-1")]
+        self.assertEqual(["spare", "shown", "next", "after-next"], names)
+        self.assertEqual([], scene_footage.offered(ledger, places, "unknown"))
 
     def test_interruption_timeout_and_malformed_response(self):
         for exc, status in (
@@ -321,8 +446,7 @@ class AuthorTests(unittest.TestCase):
     @unittest.skipUnless(PARSER, "Optional pinned graphics parser required")
     def test_author_deliver_rerender(self):
         pack = Path(self.project) / "pack"
-        pack_fixture(pack)
-        run_cli("graphics-style", "--pack", pack, project=self.project)
+        self.samples(term="private synthetic sample")
         pack.rename(pack.with_name("unavailable"))
         self.response = {"duration_seconds": 83.8, "usage": {"input_tokens": 14107, "output_tokens": 10836}}
         run = self.author()["run"]
@@ -337,7 +461,7 @@ class AuthorTests(unittest.TestCase):
         self.assertTrue((Path(self.project) / "brolls/graphics/custom/v1/inputs/style/layout.md").is_file())
         self.assertNotIn("rules", version["props"]["style"])
         pkg = Path(self.project) / version["delivery"]["package_dir"]
-        for name in ("layout.md", "diagnostics.json", "primary.png", "node_modules"):
+        for name in ("layout.md", "term.jsx", "diagnostics.json", "primary.png", "node_modules"):
             self.assertFalse(list(pkg.rglob(name)))
         held = json.loads((pkg / "separately-held.json").read_text())
         ref = held[0]["ref"]

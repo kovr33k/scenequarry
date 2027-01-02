@@ -14,6 +14,7 @@ import _isolation  # noqa: F401
 from _chapter import INTRO, SPEECH, make_project, place, save_plan, write_voice
 from _cli import run_cli
 from _paths import ROOT
+from test_graphics_style import pack_fixture
 
 from getbrolls import chapter_graphics as scenes
 from getbrolls import graphics_author
@@ -151,7 +152,7 @@ class GraphicsTests(unittest.TestCase):
 
     def test_scenes_get_the_voice_clock_the_facts_and_their_template(self):
         result = self.run_command()
-        self.assertIn("3 scene(s): 2 from templates (0 rendered now), 1 need an author", result["summary"]["line"])
+        self.assertIn("3 scene(s): 2 from templates, 1 need an author", result["summary"]["line"])
         self.assertEqual((["intro-1"], ["intro-3", "speech-2"]), (result["waiting"], sorted(result["failed"])))
         found = self.occurrences()
         timing = found["intro-3"]["timing"]
@@ -168,6 +169,21 @@ class GraphicsTests(unittest.TestCase):
         places = {p["id"]: p for p in plan(self.project)["places"]}
         self.assertEqual(("intro-1", 0.0), (places["intro-1"]["graphic"], places["intro-1"]["graphic_from_s"]))
         self.assertNotIn("graphic", places["intro-2"])
+
+    def test_a_pack_may_want_every_number_designed(self):
+        pack = Path(self.project).parent / "pack"
+        manifest = pack_fixture(pack)
+        (pack / "style.json").write_text(json.dumps({**manifest, "numbers": "scene"}))
+        run_cli("graphics-style", "--pack", pack, project=self.project)
+        result = self.run_command()
+        self.assertIn("3 scene(s): 0 from templates, 3 need an author", result["summary"]["line"])
+        found = self.occurrences()
+        self.assertIn("The number to remember: 60 % (Uranio 235; Agencia, 2026).", found["intro-3"]["purpose"])
+        self.assertNotIn("scene_content", found["intro-3"])
+        number = {"id": "a-1", "beat": "a", "kind": "graphics", "seconds": 3.0, "card": {"kind": "number"}}
+        rows = [number, {**number, "id": "a-2"}]
+        self.assertEqual([1, 1], [len(group) for group in scenes.scenes(rows)])
+        self.assertEqual([2], [len(group) for group in scenes.scenes(rows, cards=False)])
 
     def test_running_again_changes_nothing_until_the_voice_moves(self):
         self.run_command()
@@ -217,7 +233,10 @@ class GraphicsTests(unittest.TestCase):
     def test_the_templates_obey_the_rules_for_authored_scenes(self):
         for card in sorted(scenes.CARDS.glob("*.jsx")):
             graphics_author.validate_jsx(card)
-        self.assertEqual({"number.jsx", "opening.jsx", "quote.jsx"}, {card.name for card in scenes.CARDS.glob("*.jsx")})
+        self.assertEqual(
+            {"caption.jsx", "number.jsx", "opening.jsx", "quote.jsx"},
+            {card.name for card in scenes.CARDS.glob("*.jsx")},
+        )
 
 
 if __name__ == "__main__":

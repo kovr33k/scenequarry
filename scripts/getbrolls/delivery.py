@@ -1879,7 +1879,7 @@ def _graphics_binary_copies(ledger, version, material):
     style_assets = {a["ref"]: a["frozen_ref"] for a in assets(version.get("style") or {})}
     restricted = {style_assets[ref] for ref in held_refs if ref in style_assets}
     for item in fingerprints.get("style_files", []):
-        if item["role"] in ("manifest", "rule"):
+        if item["role"] in ("manifest", "rule", "sample"):
             continue
         paths = list(declared([item]))
         if any(path in restricted for path, _ in paths):

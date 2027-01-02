@@ -361,6 +361,21 @@ python scripts/gb.py chapter-openings --file corrections.json --project <project
 - `silence_s` is the silence after the old chapter. `starts_s` is where in its last beat the opening begins; the last words are then spoken over it. `sounds` lists `[name, second, volume]`, the volume beside a finished voice.
 - `map` flies to another country instead, for a chapter that moves there: `from` and `to` are places (longitude, latitude), `go_s` and `land_s` the flight, `looks` the views before and after it (`at`, `size` in pixels for a degree at the equator, and for a third one `from_s`), `low` the size in between. `lit` names countries by their `world-atlas` ids (`ids`, `from_s`, `until_s`), `outline` one country to be drawn around, `names` what is written on the map (`rows`, `at`, `size`, `light` on dark ground, `from_s`, `until_s`) and `chapter` the line with its number (`bottom`, `from_s`, `until_s`).
 
+#### Captions on the footage
+
+```powershell
+python scripts/gb.py chapter-captions --project <project>
+python scripts/gb.py chapter-captions --file corrections.json --project <project>
+```
+
+`chapter-captions` writes on a clip what it shows: the place and the date, the person, and their office or what happens. It comes last, after `visuals-export` and `chapter-openings`, because it reads the clips that the film really shows. A model (`--model`, `--effort`) goes through one chapter at a time in the order of the film. It knows the narrator's words, the title, the channel and the upload day of every clip, what was seen in its frames and which picture the plan wanted there. It sorts the clips into people, events, old recordings and everything else, and only the first three take a caption. A plant, a weapon or a street needs none, nor does anything that the narrator is just saying or that stood on a picture shortly before.
+
+A caption is a claim of the film, so nothing in it is guessed. The model copies the words that prove it, and code looks for them, and for every number of the caption, in the title, the frames and the narration. A date always has its year. One that only the plan names counts when the clip was found to show exactly the wanted picture and was uploaded within a month after that day, or when the narrator has said the year in the chapter before. What is not proved is asked about once more and then left out with a warning. Clips that stay for less than two seconds, clips under a scene, and clips with letters of another channel on them are left alone.
+
+The finished scene takes the place of its clip in `visuals.json`, with the same seconds of the same file. It is an ordinary graphic of the project and a draft while its clip waits for the approval. Export again before a second run; only what changed is asked and rendered again. An old recording is enlarged until it fills the frame, also when its black edges are part of the file, in a long shot the caption goes away once it has been read, and where the next clip shows the same place and day the first line stays.
+
+`--file` corrects captions, and everything decided is kept in `chapter/captions.json`: `{"captions": [{"place": "ukraine-4", "where": "Kyiv", "date": "1993", "who": "...", "what": "...", "channel": "..."}, {"place": "ukraine-9", "none": true}]}`. `channel` is the name of the source on the screen; the model spells it in the letters of the narration when it has others. `zoom` and `focus` (shares of the picture) say which part of the clip is shown; with them a clip with letters of others can take a caption too, because somebody has looked at what remains. `--replace` asks about everything anew.
+
 ## Chapter picture plan
 
 An imported scenario with chapters is worked one chapter at a time. Seven commands take a chapter from its text to a film the author can judge; `--chapter <id>` repeats for several, and without it every chapter is taken. Everything they write lives in `brolls/chapter/` and in the usual project records.
@@ -421,7 +436,11 @@ Pages are opened in the prepared graphics browser with its sandbox on and script
 
 ### Graphics of the plan
 
-`chapter-graphics` joins neighbouring graphics of a beat into scenes of up to 14 s, times them on the voice and attaches the script's claims with their wording and publishers from the dossier. A place that needs one number or date is filled from a template in `scripts/graphics/cards/` and rendered; neighbours that are all such cards stay apart, because then none of them needs an author. The others wait: `--author N` has `--model` write up to N of them, with one repair and then the `--fallback` model. Up to `--workers` scenes (default 3) are written at the same time; the project is locked only while a scene is checked, bound and rendered. Set the look and the editing frame rate once before the first run: `graphics-style --confirm-fps 30 --pack <folder>`, see [private style packs](#private-style-packs-and-external-authoring).
+`chapter-graphics` joins neighbouring graphics of a beat into scenes of up to 14 s, times them on the voice and attaches the script's claims with their wording and publishers from the dossier. A place that needs one number or date is filled from a template in `scripts/graphics/cards/` and rendered; neighbours that are all such cards stay apart, because then none of them needs an author. The others wait: `--author N` has `--model` write up to N of them, with one repair and then the `--fallback` model. Up to `--workers` scenes (default 3) are written at the same time; the project is locked only while a scene is checked, bound and rendered. A style pack with `"numbers": "scene"` has no number filled from the template: every number is designed for its place.
+
+An author may show real footage inside a scene, so that a graphic does not stand on an empty ground. It is offered up to four clips that `chapter-fragments` found fitting for the same words or the two beats around them, the spare options first, because the film shows them nowhere else. The model gets a list with a sheet of frames for each, not the clips. The scene is made over the small copies and can be watched at once; it can be delivered when its clips are approved, permitted and fetched. Run `chapter-graphics` again after `fetch`: it puts the full copies into the written scenes and renders them without a model.
+
+Set the look and the editing frame rate once before the first run: `graphics-style --confirm-fps 30 --pack <folder>`, see [private style packs](#private-style-packs-and-external-authoring).
 
 ### Watch the chapter
 
@@ -1499,6 +1518,15 @@ Use a private local folder containing `style.json` and its declared files. Follo
   "logos": {}
 }
 ```
+
+Two optional keys are for the scenes that a model writes. `samples` names finished designs of the channel, and `numbers: "scene"` keeps `chapter-graphics` from filling its ready-made number card:
+
+```json
+"samples": {"scale": {"use": "One date or a span of years on a scale", "file": "samples/scale.jsx"}},
+"numbers": "scene"
+```
+
+A sample is a complete scene file whose head describes the `data` it takes. `use` tells the model when it fits. A model that picks one writes only the title, the caption, the beats and the data; the file itself becomes the scene, so the approved design stays as it is. Where the format cannot hold the content, the model starts from the file and writes a scene of its own, and where no sample fits it designs one within the rules. Samples stay out of a delivered package like the rules.
 
 List rules in reading order. A font face needs `family`, numeric `weight`, `style`, `file` and a local `license` text file. Logos map named tokens to PNG, JPEG, WebP or SVG files. Use relative slash-separated paths. File names may use non-Latin letters. Links, junctions, remote assets, duplicate faces and case collisions are rejected. The limits are 256 KiB per text file, 16 MiB per binary and 64 MiB total.
 

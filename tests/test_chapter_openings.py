@@ -92,7 +92,7 @@ class PicturesTests(unittest.TestCase):
         base = Path("episode").resolve()
         ledger = SimpleNamespace(root=base / "brolls", data={"graphics": graphic, "items": []})
         with patch.object(openings.graphics, "version_readiness", return_value={"deliverable": True}):
-            made = openings._row(ledger, "opening-x", ("one", 2.0, 3.3), base)
+            made = openings.finished_row(ledger, "opening-x", ("one", 2.0, 3.3), base)
         self.assertEqual(("graphic:opening-x", "one", "graphic"), (made["id"], made["beat"], made["kind"]))
         self.assertEqual(
             ("brolls/previews/opening.mp4", 2.0, 3.3), tuple(made[k] for k in ("file", "start_s", "duration_s"))
@@ -138,7 +138,7 @@ class CommandTests(unittest.TestCase):
         with (
             patch.object(graphics_author, "validate_jsx"),
             patch.object(openings, "_render", side_effect=draw),
-            patch.object(openings, "_row", side_effect=finished),
+            patch.object(openings, "finished_row", side_effect=finished),
         ):
             result = openings.openings_command(self.args)
         return result, json.loads(self.visuals.read_text(encoding="utf-8"))
@@ -175,6 +175,14 @@ class CommandTests(unittest.TestCase):
         self.write(row("last", "speech", 0.0, 3.6), row("graphic:opening-ch-2", "speech", 3.6, 3.3, kind="graphic"))
         with self.assertRaisesRegex(ValueError, "run visuals-export first"):
             self.run_command()
+
+    def test_a_second_run_leaves_a_finished_opening_its_files(self):
+        self.run_command()
+        before = self.occurrence()
+        self.assertTrue(before["asset_refs"])
+        self.write(row("last", "speech", 0.0, 3.6), row("next", "later", 0.0, 1.6))
+        self.run_command()
+        self.assertEqual(before, self.occurrence())
 
     def test_a_map_takes_its_place_from_the_pictures_of_the_old_chapter(self):
         flight = {
