@@ -772,7 +772,7 @@
       ]
     },
     "chapter-quotes": {
-      "help": "Show the quotations of a chapter at their source: the recording, or the page that turns into a translation",
+      "help": "Show the quotations of a chapter at their source: the recording or the original page, beside what the voice reads",
       "options": [
         {
           "action": "_HelpAction",
