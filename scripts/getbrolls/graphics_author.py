@@ -27,6 +27,7 @@ Follow ordered style rules. Do not copy rules into the outputs. Keep narration a
 content.json must contain only title, caption (nonempty single-line strings of at most 140 characters), data (object),
 and beats (1-6 objects with single-line strings id and fact_id of at most 80 characters and label of at most 100, unique ids,
 and increasing numeric at_s on the original narration clock, or relative to zero for estimated timing). Match fact definitions verbatim.
+A source on the screen is one that the facts or footage.json name. Without one say nothing; "attributed estimate" is no source.
 style.json may list samples: finished designs of this channel, each with the content it is for. When one fits what the
 viewer must understand here, use it: read its file, name it in content.json as sample, write data in the format given
 at the head of that file, and write no AuthorScene.jsx. If its format cannot hold the content, write AuthorScene.jsx

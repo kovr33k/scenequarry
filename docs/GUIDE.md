@@ -374,7 +374,7 @@ A caption is a claim of the film, so nothing in it is guessed. The model copies 
 
 The finished scene takes the place of its clip in `visuals.json`, with the same seconds of the same file. It is an ordinary graphic of the project and a draft while its clip waits for the approval. Export again before a second run; only what changed is asked and rendered again. An old recording is enlarged until it fills the frame, also when its black edges are part of the file, in a long shot the caption goes away once it has been read, and where the next clip shows the same place and day the first line stays.
 
-`--file` corrects captions, and everything decided is kept in `chapter/captions.json`: `{"captions": [{"place": "ukraine-4", "where": "Kyiv", "date": "1993", "who": "...", "what": "..."}, {"place": "ukraine-9", "none": true}]}`. `zoom` and `focus` (shares of the picture) say which part of the clip is shown; with them a clip with letters of others can take a caption too, because somebody has looked at what remains. `--replace` asks about everything anew.
+`--file` corrects captions, and everything decided is kept in `chapter/captions.json`: `{"captions": [{"place": "ukraine-4", "where": "Kyiv", "date": "1993", "who": "...", "what": "...", "channel": "..."}, {"place": "ukraine-9", "none": true}]}`. `channel` is the name of the source on the screen; the model spells it in the letters of the narration when it has others. `zoom` and `focus` (shares of the picture) say which part of the clip is shown; with them a clip with letters of others can take a caption too, because somebody has looked at what remains. `--replace` asks about everything anew.
 
 ## Chapter picture plan
 

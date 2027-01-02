@@ -29,7 +29,7 @@ from .visuals_export import caption_id
 from .voice_timing import _read_voice, voice_path
 
 CAPTIONS = "captions.json"
-FIELDS = ("where", "date", "who", "what")
+FIELDS = ("where", "date", "who", "what", "channel")
 # Nobody reads two lines in less time than this, and a caption that was read goes away in a long shot.
 SHORTEST_S, READ_S, CHARS_PER_S, REST_S = 2.0, 3.5, 15, 1.5
 # A gap between two clips that nobody sees.
@@ -62,6 +62,7 @@ Only the first three take a caption; leave the other fields empty for the fourth
 - day: the same date as YYYY-MM-DD, YYYY-MM or YYYY.
 - who: the person; or the event or the thing when no single person matters.
 - what: the office that the person held then, or what happens, in a few words. Not what the line above says already.
+- channel: the name of the channel as the viewer can read it: unchanged, or spelled in the letters of {language} when it has others.
 - proof: the words that say who and where, copied exactly from the title, the frames or the narrator of this picture.
 
 The day of an upload is not the day of an event. It only confirms a date that `wanted` names, when the clip was uploaded within a month after it. Otherwise the date has to stand in the title, the frames or the words of the narrator; its year may also come from his earlier words in the chapter when `wanted` names it too. The country of a channel is not the place of a recording. When several people are named and nothing says which of them is seen, name the event and not a person. Leave a field empty rather than guess; a caption without who, where and date is none.
@@ -80,6 +81,7 @@ SCHEMA = obj(
             day=TEXT,
             who=TEXT,
             what=TEXT,
+            channel=TEXT,
             proof=array(TEXT),
         ),
     )
@@ -304,13 +306,13 @@ class Caption(Scene):
 
 
 def _crop(row, seconds, record):
-    """How much a clip is enlarged, and around which point, so that it fills the frame.
+    """How much a clip is enlarged, and which point of it comes to the middle, so that it fills the frame.
 
     An old recording loses its foot, where the caption stands, and keeps the heads and the name of its archive."""
     width, height = quote_media.without_edges(row["path"], row["source_in_s"], seconds)
     fills = round(max(1 / width, 1 / height) + BLEED, 3) if min(width, height) < 1 - BLEED else 1
     zoom = record.get("zoom", fills if fills <= FILLS else 1)
-    usual = [0.5, 0] if width < height and zoom > 1 else [0.5, 0.5]
+    usual = [0.5, round((1 - height) / 2 + 0.5 / zoom, 3) if width < height and zoom > 1 else 0.5]
     return {"zoom": zoom, "focus": record.get("focus", usual)}
 
 
@@ -319,7 +321,7 @@ def prepare(ledger, picture, record, stands, fps):
     row, c, words = picture["row"], picture["clip"], lines(record)
     seconds = math.ceil((row["to"] - row["from"]) * fps - 0.01) / fps
     shown = {**_crop(row, seconds, record), "lines": words, "stands": stands}
-    shown["credit"] = (c.get("creator") or {}).get("name") or ""
+    shown["credit"] = record.get("channel") or (c.get("creator") or {}).get("name") or ""
     read_s = max(READ_S, 1 + sum(map(len, words)) / CHARS_PER_S)
     if seconds - read_s > REST_S:
         shown["leaves_s"] = round(read_s, 2)

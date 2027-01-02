@@ -37,7 +37,17 @@ def shown(name, start, seconds, **changes):
 
 
 def answered(number, kind="event", **texts):
-    row = {"clip": number, "kind": kind, "where": "", "date": "", "day": "", "who": "", "what": "", "proof": []}
+    row = {
+        "clip": number,
+        "kind": kind,
+        "where": "",
+        "date": "",
+        "day": "",
+        "who": "",
+        "what": "",
+        "channel": "",
+        "proof": [],
+    }
     return {**row, **texts}
 
 
@@ -162,6 +172,13 @@ class EdgesTests(unittest.TestCase):
                     for share, found in zip(shares, quote_media.without_edges(path, 0, 1), strict=True):
                         self.assertAlmostEqual(share, found, delta=0.02)
 
+    def test_a_small_picture_between_edges_on_all_sides_fills_the_frame(self):
+        with patch.object(quote_media, "without_edges", return_value=(0.75, 0.9)):
+            crop = captions._crop({"path": "x", "source_in_s": 0}, 1, {})
+        zoom, middle = crop["zoom"], crop["focus"][1]
+        self.assertGreater(zoom, 1 / 0.75)
+        self.assertAlmostEqual(0.05, middle - 0.5 / zoom, delta=0.002)
+
 
 @skip_unless_ffmpeg
 class CommandTests(unittest.TestCase):
@@ -228,7 +245,8 @@ class CommandTests(unittest.TestCase):
         # The picture of the same event keeps the first line; an old recording is enlarged to fill the frame.
         self.assertEqual((True, 1), (second["stands"], second["zoom"]))
         self.assertAlmostEqual(1.34, first["zoom"], delta=0.03)
-        self.assertEqual([0.5, 0], first["focus"])
+        # The top of the recording stays at the top of the frame.
+        self.assertEqual([0.5, round(0.5 / first["zoom"], 3)], first["focus"])
         self.assertEqual(10.0, self.scene("intro-1")["timing"]["start_s"])
         with self.assertRaisesRegex(ValueError, "has its captions already"):
             self.run_command()
