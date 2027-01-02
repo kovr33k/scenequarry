@@ -24,6 +24,8 @@ QUIET, UNDER, BETWEEN = 0.05, 0.17, 0.55
 FINISHED, BESIDE = -16.0, 2.0
 VOICE_RATE = 48000
 SILENT = -60.0
+# Two frames that differ more than this belong to two shots; what ends sooner is a flash and no shot.
+CUT, SHORTEST_SHOT_S = 0.25, 0.2
 
 
 def has_sound(path):
@@ -115,6 +117,49 @@ def _own_voice(until, pieces, late):
     return f"afade=t=out:st={max(0, late + heard - OWN_FADE_S):.2f}:d={OWN_FADE_S},"
 
 
+def _order(source, times, seconds):
+    """([(from, to, speed)], second of the scene at which the first begins): the recording as its scene plays it."""
+    path = source["path"]
+    length, room = probe(path)["duration_s"], times["last"] + TAIL_S - times["heard"]
+    lead = min(source["first_s"], times["heard"])
+    quiet = pauses(path, source["first_s"], source["last_s"])
+    pieces = [(source["first_s"] - lead, source["first_s"], 1.0)] if lead > FRAME_S else []
+    pieces += tempo(source["first_s"], source["last_s"], quiet, room)
+    spare = min(length - 0.05, source["last_s"] + seconds) - source["last_s"]
+    if spare > FRAME_S:
+        pieces.append((source["last_s"], source["last_s"] + spare, 1.0))
+    return pieces, times["heard"] - lead
+
+
+def played_second(at, pieces, late):
+    """Which second of the recording is seen at a second of its scene."""
+    left = max(0.0, at - late)
+    for a, b, speed in pieces:
+        if left * speed <= b - a:
+            return a + left * speed
+        left -= (b - a) / speed
+    return pieces[-1][1]
+
+
+def shots(path, start, end):
+    """[(from, to)] of the shots between two seconds of a file."""
+    where = ["-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(path)]
+    look = f"scale=320:-2,select='gt(scene,{CUT})',metadata=print:file=-"
+    printed = run(["ffmpeg", "-v", "error", *where, "-an", "-vf", look, "-f", "null", "-"], op="quote-shots")
+    edges = [start]
+    for moment in re.findall(r"pts_time:([\d.]+)", printed):
+        at = start + float(moment)
+        if at - edges[-1] >= SHORTEST_SHOT_S and end - at >= SHORTEST_SHOT_S:
+            edges.append(at)
+    return list(pairwise([*edges, end]))
+
+
+def shots_of_scene(source, times, seconds, video):
+    """[(second of the scene, second of the recording in it)] for every shot of the picture cut by `cut_recording`."""
+    pieces, late = _order(source, times, seconds)
+    return [(a, played_second((a + b) / 2, pieces, late)) for a, b in shots(video, 0.0, seconds)]
+
+
 def cut_recording(source, times, seconds, files):
     """Write the picture and the voice of a quotation for a scene of `seconds`.
 
@@ -124,15 +169,7 @@ def cut_recording(source, times, seconds, files):
     first or last frame where the file ends too early; without a file for it only the voice is written.
     """
     path, video, voice = source["path"], *files
-    length, room = probe(path)["duration_s"], times["last"] + TAIL_S - times["heard"]
-    lead = min(source["first_s"], times["heard"])
-    quiet = pauses(path, source["first_s"], source["last_s"])
-    pieces = [(source["first_s"] - lead, source["first_s"], 1.0)] if lead > FRAME_S else []
-    pieces += tempo(source["first_s"], source["last_s"], quiet, room)
-    spare = min(length - 0.05, source["last_s"] + seconds) - source["last_s"]
-    if spare > FRAME_S:
-        pieces.append((source["last_s"], source["last_s"] + spare, 1.0))
-    late = times["heard"] - lead
+    pieces, late = _order(source, times, seconds)
     picture, sound = [], []
     for n, (a, b, speed) in enumerate(pieces):
         lasts = (b - a) / speed
@@ -177,12 +214,13 @@ def cut_backdrop(path, start, length, seconds, target):
     )
 
 
-def three_frames(source, target):
-    """Three frames of the quoted words side by side, with a line at every tenth of the height."""
-    lasts = max(0.3, source["last_s"] - source["first_s"])
-    grid = "drawgrid=w=iw:h=ih/10:t=1:c=white@0.6"
-    picture = f"fps={3 / lasts:.4f}:start_time=0,scale=512:-2,setsar=1,{grid},tile=3x1"
-    where = ["-ss", f"{source['first_s']:.3f}", "-t", f"{lasts:.3f}", "-i", str(source["path"])]
+def three_frames(path, start, end, target):
+    """Three frames between two seconds side by side, as the scene shows them, with a line at every tenth."""
+    lasts = max(0.3, end - start)
+    grid = "drawgrid=w=iw/10:h=ih/10:t=1:c=white@0.6"
+    wide = "crop='min(iw,ih*16/9)':'min(ih,iw*9/16)',scale=640:360,setsar=1"
+    picture = f"fps={3 / lasts:.4f}:start_time=0,{wide},{grid},tile=3x1"
+    where = ["-ss", f"{start:.3f}", "-t", f"{lasts:.3f}", "-i", str(path)]
     run(["ffmpeg", "-v", "error", "-y", *where, "-vf", picture, "-frames:v", "1", str(target)], op="quote-frames")
 
 

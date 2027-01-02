@@ -1,13 +1,14 @@
-"""The two scenes that show a quotation at its source, and the files they are made of.
+"""The scenes that show a quotation at its source, and the files they are made of.
 
-A written one is the captured page, which turns into the language of the film. A spoken one is the
-recording with the person's own voice as a sound of the scene. Every second comes from the voice of
-the film, so the words on screen are marked exactly when they are read.
+A written one is the captured page, a spoken one the recording with the person's own voice as a sound
+of the scene. Beside either of them opens one sheet with the date, the person and the translation.
+Every second comes from the voice of the film, so the words turn dark exactly when they are read.
 """
 
 import hashlib
 import json
 import math
+import re
 import shutil
 from pathlib import Path
 
@@ -15,34 +16,42 @@ from . import page_capture, quote_media
 from .chapter_graphics import CARDS, OWN_CODE, _assign
 from .ledger import digest
 from .models import id_stem
-from .quote_texts import marked_words
 from .visuals_export import _clip_source, _tokens
 
+CARD = CARDS / "quote.jsx"
 WORD_S = 0.5
-BEGIN_S = 0.45
 EARLY_S = 0.12
-KEY_CHARS = 26
-KEY_HOLD_S = 1.7
 LEAD_IN_S, LEAD_OUT_S = 3.0, 1.5
-BOLD = 600
-# The translation of small print is set larger than the original: at least this many pixels of a 1080 picture.
-READABLE, CARD_WIDTH, LARGEST = 28, 1065, 1.6
+# The sheet opens this long before the first word, but not in the very first frames of the scene, and the original never
+# stands alone for longer than this: the date belongs on the screen.
+OPENS_S, SOONEST_S, ALONE_S = 1.0, 0.12, 3.0
+# Where the middle and the height of a face are taken to be when nobody is seen: no enlargement, no shift.
+NO_FACE = [0.5, 0.36, 0.36]
+# The footage behind a page, and the person in it: seen beside the page, left or right, while that stands alone.
+BEHIND = {"zoom": 1.15, "x": -7, "y": -7}
+BESIDE_PAGE = {"x": 0.107, "y": 0.435, "tall": 0.6, "nearest": 1.9}
 # The height of a lower third, for captions that could not be measured.
 USUAL_CAPTIONS = 0.2
 # Optional sounds of a page, each with its volume beside a finished voice-over: files with these names in a folder of the project's style pack.
 SOUNDS = {"quote-open": 0.2, "quote-move": 0.1}
 
 
+def phrase_at(phrase, words):
+    """(first, last) index of the words that say a phrase, or None."""
+    flat, wanted = [(token, n) for n, word in enumerate(words) for token in _tokens(word)], _tokens(phrase)
+    for i in range(len(flat) - len(wanted) + 1 if wanted else 0):
+        if [token for token, _n in flat[i : i + len(wanted)]] == wanted:
+            return flat[i][1], flat[i + len(wanted) - 1][1]
+    return None
+
+
 def key_marks(keys, words):
     """{word index: (key number, main)} of the stressed words among the read ones."""
-    flat, out = [(token, n) for n, (text, _a, _b) in enumerate(words) for token in _tokens(text)], {}
+    out = {}
     for number, key in enumerate(keys, 1):
-        wanted = _tokens(key["words"])
-        for i in range(len(flat) - len(wanted) + 1):
-            if [token for token, _n in flat[i : i + len(wanted)]] == wanted:
-                for _token, n in flat[i : i + len(wanted)]:
-                    out.setdefault(n, (number, key["main"]))
-                break
+        first, last = phrase_at(key["words"], words) or (0, -1)
+        for n in range(first, last + 1):
+            out.setdefault(n, (number, key["main"]))
     # Main phrases that follow each other are one thought: one plate without a seam.
     for n in sorted(out):
         if n - 1 in out and out[n][1] and out[n - 1][1]:
@@ -50,75 +59,36 @@ def key_marks(keys, words):
     return out
 
 
-def _read_words(times):
-    """[(word, a, b)] in seconds of the scene; a word is painted until the next one starts."""
-    rows = times["words"]
-    ends = [min(rows[n + 1][1] if n + 1 < len(rows) else b, a + WORD_S) for n, (_t, a, b) in enumerate(rows)]
-    return [
-        (text, max(0.0, a - times["start"] - EARLY_S), end - times["start"] - EARLY_S)
-        for (text, a, _b), end in zip(rows, ends, strict=True)
-    ]
-
-
-def _larger(area, width):
-    """How much larger than the original the translation is set, so that it can be read on the screen."""
-    letters = sorted(para["size"] for para in area["paras"] for _word in para["words"])
-    return min(LARGEST, max(1.0, READABLE / (letters[len(letters) // 2] * CARD_WIDTH / width)))
-
-
-def translated_paragraphs(area, texts, times, keys, shift):
-    """Paragraphs of the scene: the type of the original with the words of the translation, the read ones timed."""
-    read, marks = _read_words(times), key_marks(keys, times["words"])
-    spoken = [n for n, (text, _a, _b) in enumerate(times["words"]) for _token in _tokens(text)]
-    out, at, previous = [], 0, None
-    for para, text in zip(area["paras"], texts, strict=True):
-        words = []
-        for word, inside in marked_words(text):
-            row = {"t": word}
-            if inside and at < len(spoken):
-                n = spoken[at]
-                at += len(_tokens(word))
-                _t, a, b = read[n]
-                row |= {"a": round(a, 3), "b": round(b, 3)}
-                if n in marks:
-                    row |= {"key": marks[n][0], "main": marks[n][1]}
-            words.append(row)
-        out.append(
-            {
-                **{key: round(para[key], 2) for key in ("x", "w")},
-                **{key: round(para[key] * area["larger"], 2) for key in ("size", "line")},
-                "y": round(para["y"] + shift, 2),
-                "gap": round(max(0.0, para["y"] - previous["y"] - previous["h"]), 2) if previous else 0,
-                "weight": BOLD if para["weight"] >= BOLD else 400,
-                "color": para["color"],
-                "paper": para["paper"],
-                "words": words,
-            }
-        )
-        previous = para
+def read_words(times, keys):
+    """The words of the sheet in seconds of the scene; a word is painted until the next one starts."""
+    rows, out = times["words"], []
+    marks = key_marks(keys, [text for text, _a, _b in rows])
+    for n, (text, a, b) in enumerate(rows):
+        until = min(rows[n + 1][1] if n + 1 < len(rows) else b, a + WORD_S)
+        # A comma of the sentence around it does not belong to the quotation.
+        word = {"t": text if n + 1 < len(rows) else re.sub(r"[,;:]+$", "", text)}
+        word["a"], word["b"] = (round(max(0.0, at - times["start"] - EARLY_S), 3) for at in (a, until))
+        if n in marks:
+            word["key"], word["main"] = marks[n]
+        out.append(word)
     return out
 
 
-def key_lines(times, keys):
-    """What a speech scene stresses: groups of short lines that appear as their words are read."""
-    read, marks, groups = _read_words(times), key_marks(keys, times["words"]), []
-    for n in sorted(n for n, (_number, main) in marks.items() if main):
-        text, at, _end = read[n]
-        word = text.strip("«»“”\"'.,;:")
-        if not groups or marks[n][0] != groups[-1]["key"] or n - groups[-1]["last"] > 1:
-            groups.append({"key": marks[n][0], "lines": []})
-        lines = groups[-1]["lines"]
-        if not lines or len(lines[-1]["text"]) + 1 + len(word) > KEY_CHARS:
-            lines.append({"text": word, "at": round(at, 2), "main": True})
-        else:
-            lines[-1]["text"] += " " + word
-        groups[-1]["last"] = n
-    seconds, out = times["end"] - times["start"], []
-    for n, group in enumerate(groups):
-        begins, ends = group["lines"][0]["at"], read[group["last"]][2]
-        until = min(ends + KEY_HOLD_S, groups[n + 1]["lines"][0]["at"] - 0.3) if n + 1 < len(groups) else seconds + 1
-        out.append({"from": begins, "to": round(until, 2), "lines": group["lines"]})
-    return out
+def _spread(record, times, link):
+    """What both kinds of scenes share: the sheet with its words and captions, and when it opens."""
+    words = read_words(times, record["labels"]["keys"])
+    return {
+        "seconds": round(times["end"] - times["start"], 3),
+        "opens": round(max(SOONEST_S, min(ALONE_S, words[0]["a"] - OPENS_S)), 3),
+        "words": words,
+        "labels": _labels(record, link),
+    }
+
+
+def measured(record, key, c):
+    """What a model or a person said about the picture of a clip, or None when nobody has looked at it."""
+    known = record.get(key) or {}
+    return known if known and known.get("clip") in (None, c["id"]) else None
 
 
 def _labels(record, link):
@@ -152,12 +122,12 @@ def _rights(ledger, ref, c, what):
 class Scene:
     """The files of one quotation scene. Its folder is named after all that decides it, so the same scene is made once."""
 
-    def __init__(self, ledger, place, times, card, decided):
-        self.ledger, self.place, self.times, self.card = ledger, place, times, card
+    def __init__(self, ledger, place, times, decided):
+        self.ledger, self.place, self.times = ledger, place, times
         self.seconds = round(times["end"] - times["start"], 3)
         self.data, self.media, self.sounds = {}, [], []
         self.voice_of: dict | None = None
-        known = json.dumps([times, card, digest(CARDS / f"{card}.jsx"), *decided], sort_keys=True, default=str)
+        known = json.dumps([times, digest(CARD), *decided], sort_keys=True, default=str)
         self.name = f"{place['id']}-{hashlib.sha256(known.encode()).hexdigest()[:10]}"
         self.folder = ledger.root / "graphics-data" / "quotes" / self.name
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -198,43 +168,78 @@ def _box(clip):
     return {"x": clip["x"], "y": clip["at"], "w": clip["w"], "h": clip["h"]}
 
 
-def document_scene(ledger, job, record, found):
-    """The original page that turns into the language of the film.
+def _view_behind(record, c):
+    """How the footage behind a page is enlarged and moved, so that its person is seen beside the page."""
+    view, face = dict(BEHIND), (measured(record, "face", c) or {}).get("at")
+    if face:
+        zoom = min(BESIDE_PAGE["nearest"], max(BEHIND["zoom"], BESIDE_PAGE["tall"] / face[2]))
+        view["zoom"] = round(zoom, 3)
+        beside = BESIDE_PAGE["x"] if face[0] <= 0.5 else 1 - BESIDE_PAGE["x"]  # noqa: PLR2004 - the middle
+        for key, middle, to in (("x", face[0], beside), ("y", face[1], BESIDE_PAGE["y"])):
+            view[key] = round(min(0.0, max(100 - 100 * zoom, 100 * (to - middle * zoom))), 2)
+    return {**view, **(record.get("view") or {})}
 
-    `job` is (place, its beat, its times); `found` is (captured page, visible area, first quoted word, backdrop clip).
+
+def stressed_phrases(record):
+    return [key["words"] for key in record["labels"]["keys"] if key["main"]]
+
+
+def _stressed(record, words, quoted, shift):
+    """[{a, b, rows}]: each main thought in the original, painted while its translation is read."""
+    out, original = [], record["page"].get("stressed") or {}
+    for phrase in stressed_phrases(record):
+        read = phrase_at(phrase, [word["t"] for word in words])
+        there = phrase_at(original.get(phrase) or "", [word[0] for word in quoted["words"]])
+        if read and there:
+            rows = _boxes(quoted["words"][there[0] : there[1] + 1], quoted["line"], shift)
+            out.append({"a": words[read[0]]["a"], "b": words[read[1]]["b"], "rows": rows})
+    return out
+
+
+def _boxes(words, line, shift):
+    return [
+        {key: round(value + (shift if key == "y" else 0), 2) for key, value in row.items()}
+        for row in page_capture.rows(words, line)
+    ]
+
+
+def document_scene(ledger, job, record, found):
+    """The original page with the sheet beside it.
+
+    `job` is (place, its beat, its times); `found` is (captured page, the passage on it, backdrop clip).
     """
-    (place, _beat, times), (whole, area, word, behind) = job, found
-    clips, view = page_capture.sheets(whole, area), {"zoom": 1.15, "x": -7, "y": -7, **(record.get("view") or {})}
+    (place, _beat, times), (whole, quoted, behind) = job, found
+    clips = page_capture.sheets(whole, quoted, record["page"].get("starts") or "")
     cut = _clip_source(ledger.root, behind) if behind else None
+    view = _view_behind(record, behind) if cut else None
     clip_of = [behind["id"], behind["segment"], str(cut[0])] if behind and cut else None
     own = own_recording(record)
-    decided = [record["labels"], record["page"], clips, view, clip_of, own]
-    scene = Scene(ledger, place, times, "document", decided)
-    sheet = next(clip for clip in reversed(clips) if clip["y"] <= word[2])
+    scene = Scene(ledger, place, times, [record["labels"], record["page"], clips, view, clip_of, own])
+    sheet = next(clip for clip in reversed(clips) if clip["y"] <= quoted["top"])
     shift = sheet["at"] - sheet["y"]
     files = [scene.folder / f"page-{n}.png" for n in range(len(clips))]
     _capture(record, clips, files)
     what = f"{record['page']['url']} captured {record['page']['captured']}"
     images = [{"src": scene.add(file.name, None, what), **_box(clip)} for clip, file in zip(clips, files, strict=True)]
-    if behind and cut:
+    if behind and cut and view:
         path, start, length, _ready = cut
         target = scene.folder / "backdrop.mp4"
         if not target.is_file():
             quote_media.cut_backdrop(path, start, min(length / 1000, scene.seconds), scene.seconds, target)
         view["src"] = scene.add(target.name, behind, f"Backdrop from {behind['id']}")
-    area["larger"] = _larger(area, _shapes(whole, clips)[-1]["w"])
-    begin = max(0.05, round(times["words"][0][1] - times["start"] - EARLY_S - BEGIN_S, 3))
-    top, bottom, quote = (round(y + shift, 2) for y in (area["top"], area["bottom"], word[2]))
-    scene.data = {
+    scene.data = _spread(record, times, record["page"]["url"])
+    scene.data["page"] = {
         "images": images,
         "shapes": _shapes(whole, clips),
-        "area": {"top": top, "bottom": bottom, "quote": quote, "from_start": area["from_start"]},
-        "paras": translated_paragraphs(area, record["page"]["texts"], times, record["labels"]["keys"], shift),
-        "labels": _labels(record, record["page"]["url"]),
-        "begin": begin,
-        "backdrop": view if clip_of else None,
+        "rows": _boxes(quoted["words"], quoted["line"], shift),
+        "size": quoted["size"],
+        "column": [round(edge, 2) for edge in quoted["column"]],
+        "paper": quoted["paper"],
+        "fades_from": round(quoted["begins"] + shift, 2) if whole["shapes"] else sheet["at"],
+        "stressed": _stressed(record, scene.data["words"], quoted, shift),
     }
-    scene.sounds = [("quote-open", 0.0), ("quote-move", max(0.0, begin - 1.2))]
+    scene.data["backdrop"] = view
+    scene.sounds = [("quote-open", 0.0), ("quote-move", scene.data["opens"])]
     if own:
         scene.sounds.append((_voice(ledger, scene, _bring_recording(ledger, own["own"]), None), 0.0))
         scene.voice_of = own
@@ -268,17 +273,20 @@ def _bring_recording(ledger, own):
     return {**span, "own_to_s": float(own["own_voice_to_s"])} if own.get("own_voice_to_s") else span
 
 
-def _voice(ledger, scene, recording, video):
-    """Cut the recording for the time of its scene; returns the name of the person's voice among the sounds."""
-    times = scene.times
+def _when(times):
+    """The seconds of a scene by which its recording is cut, and the loudness of the translator."""
     first, last = times["words"][0][1] - times["start"], times["words"][-1][2] - times["start"]
     # The person is heard as soon as the narrator is silent.
     heard = min(first, max(0.0, first - quote_media.AHEAD_S, times["silence"] - times["start"] + 0.1))
+    return {"first": first, "last": last, "heard": heard, "level": times["level"]}
+
+
+def _voice(ledger, scene, recording, video):
+    """Cut the recording for the time of its scene; returns the name of the person's voice among the sounds."""
     voice = ledger.root / "sounds" / f"quote-{scene.name}.wav"
     if not voice.is_file() or (video and not video.is_file()):
         voice.parent.mkdir(parents=True, exist_ok=True)
-        when = {"first": first, "last": last, "heard": heard, "level": times["level"]}
-        quote_media.cut_recording(recording, when, scene.seconds, (video, voice))
+        quote_media.cut_recording(recording, _when(scene.times), scene.seconds, (video, voice))
     return voice.stem
 
 
@@ -313,31 +321,36 @@ def recording_of(project, ledger, place, c):
 
 def captions_height(record, c):
     """How much of the picture's height captions of others take at its foot; None when nobody has measured it."""
-    known = record.get("captions") or {}
-    if "height" in known and known.get("clip") in (None, c["id"]):
-        return known["height"]
-    return None
+    return (measured(record, "captions", c) or {}).get("height")
+
+
+def _faces(face, recording, scene, video):
+    """[{from, at}]: where the face stands from a second of the scene on, one entry for every shot that is seen."""
+    known = face.get("shots") or [{"from_s": 0.0, "at": face.get("at")}]
+    if len(known) == 1:
+        return [{"from": 0, "at": known[0]["at"] or NO_FACE}]
+    out = []
+    for start, second in quote_media.shots_of_scene(recording, _when(scene.times), scene.seconds, video):
+        shot = next((row for row in reversed(known) if row["from_s"] <= second), known[0])
+        out.append({"from": round(start, 3), "at": shot["at"] or NO_FACE})
+    return out
 
 
 def speech_scene(project, ledger, job, record, c):
-    """The recording with its captions, and the person's voice as a sound of the scene."""
+    """The recording with the sheet beside it, and the person's voice as a sound of the scene."""
     place, _beat, times = job
     recording, covered = recording_of(project, ledger, place, c), captions_height(record, c)
     if covered is None:
         covered = USUAL_CAPTIONS if (c.get("check") or {}).get("text_over") else 0
+    above, face = (measured(record, "captions", c) or {}).get("above") or 0, measured(record, "face", c) or {}
     pages = record["labels"].get("pages") or []
-    labels = _labels(record, (c.get("own") or {}).get("url") or (pages or [c.get("source_url")])[0])
-    decided = [record["labels"], labels["link"], recording, c["approval"]["status"], covered]
-    scene = Scene(ledger, place, times, "speech", decided)
+    data = _spread(record, times, (c.get("own") or {}).get("url") or (pages or [c.get("source_url")])[0])
+    decided = [record["labels"], data["labels"]["link"], recording, c["approval"]["status"], covered, above, face]
+    scene = Scene(ledger, place, times, decided)
     video = scene.folder / "recording.mp4"
     scene.sounds = [(_voice(ledger, scene, recording, video), 0.0)]
-    scene.data = {
-        "video": scene.add(video.name, c, f"Recording {c['id']}"),
-        "seconds": scene.seconds,
-        "labels": labels,
-        "covered": covered,
-        "keys": key_lines(times, record["labels"]["keys"]),
-    }
+    picture = {"src": scene.add(video.name, c, f"Recording {c['id']}"), "covered": covered, "above": above}
+    scene.data = {**data, "video": {**picture, "faces": _faces(face, recording, scene, video)}}
     scene.voice_of = c
     return scene
 
@@ -411,7 +424,7 @@ def bind(ledger, scene, beat, setup):
         "data": scene.data,
         "beats": [{"id": "said", "fact_id": "said", "label": card["big"][:99], "at_s": round(said, 2)}],
     }
-    shutil.copyfile(CARDS / f"{scene.card}.jsx", source)
+    shutil.copyfile(CARD, source)
     (scene.folder / "content.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     occ["asset_refs"], occ["material_use"] = [], []
     occ.setdefault("work", {}).setdefault("checkpoints", [])

@@ -99,18 +99,6 @@ class TimingTests(unittest.TestCase):
 
 
 class TextTests(unittest.TestCase):
-    def test_a_translation_carries_the_quotation_word_for_word(self):
-        quote = "la idea es absurda y crea una amenaza"
-        texts = {1: "Dijo que ⟦la idea⟧ de castigar ⟦es absurda⟧.", 2: "Y además ⟦y crea una amenaza⟧ para todos."}
-        self.assertEqual([], quote_texts.wrong_translation(texts, quote, 2))
-        self.assertIn("paragraph 3 is missing", quote_texts.wrong_translation(texts, quote, 3))
-        self.assertTrue(quote_texts.wrong_translation({**texts, 2: "⟦Crea una amenaza⟧"}, quote, 2))
-        self.assertEqual(
-            [("Dijo", False), ("que", False), ("«la", True), ("idea».", True)],
-            quote_texts.marked_words("Dijo que ⟦«la idea»⟧."),
-        )
-        self.assertEqual([("Dijo:", False), ("«Eso", True)], quote_texts.marked_words("Dijo: «⟦Eso⟧"))
-
     def test_the_stressed_words_are_words_of_the_quotation(self):
         self.assertEqual([], quote_texts.wrong_labels(LABELS, QUOTED))
         wrong = {**LABELS, "name": " ", "date": [], "keys": [{"words": "otra bomba", "main": False}]}
@@ -139,20 +127,58 @@ class TextTests(unittest.TestCase):
             patch.object(page_capture, "open_page", side_effect=[found, own]),
             patch.object(quote_texts, "ask", return_value=said),
         ):
-            row, whole, area, word = quote_texts.find_page(record, QUOTED, {})
-        self.assertEqual(("https://t.me/leader/134", own, "I"), (row["url"], whole, word[0]))
-        self.assertTrue(area["from_start"])
+            row, whole, quoted = quote_texts.find_page(record, QUOTED, {})
+        self.assertEqual(("https://t.me/leader/134", own, "I"), (row["url"], whole, quoted["words"][0][0]))
 
     def test_stressed_words_that_follow_each_other_are_one_thought(self):
-        words = [(w, float(n), n + 0.5) for n, w in enumerate(QUOTED.split())]
         keys = [{"words": "pero haremos", "main": True}, {"words": "lo mismo", "main": True}]
-        marks = quote_scenes.key_marks(keys, words)
+        marks = quote_scenes.key_marks(keys, QUOTED.split())
         self.assertEqual({4, 5, 6, 7}, set(marks))
         self.assertEqual({(1, True)}, set(marks.values()))
-        times = {"start": 0.0, "end": 9.0, "words": words}
-        lines = quote_scenes.key_lines(times, keys)
-        self.assertEqual(["pero haremos lo mismo"], [line["text"] for line in lines[0]["lines"]])
-        self.assertEqual((3.88, 10.0), (lines[0]["from"], lines[0]["to"]))
+
+    def test_the_date_does_not_wait_for_a_late_word(self):
+        record = {"labels": LABELS}
+        for first, opens in ((1.2, quote_scenes.SOONEST_S), (3.12, 2.0), (7.0, quote_scenes.ALONE_S)):
+            said = [(w, first + n, first + n + 0.9) for n, w in enumerate(QUOTED.split())]
+            spread = quote_scenes._spread(record, {"start": 0.0, "end": 20.0, "words": said}, URL)
+            self.assertEqual(opens, spread["opens"])
+
+    def test_the_sheet_holds_every_word_with_its_time(self):
+        said = [(w, 2.0 + n, 2.9 + n) for n, w in enumerate((QUOTED + "»,").split())]
+        words = quote_scenes.read_words({"start": 1.0, "end": 12.0, "words": said}, LABELS["keys"])
+        self.assertEqual(QUOTED + "»", " ".join(word["t"] for word in words))
+        self.assertEqual({"t": "No", "a": 0.88, "b": 1.38}, words[0])
+        self.assertEqual({"t": "mismo»", "a": 7.88, "b": 8.38, "key": 1, "main": True}, words[-1])
+        self.assertEqual([(2, False)], [(word["key"], word["main"]) for word in words if word["t"] == "ninguna"])
+
+    def test_a_face_and_foreign_captions_are_read_in_shares_of_the_picture(self):
+        rows = [
+            {"picture": 2, "x": 0, "y": 0, "tall": 0, "top": 100},
+            {"picture": 1, "x": 54, "y": 26, "tall": 31, "top": 68},
+        ]
+        who = ["recording 1, quoted: A", "recording 1, quoted: A", "recording 2, quoted: B"]
+        with patch.object(quote_texts, "ask", return_value={"pictures": rows}) as asked:
+            found = quote_texts.ask_look(["one.jpg", "two.jpg", "three.jpg"], who, {})
+        self.assertIn("PICTURE 3: recording 2, quoted: B", asked.call_args.args[0])
+        # A banner is seen only roughly, so a little more of the picture is kept out.
+        self.assertEqual({"height": 0.35, "face": [0.54, 0.26, 0.31]}, found[0])
+        self.assertEqual([{"height": 0, "face": None}] * 2, found[1:])
+
+    def test_the_person_behind_a_page_is_seen_beside_it(self):
+        clip = {"id": "clip-1"}
+        self.assertEqual(quote_scenes.BEHIND, quote_scenes._view_behind({}, clip))
+        # A person in the left half is seen on the left of the page, one in the right half on its right.
+        for middle, beside in ((0.5, quote_scenes.BESIDE_PAGE["x"]), (0.6, 1 - quote_scenes.BESIDE_PAGE["x"])):
+            view = quote_scenes._view_behind({"face": {"clip": "clip-1", "at": [middle, 0.33, 0.3]}}, clip)
+            self.assertEqual(1.9, view["zoom"])
+            self.assertAlmostEqual(quote_scenes.BESIDE_PAGE["y"], view["y"] / 100 + 0.33 * 1.9, places=3)
+            self.assertAlmostEqual(max(beside, middle * 1.9 - 0.9), view["x"] / 100 + middle * 1.9, places=3)
+        # The edge of the footage never comes into the picture, and a view given by hand stays.
+        edge = {"face": {"at": [0.05, 0.9, 0.3]}, "view": {"zoom": 1.5}}
+        self.assertEqual({"zoom": 1.5, "x": 0.0, "y": -90.0}, quote_scenes._view_behind(edge, clip))
+        self.assertEqual(
+            quote_scenes.BEHIND, quote_scenes._view_behind({"face": {"clip": "other", "at": [0, 0, 1]}}, clip)
+        )
 
 
 class PageTests(unittest.TestCase):
@@ -177,33 +203,70 @@ class PageTests(unittest.TestCase):
             page(block("The decree of the parliament. The decree of the parliament is void.", 100))
         )
         self.assertEqual(((0, 5), (0, 11)), page_capture.locate(twice, "The decree of", "is void"))
-        area = page_capture.region(paras, span)
-        self.assertEqual([0, 1, 2], [para["number"] for para in area["paras"]])
-        self.assertTrue(area["from_start"])
-        self.assertEqual([0], [sheet["at"] for sheet in page_capture.sheets(PAGE, area)])
+        quoted = page_capture.passage(paras, span)
+        self.assertEqual(SPOKEN, " ".join(word[0] for word in quoted["words"]))
+        self.assertEqual((16.0, 200, 100), (quoted["size"], quoted["top"], quoted["begins"]))
+        self.assertEqual([0], [sheet["at"] for sheet in page_capture.sheets(PAGE, quoted)])
 
-    def test_an_advertisement_beside_the_quotation_is_not_its_text(self):
-        advertisement = {**block("Subscribe now", 100), "paper": "rgb(44, 44, 164)"}
-        paras = page_capture.paragraphs(page(advertisement, block(SPOKEN, 160)))
-        area = page_capture.region(paras, page_capture.locate(paras, "I do not", "the same"))
-        self.assertEqual([1], [para["number"] for para in area["paras"]])
-        self.assertFalse(area["from_start"])
+    def test_the_rows_of_the_quotation_are_found_in_the_picture(self):
+        words = [["We", 200, 50, 30, 18], ["want", 240, 50, 40, 18], ["1", 282, 46, 6, 10], ["peace", 20, 74, 60, 18]]
+        self.assertEqual(
+            [{"x": 200, "y": 47.5, "w": 88, "h": 23}, {"x": 20, "y": 71.5, "w": 60, "h": 23}],
+            page_capture.rows(words, 24),
+        )
+
+    def test_a_column_beside_the_quotation_is_not_its_text(self):
+        beside = block("Subscribe now", 210)
+        beside["words"] = [[word, x + 700, y, w, h, new] for word, x, y, w, h, new in beside["words"]]
+        paras = page_capture.paragraphs(
+            page(block("I do not want any bomb,", 200), beside, block("but the same.", 224))
+        )
+        quoted = page_capture.passage(paras, page_capture.locate(paras, "I do not", "the same"))
+        self.assertEqual("I do not want any bomb, but the same.", " ".join(word[0] for word in quoted["words"]))
+        self.assertLess(quoted["right"], 700)
+
+    def test_the_column_is_that_of_the_text_around_the_quotation(self):
+        """An inset quotation is shown with the whole lines of the paragraphs above and below it."""
+        inset = block("I do not want any bomb, but the same.", 300)
+        inset["words"] = [[word, x + 60, y, w, h, new] for word, x, y, w, h, new in inset["words"]]
+        wide = [block(" ".join(["neighbours"] * 9), y) for y in (200, 400)]
+        caption = block("A caption of other size that is no text", 340, size=12.0)
+        paras = page_capture.paragraphs(page(wide[0], inset, caption, wide[1]))
+        quoted = page_capture.passage(paras, page_capture.locate(paras, "I do not", "the same"))
+        self.assertEqual([20.0, max(x + w for _t, x, _y, w, _h, _n in wide[0]["words"])], quoted["column"])
 
     def test_a_quotation_far_down_the_page_gets_a_second_sheet(self):
         low = page(block("Title", 100), block(SPOKEN, 5000), height=9000)
         paras = page_capture.paragraphs(low)
-        area = page_capture.region(paras, page_capture.locate(paras, "I do not", "the same"))
-        head, body = page_capture.sheets(low, area)
+        quoted = page_capture.passage(paras, page_capture.locate(paras, "I do not", "the same"))
+        head, body = page_capture.sheets(low, quoted)
         self.assertEqual((0, page_capture.HEAD), (head["at"], head["h"]))
         self.assertEqual((page_capture.HEAD + page_capture.SHEET_GAP, 4300), (body["at"], body["y"]))
 
     def test_a_wide_page_is_shown_by_its_column_and_without_its_empty_top(self):
         wide = {**page(block("Title", 100), block(SPOKEN, 5000), height=9000), "width": 200, "blank": 90}
         paras = page_capture.paragraphs(wide)
-        area = page_capture.region(paras, page_capture.locate(paras, "I do not", "the same"))
-        for sheet in page_capture.sheets(wide, area):
-            self.assertGreaterEqual(sheet["x"] + sheet["w"], max(p["x"] + p["w"] for p in area["paras"]))
-        self.assertEqual(90, page_capture.sheets(wide, area)[0]["y"])
+        quoted = page_capture.passage(paras, page_capture.locate(paras, "I do not", "the same"))
+        for sheet in page_capture.sheets(wide, quoted):
+            self.assertGreaterEqual(sheet["x"] + sheet["w"], quoted["right"])
+        self.assertEqual(90, page_capture.sheets(wide, quoted)[0]["y"])
+
+    def test_a_page_begins_with_its_headline_and_not_with_an_advertisement(self):
+        def first_view(title, starts="", at=1400):
+            shown = page(
+                block("Menu of the paper", 20), block("The Leader speaks", title, size=28.0), block(SPOKEN, at)
+            )
+            paras = page_capture.paragraphs(shown)
+            quoted = page_capture.passage(paras, page_capture.locate(paras, "I do not", "the same"))
+            return page_capture.sheets(shown, quoted, starts)[0]["y"]
+
+        above = page_capture.ABOVE
+        self.assertEqual([0, 560 - above], [first_view(title) for title in (300, 560)])
+        self.assertEqual(200 - above, first_view(200, starts="The Leader speaks"))
+        # The quotation itself is never left out above the first view.
+        self.assertEqual(600 - above, first_view(660, at=600))
+        with self.assertRaisesRegex(ValueError, "starts with these words"):
+            first_view(200, starts="No such words")
 
     @skip_unless_ffmpeg
     def test_the_empty_top_of_a_page_is_measured(self):
@@ -215,19 +278,16 @@ class PageTests(unittest.TestCase):
                 subprocess.run(["ffmpeg", "-v", "error", *source, "-frames:v", "1", str(picture)], check=True)
                 self.assertEqual(blank, page_capture._blank_top(picture))
 
-    def test_small_print_is_translated_in_larger_type(self):
-        def area(size):
-            return {"paras": page_capture.paragraphs(page(block(SPOKEN, 100, size=size)))}
-
-        self.assertEqual(1, quote_scenes._larger(area(16.0), 480))
-        self.assertAlmostEqual(quote_scenes.READABLE, quote_scenes._larger(area(8.5), 480) * 8.5 * 1065 / 480)
-        self.assertEqual(quote_scenes.LARGEST, quote_scenes._larger(area(4.0), 480))
-
     def test_an_institution_stands_before_the_footage_of_its_own_lines(self):
         there = place("un-1", shows="Un cartel en la ONU")
         near, page_place = place("crimea-1", shows="El Parlamento"), place("crimea-2", "document")
-        ledger = SimpleNamespace(data={"items": []})
-        with patch.object(quotes, "_candidate", side_effect=lambda _ledger, p: {"id": p["id"]}):
+        street = place("crimea-3", shows="Una calle", wants="place")
+        ledger, covered = SimpleNamespace(data={"items": []}), set()
+
+        def candidate(_ledger, p):
+            return {"id": p["id"], "check": {"text_over": p["id"] in covered}}
+
+        with patch.object(quotes, "_candidate", side_effect=candidate):
 
             def behind(name, *places):
                 found = quotes.backdrop(ledger, [*places, page_place], page_place, {"labels": {"name": name}})
@@ -236,6 +296,12 @@ class PageTests(unittest.TestCase):
             self.assertEqual("crimea-1", behind("Consejo de Seguridad de la ONU", there, near))
             self.assertIsNone(behind("Consejo de Seguridad de la ONU", there))
             self.assertEqual("un-1", behind("Ana Cartel", there, near))
+            # Any footage of the same lines serves an institution or an author whom nobody filmed, people first.
+            self.assertEqual(["crimea-1", "crimea-3"], [behind("Ana Díaz", street, near), behind("Ana Díaz", street)])
+            # Captions of others go out of the picture beside a person, but not behind an institution.
+            covered.update({"un-1", "crimea-1"})
+            self.assertEqual("un-1", behind("Ana Cartel", there, near))
+            self.assertIsNone(behind("Consejo de Seguridad de la ONU", there, near))
 
     def test_a_refusal_is_not_worked_around(self):
         def answer(command, **_options):
@@ -286,6 +352,35 @@ class RecordingTests(unittest.TestCase):
             self.assertAlmostEqual(6.2, quote_media.sound_seconds(video), delta=0.1)
 
     @skip_unless_ffmpeg
+    def test_the_face_is_followed_from_shot_to_shot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source, video = Path(temp) / "source.mp4", Path(temp) / "cut.mp4"
+            # Three shots: until the third second, until the fifth, until the tenth.
+            looks = [f"color={name}:s=160x90:r=25:d={n}" for name, n in (("white", 3), ("black", 2), ("white", 5))]
+            inputs = [part for look in looks for part in ("-f", "lavfi", "-i", look)]
+            joined = ["-filter_complex", "[0][1][2]concat=n=3:v=1[v]", "-map", "[v]", "-map", "3:a"]
+            sound = ["-f", "lavfi", "-i", "sine=d=10"]
+            made = ["ffmpeg", "-v", "error", *inputs, *sound, *joined, "-pix_fmt", "yuv420p", str(source)]
+            subprocess.run(made, check=True)
+            self.assertEqual([(2.0, 3.0), (3.0, 5.0), (5.0, 9.0)], quote_media.shots(source, 2.0, 9.0))
+            # A cut next to an edge makes no shot of its own.
+            self.assertEqual([(2.9, 4.9)], quote_media.shots(source, 2.9, 4.9))
+            recording = {"path": source, "first_s": 2.0, "last_s": 8.0}
+            when = {"heard": 0.5, "first": 1.5, "last": 4.5, "level": quote_media.FINISHED}
+            quote_media.cut_recording(recording, when, 6.0, (video, Path(temp) / "cut.wav"))
+            scene = SimpleNamespace(times={}, seconds=6.0)
+            shots = [(0.0, [0.3, 0.3, 0.4]), (3.0, None), (5.0, [0.7, 0.3, 0.4])]
+            face = {"shots": [{"from_s": start, "at": at} for start, at in shots]}
+            with patch.object(quote_scenes, "_when", return_value=when):
+                faces = quote_scenes._faces(face, recording, scene, video)
+            self.assertEqual([[0.3, 0.3, 0.4], quote_scenes.NO_FACE, [0.7, 0.3, 0.4]], [shot["at"] for shot in faces])
+            # Its six seconds of speech begin at half a second and are played a little faster.
+            speed = 6.0 / (4.5 + quote_media.TAIL_S - 0.5)
+            for shot, at in zip(faces, (0.0, 0.5 + 1 / speed, 0.5 + 3 / speed), strict=True):
+                self.assertAlmostEqual(at, shot["from"], delta=0.05)
+            self.assertEqual([{"from": 0, "at": [1, 1, 1]}], quote_scenes._faces({"at": [1, 1, 1]}, {}, scene, video))
+
+    @skip_unless_ffmpeg
     def test_a_file_that_begins_with_the_words_waits_for_its_moment(self):
         with tempfile.TemporaryDirectory() as temp:
             source, voice = Path(temp) / "source.mp4", Path(temp) / "cut.wav"
@@ -327,14 +422,11 @@ class CommandTests(unittest.TestCase):
 
     def ask(self, _prompt, _schema, *, step, **_options):
         self.calls.append(step)
-        text = f"Dijo: ⟦{QUOTED}⟧. Nadie volvió a preguntar."
         return {
             "quote-labels": {"places": [{**LABELS, "place": "speech-1"}]},
-            "quote-captions": {"pictures": [{"picture": 1, "top": 80}]},
+            "quote-look": {"pictures": [{"picture": 1, "x": 40, "y": 30, "tall": 35, "top": 80}]},
             "quote-find": {"found": True, "begins": "I do not want", "ends": "do the same.", "translated": "Traducido"},
-            "quote-translate": {
-                "paragraphs": [{"n": 1, "text": "Habla"}, {"n": 2, "text": "Preguntaron."}, {"n": 3, "text": text}]
-            },
+            "quote-stressed": {"phrases": [{"n": 1, "words": "do the same"}]},
         }[step]
 
     def open_page(self, url, clips=(), files=()):
@@ -362,18 +454,22 @@ class CommandTests(unittest.TestCase):
     def occurrence(self):
         return Ledger(self.project, recover=False).data["graphics"]["occurrences"]["speech-1"]
 
-    def test_a_written_quotation_becomes_its_page_with_the_translation(self):
+    def test_a_written_quotation_becomes_its_page_beside_the_translation(self):
         self.args.page = [f"speech-1={URL}"]
         result = self.run_command()
-        self.assertEqual(["quote-labels", "quote-find", "quote-translate"], self.calls)
+        self.assertEqual(["quote-labels", "quote-find", "quote-stressed"], self.calls)
         self.assertEqual((["speech-1"], ["speech-1"], {}), (self.rendered, result["failed"], result["waiting"]))
         data = self.occurrence()["scene_content"]["data"]
         self.assertEqual((LABELS["name"], "example.org/speech"), (data["labels"]["name"], data["labels"]["link"]))
-        read = [word for para in data["paras"] for word in para["words"] if "a" in word]
-        self.assertEqual(QUOTED + ".", " ".join(word["t"] for word in read))
-        self.assertEqual([word["a"] for word in read], sorted(word["a"] for word in read))
-        self.assertEqual(["haremos", "lo", "mismo."], [word["t"] for word in read if word.get("main")])
-        self.assertTrue(data["images"][0]["src"].startswith("refs/graphics-data/quotes/speech-1-"))
+        words, original = data["words"], data["page"]
+        self.assertEqual(f"«{QUOTED}».", " ".join(word["t"] for word in words))
+        self.assertEqual([word["a"] for word in words], sorted(word["a"] for word in words))
+        self.assertEqual(["haremos", "lo", "mismo»."], [word["t"] for word in words if word.get("main")])
+        self.assertEqual((1, 200), (len(original["rows"]), round(original["rows"][0]["y"], -1)))
+        marked = original["stressed"][0]
+        self.assertEqual((words[5]["a"], words[7]["b"]), (marked["a"], marked["b"]))
+        self.assertLess(marked["rows"][0]["w"], original["rows"][0]["w"])
+        self.assertTrue(original["images"][0]["src"].startswith("refs/graphics-data/quotes/speech-1-"))
         use = {row["ref"]: row["rendered_use"] for row in self.occurrence()["material_use"]}
         self.assertEqual({"permitted"}, set(use.values()))
         shown = plan(self.project)["places"][0]
@@ -468,8 +564,9 @@ class CommandTests(unittest.TestCase):
 
         data, voice = scene()
         self.assertEqual(("example.org/video", ["unknown"]), (data["labels"]["link"], voice))
-        self.assertEqual((0.2, 1), (data["covered"], self.calls.count("quote-captions")))
-        self.assertIn("video", data)
+        self.assertEqual((0.23, 0), (data["video"]["covered"], data["video"]["above"]))
+        self.assertEqual([{"from": 0, "at": [0.4, 0.3, 0.35]}], data["video"]["faces"])
+        self.assertEqual(1, self.calls.count("quote-look"))
         # A voice that was cut again under the same name belongs to a new version of the scene.
         effect = self.occurrence()["audio"]["effects"][0]
         voice = Ledger(self.project, recover=False).root / effect["ref"]
@@ -483,7 +580,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(("exact", True), (shown["grade"], quotes.spoken_at_source(shown)))
         data, voice = scene(voice_only=True, permitted=True)
         self.assertEqual(("example.org/speech", ["permitted"]), (data["labels"]["link"], voice))
-        self.assertIn("paras", data)
+        self.assertIn("page", data)
         self.assertFalse(quotes.spoken_at_source(plan(self.project)["places"][0]))
 
     def test_a_recording_with_other_words_gives_way_to_the_page(self):
@@ -516,32 +613,48 @@ class CommandTests(unittest.TestCase):
             self.assertEqual([True, True, True], check())
             self.assertEqual(1, asked.call_count)
 
-    def test_captions_of_others_are_measured_once(self):
-        clip = {"id": "clip-1", "check": {"text_over": True}}
+    def test_every_picture_is_looked_at_once(self):
+        clip, behind = {"id": "clip-1", "check": {"text_over": True}}, {"id": "clip-2"}
         self.assertIsNone(quote_scenes.captions_height({}, clip))
         shot = {"video": ONE, "t": 30.0, "to": 34.0, "kind": "person_speaking", "need": "speech-1:00000000"}
         spoken = place("speech-1", card=CARD, wants="speech", shots=[shot])
-        other = {**spoken, "id": "speech-2", "need": "speech-2:00000000"}
-        records = {p["need"]: {} for p in (spoken, other)}
-        jobs = [(p, {}, {}) for p in (spoken, other)]
-        answer = {"pictures": [{"picture": 2, "top": 100}, {"picture": 1, "top": 68}]}
+        written = {**place("speech-2", "document", card=CARD), "need": "speech-2:00000000"}
+        records = {spoken["need"]: {"captions": {"height": 0.1}}, written["need"]: {"labels": LABELS}}
+        times = {"end": 9.0, "words": [("Una", 1.0, 1.4), ("palabra", 1.5, 7.0)]}
+        jobs = [(p, {}, times) for p in (spoken, written)]
+        looks = [
+            {"picture": 3, "x": 0, "y": 0, "tall": 0, "top": 100},
+            {"picture": 1, "x": 50, "y": 30, "tall": 40, "top": 68},
+            {"picture": 2, "x": 70, "y": 30, "tall": 40, "top": 100},
+        ]
 
-        def measure():
-            quotes._measure_captions(None, jobs, records, {"project": self.project, "options": {}})
+        def look():
+            quotes._look(SimpleNamespace(root=None), jobs, records, {"project": "", "places": [], "options": {}})
 
         with (
             patch.object(quotes, "_candidate", return_value=clip),
-            patch.object(quotes, "recording_of", return_value={}),
-            patch.object(quote_media, "three_frames"),
+            patch.object(quotes, "backdrop", return_value=behind),
+            patch.object(quotes, "recording_of", return_value={"path": "own.mp4", "first_s": 3.0, "last_s": 8.0}),
+            patch.object(quote_media, "shots", return_value=[(2.0, 4.0), (4.0, 10.0)]) as shots,
+            patch.object(quotes, "_clip_source", return_value=("film.mp4", 2.0, 30000, True)),
+            patch.object(quote_media, "three_frames") as frames,
             patch.object(quotes, "label_pictures", side_effect=lambda pictures, _folder: pictures),
-            patch.object(quote_texts, "ask", return_value=answer) as asked,
+            patch.object(quote_texts, "ask", return_value={"pictures": looks}) as asked,
         ):
-            measure()
-            measure()
+            look()
+            look()
         self.assertEqual(1, asked.call_count)
-        self.assertEqual([0.32, 0], [row["captions"]["height"] for row in records.values()])
-        self.assertEqual(0.32, quote_scenes.captions_height(records[spoken["need"]], clip))
-        self.assertIsNone(quote_scenes.captions_height(records[spoken["need"]], {**clip, "id": "clip-9"}))
+        # Every shot that the scene can show is one picture, of the footage behind a page only its beginning.
+        shots.assert_called_once_with("own.mp4", 2.0, 10.0)
+        seen = sorted(call.args[:3] for call in frames.mock_calls)
+        self.assertEqual([("film.mp4", 2.0, 14.0), ("own.mp4", 2.0, 4.0), ("own.mp4", 4.0, 10.0)], seen)
+        self.assertIn(f"PICTURE 3: recording 2, quoted: {LABELS['name']}", asked.call_args.args[0])
+        # What was given by hand stays, and a face that nobody saw is not looked for again.
+        seen = records[spoken["need"]]
+        faces = [{"from_s": 2.0, "at": [0.5, 0.3, 0.4]}, {"from_s": 4.0, "at": [0.7, 0.3, 0.4]}]
+        self.assertEqual((0.1, faces), (seen["captions"]["height"], seen["face"]["shots"]))
+        self.assertEqual({"clip": "clip-2", "at": None}, records[written["need"]]["face"])
+        self.assertIsNone(quote_scenes.measured(seen, "face", {**clip, "id": "clip-9"}))
 
     def test_a_plan_without_quotations_says_so(self):
         save_plan(self.project, place("speech-1"))
@@ -549,9 +662,8 @@ class CommandTests(unittest.TestCase):
             self.run_command()
 
     @unittest.skipUnless(PARSER, "The pinned graphics installation is missing")
-    def test_the_scenes_obey_the_rules_for_authored_scenes(self):
-        for name in ("document", "speech"):
-            graphics_author.validate_jsx(quote_scenes.CARDS / f"{name}.jsx")
+    def test_the_scene_obeys_the_rules_for_authored_scenes(self):
+        graphics_author.validate_jsx(quote_scenes.CARD)
 
 
 if __name__ == "__main__":

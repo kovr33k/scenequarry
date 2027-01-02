@@ -52,7 +52,7 @@ SUMMARIES = {
     "chapter-gather": "Search and view footage for every wanted picture, and find the seconds of wanted speech",
     "chapter-plan": "Choose the found footage for every wanted picture, and search again for the missing ones",
     "chapter-fragments": "Fetch small copies of the planned shots, check them and offer up to three per place",
-    "chapter-quotes": "Show the quotations of a chapter at their source: the recording, or the page that turns into a translation",
+    "chapter-quotes": "Show the quotations of a chapter at their source: the recording or the original page, beside what the voice reads",
     "chapter-graphics": "Turn the planned graphics of a chapter into assigned scenes with their facts",
     "chapter-draft": "Play the chapter through as a small draft, then report holes, repeats and weak places",
     "visuals-export": "Write visuals.json for the episode assembler: each beat's clips and graphics on the voice clock",

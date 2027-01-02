@@ -2,7 +2,7 @@
 
 A page is opened in the browser that also renders the scenes, narrow like a phone, because there
 the text is large. Its scripts stay off, except for a post that needs them to appear. Nothing is
-typed anew: a scene shows this picture first and lays the translation over it.
+typed anew: a scene shows this picture, and the translation stands beside it.
 """
 
 import json
@@ -20,9 +20,7 @@ from .visuals_export import _tokens
 SCRIPT = Path(graphics.PACKAGE_ROOT) / "capture.mjs"
 WIDTH, SCALE = 480, 3
 LIMIT_S = 60
-# What stays on screen around the quotation, in pixels of the page.
-ABOVE, BELOW = 250, 330
-WIDEST_GAP = 70
+# What a scene needs above and below the quotation, in pixels of the page, and from where on it gets a sheet of its own.
 HEAD, ONE_SHEET, SHEET_GAP = 700, 2600, 16
 REFUSED = (403, 429, 503)
 MISSING = 400
@@ -30,6 +28,8 @@ LINK_CHARS = 42
 MARGIN = 24
 # A site without its scripts may start with an empty band; more than this is not shown.
 BLANK, BLANK_LEFT, ONE_COLOUR = 40, 14, 6
+# How much of a page is seen at first. A headline further down is brought up, with this much above it.
+FIRST_VIEW, ABOVE = 400, 44
 
 
 def is_post(url):
@@ -191,71 +191,85 @@ def locate(paras, begins, ends):
     return flat[first[0]][1], flat[last[1]][1]
 
 
-def region(paras, span):
-    """The text that stays readable around the quotation: {paras, top, bottom, from_start}.
+def passage(paras, span):
+    """The quotation on its page: {words, size, line, paper, top, bottom, right, column, begins}.
 
-    It ends at a picture or another wide gap, and a long paragraph is cut at the rows that are out of sight.
+    Words of a neighbouring column are not its text. `column` holds the left and the right edge of the text in which
+    it stands, and `begins` is where the text of the page starts.
     """
     (first, word), (last, end) = span
-    top = paras[first]["words"][word][2] - ABOVE
-    bottom = paras[last]["words"][end][2] + BELOW
-    column = paras[first]
+    column, chosen, words = paras[first], [], []
 
-    def beside(para):
+    def same(para):
         shared = min(para["x"] + para["w"], column["x"] + column["w"]) - max(para["x"], column["x"])
         return shared >= min(para["w"], column["w"]) / 2
 
-    chosen = [n for n in range(first, last + 1) if beside(paras[n])]
-    for step, at in ((-1, first), (1, last)):
-        edge, n = paras[at], at + step
-        while 0 <= n < len(paras):
-            para = paras[n]
-            gap = edge["y"] - para["y"] - para["h"] if step < 0 else para["y"] - edge["y"] - edge["h"]
-            if gap > WIDEST_GAP or (para["y"] + para["h"] < top if step < 0 else para["y"] > bottom):
-                break
-            if beside(para) and gap > -para["size"]:
-                chosen.append(n)
-                edge = para
-            n += step
-    chosen.sort()
-    # A box of another colour at the edge is an advertisement or a button and not a part of the text.
-    while paras[chosen[0]].get("paper") != paras[first].get("paper"):
-        chosen.pop(0)
-    while paras[chosen[-1]].get("paper") != paras[last].get("paper"):
-        chosen.pop()
-    out = []
-    for n in chosen:
-        words = [w for w in paras[n]["words"] if top <= w[2] + w[4] and w[2] <= bottom]
-        if words:
-            y = min(w[2] for w in words)
-            height = max(w[2] + w[4] for w in words) - y
-            out.append({**paras[n], "number": n, "words": words, "y": y, "h": height})
+    for n in range(first, last + 1):
+        if same(paras[n]):
+            chosen.append(paras[n])
+            words += paras[n]["words"][word if n == first else 0 : end + 1 if n == last else None]
+    near = [p for p in paras if p["size"] == column["size"] and abs(p["y"] - column["y"]) <= HEAD and same(p)]
+    text = [*chosen, *near]
     return {
-        "paras": out,
-        "top": out[0]["y"],
-        "bottom": max(p["y"] + p["h"] for p in out),
-        "from_start": out[0]["number"] == 0 and len(out[0]["words"]) == len(paras[0]["words"]),
+        "words": words,
+        **{key: column[key] for key in ("size", "line", "paper")},
+        "top": min(w[2] for w in words),
+        "bottom": max(w[2] + w[4] for w in words),
+        "right": max(para["x"] + para["w"] for para in chosen),
+        "column": [min(para["x"] for para in text), max(para["x"] + para["w"] for para in text)],
+        "begins": paras[0]["y"],
     }
 
 
-def sheets(page, area):
-    """The clips of the page a scene needs, each with the place it takes in the scene.
+def rows(words, line):
+    """The boxes of the rows in which words of a page stand, each as high as a line of its text."""
+    out = []
+    for _text, x, y, w, h in words:
+        middle = y + h / 2
+        if out and abs(middle - out[-1]["middle"]) < out[-1]["h"] / 2:
+            row = out[-1]
+            right = max(row["x"] + row["w"], x + w)
+            row["x"] = min(row["x"], x)
+            row["w"] = right - row["x"]
+        else:
+            out.append({"x": x, "w": w, "h": max(h, line - 1), "middle": middle})
+    return [{"x": row["x"], "y": row["middle"] - row["h"] / 2, "w": row["w"], "h": row["h"]} for row in out]
+
+
+def _shown_from(page, quoted, starts):
+    """The height from which a page is shown: below an empty band, and not with a place for advertisements first.
+
+    `starts` are the words of the page at which a person wants it to begin.
+    """
+    head, paras, wanted = page.get("blank") or 0, paragraphs(page), _tokens(starts)
+    if wanted:
+        said = [(para, _tokens(" ".join(word[0] for word in para["words"]))) for para in paras]
+        first = next((para for para, words in said if words[: len(wanted)] == wanted), None)
+        if first is None:
+            raise ValueError(f"No paragraph of the page starts with these words: {starts}")
+    else:
+        title = max((para for para in paras if para["y"] < head + HEAD), key=lambda para: para["size"], default=None)
+        first = title if title and title["y"] > head + FIRST_VIEW else None
+    return max(head, min(first["y"], quoted["top"]) - ABOVE) if first else head
+
+
+def sheets(page, quoted, starts=""):
+    """The clips of the page a scene needs around a passage, each with the place it takes in the scene.
 
     Near the head the page is one sheet. Far below it there are two, the head and the quotation, with a gap between.
     """
-    foot = min(page["height"], area["bottom"] + HEAD)
+    foot = min(page["height"], quoted["bottom"] + HEAD)
     if page["shapes"]:
         left, right = min(s["x"] for s in page["shapes"]), max(s["x"] + s["w"] for s in page["shapes"])
         low = min(foot, max(s["y"] + s["h"] for s in page["shapes"]))
         clip = {"x": left - 4, "y": 0, "w": right - left + 8, "h": low + 4}
         return [{**clip, "at": 0}]
     whole = {"x": 0, "w": page["width"]}
-    left, right = min(p["x"] for p in area["paras"]), max(p["x"] + p["w"] for p in area["paras"])
-    if right > page["width"]:
+    if quoted["right"] > page["width"]:
         # A site that does not follow a narrow screen: the column of the quotation instead of its left half.
-        whole = {"x": max(0, left - MARGIN)}
-        whole["w"] = right + MARGIN - whole["x"]
-    head, start = page.get("blank") or 0, area["top"] - HEAD
-    if area["top"] <= ONE_SHEET:
+        whole = {"x": max(0, quoted["column"][0] - MARGIN)}
+        whole["w"] = quoted["column"][1] + MARGIN - whole["x"]
+    head, start = _shown_from(page, quoted, starts), quoted["top"] - HEAD
+    if quoted["top"] - head <= ONE_SHEET:
         return [{**whole, "y": head, "h": foot - head, "at": 0}]
     return [{**whole, "y": head, "h": HEAD, "at": 0}, {**whole, "y": start, "h": foot - start, "at": HEAD + SHEET_GAP}]

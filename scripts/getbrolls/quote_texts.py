@@ -1,8 +1,8 @@
-"""What the models find out about a quotation: its captions, its original page and the translation.
+"""What the models find out about a quotation: its captions, its original page and how its recording looks.
 
-Every answer is checked by code. The stressed words have to be words of the quotation, the passage
-has to stand on the captured page, and the quotation inside the translated page has to be word for
-word what the voice reads. A wrong answer is asked for once more and then left out.
+Every answer is checked by code. The stressed words have to be words of the quotation, and the
+passage and its main thought have to stand on the captured page. Wrong captions are asked for once
+more and then left out; the translation itself is never theirs, it is what the voice reads.
 """
 
 import json
@@ -22,7 +22,8 @@ PAGE_CHARS = 90000
 DATE_LINES = 2
 DATE_CHARS = 17
 SHORT_QUOTE = 12
-MARKED = re.compile(r"⟦(.*?)⟧", re.DOTALL)
+# A model sees the edge of a banner only roughly: this much more of the picture is kept out.
+CAPTION_EDGE = 0.03
 
 LABELS_PROMPT = """A documentary shows every quotation at its source: the recording in which the person says it, or the original page on which it was written. For each PLACE below return the words that stand beside it, in the language of the narration, using only what the narration and its SOURCES confirm. For a place said on camera the viewer sees the named recording: date and where are those of that very recording, also when the sources quote the same words from elsewhere; its upload is not earlier than the event.
 - place: its id.
@@ -54,22 +55,24 @@ FIND_PROMPT = """PAGE is the text of a web page in its own language, one numbere
 
 """
 FIND_SCHEMA = obj(found=FLAG, begins=TEXT, ends=TEXT, translated=TEXT)
-TRANSLATE_PROMPT = """The original page of a quotation stands on screen and turns into {language} while a voice reads the quotation. Translate every paragraph of PAGE; the first and the last may be cut in the middle of a sentence, translate them as they are.
-- n: the number of the paragraph.
-- text: its translation, about as long as the original. The words of QUOTE must stand in it exactly as the voice reads them, in the same order, each run of them inside ⟦ and ⟧, and nothing else inside those marks. What the page says between them stays outside the marks. Write the words around them so that the whole paragraph reads as one correct text. Do not repeat the quotation without marks.
+STRESSED_PROMPT = """PASSAGE is a quotation in its original wording and QUOTE its translation in a documentary, sometimes shortened. The numbered PHRASES are the parts of QUOTE that the film marks; the same words are marked in PASSAGE. For each phrase find them.
+- n: the number of the phrase.
+- words: the run of consecutive words of PASSAGE that says it, copied exactly and no longer than the phrase needs. Empty when PASSAGE has no such run.
 
 """
+STRESSED_SCHEMA = obj(phrases=array(obj(n=INTEGER, words=TEXT)))
 WORDS_PROMPT = """A documentary shows the very recording in which a person says a quotation, with their own voice under the translator. For each PLACE compare QUOTE, the translated words of the script, with HEARD, the subtitles of the recording in its own language. A machine wrote the subtitles: they hold errors, hesitations and words of other speakers.
 - said: true when the quotation translates words that are heard there, also when it shortens them, cuts between them or changes their order. False when the person only expresses a similar opinion in other words, when a wish has become a fact, when the claim is stronger or weaker, or when the words are missing. Such a quotation comes from another occasion, and the film shows its original page instead.
 
 """
 WORDS_SCHEMA = obj(places=array(obj(place=TEXT, said=FLAG)))
-CAPTIONS_PROMPT = """Each attached picture shows three frames of ONE recording side by side; the yellow band above them carries its number. Thin lines divide the height of the frames below the band into ten equal parts. Another channel may have laid captions, banners, a ticker, subtitles or its logo over the foot of the frames; the film hides them under its own lines and has to know how high they reach.
-- top: where the highest of them begins, in percent of the height of a frame, counted from its upper edge below the band: 90 when they fill the last tenth. Take the highest of the three frames. 100 when nothing was laid over the lower half. Ignore anything in the upper half, and letters that stand in the filmed room, such as a plate on a lectern.
+LOOK_PROMPT = """Each attached picture shows three frames of ONE shot side by side; the yellow band above them carries its number. Thin lines divide every frame below the band into ten equal parts across and ten down. Give every place in percent of ONE frame, counted from its left and its upper edge below the band.
+- x, y: the middle of the face of the person who is quoted, as it stands in most of the three frames. The list below says who that is and which pictures are shots of one recording: it is the same person in all of them, often alone in one and with an interviewer in another. When that person is not seen, the largest face.
+- tall: the height of that head from the chin to the top of the hair, in percent of the height of the frame. 0 when no face is seen.
+- top: Another channel may have laid captions, banners, a ticker, subtitles or its logo over the foot of the frames; the film keeps them out of the picture and has to know how high they reach. Where the highest of them begins: 90 when they fill the last tenth. Take the highest of the three frames. 100 when nothing was laid over the lower half. Ignore anything in the upper half, and letters that stand in the filmed room, such as a plate on a lectern.
 
 """
-CAPTIONS_SCHEMA = obj(pictures=array(obj(picture=INTEGER, top=INTEGER)))
-TRANSLATE_SCHEMA = obj(paragraphs=array(obj(n=INTEGER, text=TEXT)))
+LOOK_SCHEMA = obj(pictures=array(obj(picture=INTEGER, x=INTEGER, y=INTEGER, tall=INTEGER, top=INTEGER)))
 
 
 def sources(beat, conclusions, index):
@@ -177,61 +180,30 @@ def ask_words(rows, options):
     return {row["place"]: row["said"] for row in answer["places"] if row["place"] in asked}
 
 
-def ask_captions(sheets, options):
-    """How much of the height captions of others take from the foot of each picture, 0 for none."""
-    prompt = CAPTIONS_PROMPT + f"There are {len(sheets)} pictures. Return each once.\n"
-    answer = ask(prompt, CAPTIONS_SCHEMA, step="quote-captions", images=sheets, **options)
-    tops = {row["picture"]: row["top"] for row in answer["pictures"]}
-    return [round(1 - min(100, max(50, tops.get(n, 100))) / 100, 2) for n in range(1, len(sheets) + 1)]
+def ask_look(sheets, who, options):
+    """[{height, face}] of the pictures: how much of the height captions of others take from the foot, 0 for none,
+    and the middle and the height of the face in shares of the picture, or None when nobody is seen.
+
+    `who` says for every picture of which recording it is a shot and who is quoted in it."""
+    listed = "\n".join(f"PICTURE {n}: {line}" for n, line in enumerate(who, 1))
+    prompt = f"{LOOK_PROMPT}{listed}\n\nThere are {len(sheets)} pictures. Return each once.\n"
+    answer = ask(prompt, LOOK_SCHEMA, step="quote-look", images=sheets, **options)
+    rows, out = {row["picture"]: row for row in answer["pictures"]}, []
+    for n in range(1, len(sheets) + 1):
+        row = rows.get(n) or {"x": 0, "y": 0, "tall": 0, "top": 100}
+        face = [round(min(100, max(0, row[key])) / 100, 2) for key in ("x", "y", "tall")]
+        height = 1 - min(100, max(50, row["top"])) / 100
+        out.append({"height": round(height + CAPTION_EDGE, 2) if height else 0, "face": face if face[2] else None})
+    return out
 
 
-def marked_words(text):
-    """[(word, quoted)] of a translated paragraph with its marks taken out."""
-    out, at = [], 0
-    for match in MARKED.finditer(text):
-        out += [(word, False) for word in text[at : match.start()].split()]
-        out += [(word, True) for word in match.group(1).split()]
-        at = match.end()
-    out += [(word, False) for word in text[at:].split()]
-    # A closing bracket or a full stop belongs to the word before it, an opening quotation mark to the word after it.
-    joined, opening = [], ""
-    for word, quote in out:
-        if re.fullmatch(r"[«“„(\[¿¡]+", word):
-            opening += word
-        elif joined and not _tokens(word) and re.fullmatch(r"[.,;:!?…»”)\]]+", word):
-            joined[-1] = (joined[-1][0] + word, joined[-1][1])
-        else:
-            joined.append((opening + word, quote))
-            opening = ""
-    return joined
-
-
-def wrong_translation(texts, quote, count):
-    """What is wrong with the translated paragraphs; `texts` is {number: text}."""
-    problems = [f"paragraph {n} is missing" for n in range(1, count + 1) if not (texts.get(n) or "").strip()]
-    said = [t for n in sorted(texts) for word, inside in marked_words(texts[n]) if inside for t in _tokens(word)]
-    if said != _tokens(quote):
-        problems.append(f"the words inside the marks are {' '.join(said)!r} and must be exactly {quote!r}")
-    return problems
-
-
-def ask_translation(area, quote, language, options):
-    """The visible paragraphs in the language of the film, with the read words marked."""
-    page = "\n".join(f"{n}. " + " ".join(w[0] for w in para["words"]) for n, para in enumerate(area["paras"], 1))
-    prompt = TRANSLATE_PROMPT.replace("{language}", language) + f"QUOTE\n{quote}\n\nPAGE\n{page}\n"
-    count, problems = len(area["paras"]), []
-    for step in ("quote-translate", "quote-translate-fix"):
-        answer = ask(prompt, TRANSLATE_SCHEMA, step=step, **options)
-        texts = {row["n"]: row["text"].strip() for row in answer["paragraphs"]}
-        problems = wrong_translation(texts, quote, count)
-        if not problems:
-            return [texts[n] for n in range(1, count + 1)]
-        prompt += (
-            f"\nYOUR ANSWER\n{json.dumps(answer, ensure_ascii=False)}\n\nCode found these mistakes:\n"
-            + "\n".join(problems)
-            + "\nReturn all paragraphs again, corrected.\n"
-        )
-    raise ProviderError("the translation stayed wrong: " + "; ".join(problems))
+def ask_stressed(passage, quote, phrases, options):
+    """{phrase: the words of the original that say it} for the phrases found in `passage`, the text of the page."""
+    numbered = "\n".join(f"{n}. {phrase}" for n, phrase in enumerate(phrases, 1))
+    prompt = f"{STRESSED_PROMPT}PASSAGE\n{passage}\n\nQUOTE\n{quote}\n\nPHRASES\n{numbered}\n"
+    answer = ask(prompt, STRESSED_SCHEMA, step="quote-stressed", **options)
+    said = {row["n"]: row["words"].strip() for row in answer["phrases"]}
+    return {phrase: said.get(n, "") for n, phrase in enumerate(phrases, 1)}
 
 
 def saved_page(page):
@@ -263,7 +235,7 @@ def _own_post(url, paras, span, found):
 
 
 def find_page(record, quote, options):
-    """(page record, captured page, visible area, first quoted word) of the original of one quotation."""
+    """(page record, captured page, the passage on it) of the original of one quotation."""
     page, tried = record.get("page") or {}, []
     urls = [page["url"]] if page.get("url") else record["labels"].get("pages") or []
     for url in urls[:PAGES_TRIED]:
@@ -279,12 +251,6 @@ def find_page(record, quote, options):
             continue
         url_, whole, paras, span = place
         if span:
-            (para, word), _last = span
-            return (
-                {**page, "url": url_, **(found or {})},
-                whole,
-                page_capture.region(paras, span),
-                paras[para]["words"][word],
-            )
+            return {**page, "url": url_, **(found or {})}, whole, page_capture.passage(paras, span)
         tried.append(f"{url} does not contain the quotation")
     raise ProviderError("; ".join(tried) or "no address of the original page is known")

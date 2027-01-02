@@ -1,11 +1,10 @@
 """Quoted words of a planned chapter, shown at their source and never as a graphic.
 
-Said on camera: the recording itself, with its date, the speaker and the main thought, and the
-person's own voice under the translator. Written: the original page, which turns into the language
-of the film as the voice reads it. Models find the page, the place of the quotation and the
-translation; code captures the page, checks that the translated quotation is word for word the
-narration, and takes every second from the voice. What was found stays in `chapter/quotes.json`,
-where a person or an agent can correct it.
+Said on camera: the recording itself, with the person's own voice under the translator. Written: the
+original page as it is. Beside either of them opens a sheet with the date, the person and the words
+that the voice reads. Models find the page, the quotation on it and its main thought, and say where
+the face is; code captures the page, checks the answers and takes every second from the voice. What
+was found stays in `chapter/quotes.json`, where a person or an agent can correct it.
 """
 
 import json
@@ -21,7 +20,7 @@ from .chapter_plan import PLAN, plan
 from .chapter_script import USAGE, chapter_beats, dossier_conclusions, folder, read, update
 from .chapter_wanted import QUOTED_KINDS, SHORTEST_PLACE_S, WANTED, quoted
 from .codex_agent import in_parallel, usage_lines, usage_since
-from .http import ProviderError, SourceRefusedError
+from .http import SourceRefusedError
 from .ledger import Ledger, atomic_write
 from .models import now
 from .quote_scenes import (
@@ -29,20 +28,22 @@ from .quote_scenes import (
     bring_sounds,
     captions_height,
     document_scene,
+    measured,
     own_recording,
+    phrase_at,
     recording_of,
     speech_scene,
+    stressed_phrases,
 )
 from .quote_texts import (
-    ask_captions,
     ask_labels,
-    ask_translation,
+    ask_look,
+    ask_stressed,
     ask_words,
     find_page,
     materials,
     sources,
     wrong_labels,
-    wrong_translation,
 )
 from .runtime import command_lock_wait, project_lock, record_warning
 from .storyboard_sheets import label_pictures
@@ -54,6 +55,9 @@ LEAD_S = {"document": 2.6, "speech": quote_media.AHEAD_S}
 LONGEST_PAUSE_S = 2.0
 QUOTES_PER_CALL = 8
 RECORDINGS_PER_LOOK = 6
+# How much of the footage behind a page is looked at for the face.
+LOOK_S = 12.0
+WITH_PEOPLE = ("speech", "person", "event")
 
 # ---------- What is quoted, and when ----------
 
@@ -119,32 +123,36 @@ def _candidate(ledger, place):
 
 
 def backdrop(ledger, places, place, record):
-    """The clip behind a page: the one its record names, this place's own, else footage of the same person.
+    """The clip behind a page: the one its record names, else the nearest of its author, else of the same lines.
 
-    An institution has no face: its page stands before what the same lines already showed."""
+    Beside the page a person is enlarged, and captions of others go out of the picture, so such a clip is taken where
+    the same lines have nothing clean. An institution, or an author whom nobody filmed, stands before what its lines
+    show."""
     named = record.get("backdrop")
     if named is not None:
         return next((c for c in ledger.data["items"] if c["id"] == named and _clip_source(ledger.root, c)), None)
-    own = _candidate(ledger, place) if place["shots"] else None
-    if own and not (own.get("check") or {}).get("text_over"):
-        return own
     name = record["labels"]["name"].split()
     person = name and name[-1][:1].isupper() and not {"de", "del"} & set(name)
-    wanted = set(_tokens(name[-1])) if person else set()
-    near = sorted(
-        (p for p in places if p["kind"] == "footage" and p["shots"] and p["id"] != place["id"]),
-        key=lambda p: (p["beat"] != place["beat"], p["chapter"] != place["chapter"]),
-    )
-    for other in near:
-        shown = set(
-            _tokens(" ".join([other["why"], other["shows"], other["line"] if other["wants"] == "speech" else ""]))
-        )
-        fits = wanted <= shown if person else other["beat"] == place["beat"]
-        if fits and other["wants"] in ("speech", "person", "event"):
-            c = _candidate(ledger, other)
-            if c and not (c.get("check") or {}).get("text_over"):
-                return c
-    return None
+    author = set(_tokens(name[-1])) if person else set()
+
+    def shows_author(other):
+        line = other["line"] if other["wants"] == "speech" else ""
+        seen = set(_tokens(" ".join([other["why"], other["shows"], line])))
+        return other["wants"] in WITH_PEOPLE and author <= seen
+
+    def nearest(fits, captions=False):
+        found = []
+        for other in places:
+            shown = other["kind"] == "footage" and other["shots"] and fits(other)
+            c = _candidate(ledger, other) if shown else None
+            over = bool(c and (c.get("check") or {}).get("text_over"))
+            if c and (captions or not over):
+                far = [other["beat"] != place["beat"], other["chapter"] != place["chapter"], over]
+                found.append(([*far, other["id"] != place["id"], other["wants"] not in WITH_PEOPLE], len(found), c))
+        return min(found, key=lambda row: row[:2])[2] if found else None
+
+    found = nearest(shows_author, captions=True) if author else None
+    return found or nearest(lambda other: other["beat"] == place["beat"])
 
 
 # ---------- The command ----------
@@ -317,47 +325,91 @@ def _complete_labels(args, jobs, records, options):
                 record["labels"].pop("place", None)
 
 
-def _measure_captions(ledger, jobs, records, setup):
-    """Have the captions and logos of other channels measured in every recording once, several at a time."""
-    open_ = []
-    for place, _beat, _times in jobs:
-        record = records[place["need"]]
-        c = (own_recording(record) or _candidate(ledger, place)) if spoken_at_source(place) else None
-        if c and captions_height(record, c) is None:
-            open_.append((place, record, c))
-    with tempfile.TemporaryDirectory(prefix="gb-captions-") as folder_:
+def _pictures(ledger, jobs, records, setup):
+    """[(job, clip)] of the recordings and the footage behind the pages that nobody has looked at yet."""
+    out = []
+    for job in jobs:
+        place = job[0]
+        record, spoken = records[place["need"]], spoken_at_source(place)
+        if spoken:
+            c = own_recording(record) or _candidate(ledger, place)
+        elif "name" in (record.get("labels") or {}):
+            c = backdrop(ledger, setup["places"], place, record)
+        else:
+            c = None
+        known = c and measured(record, "face", c) and not (spoken and captions_height(record, c) is None)
+        if c and not known:
+            out.append((job, c))
+    return out
+
+
+def _shots(ledger, job, c, setup):
+    """(file, [(from, to)]): every shot of a clip that its scene can show, in seconds of the file."""
+    place, _beat, times = job
+    if spoken_at_source(place):
+        source = recording_of(setup["project"], ledger, place, c)
+        start, after = max(0.0, source["first_s"] - quote_media.AHEAD_S), times["end"] - times["words"][-1][2]
+        return source["path"], quote_media.shots(source["path"], start, source["last_s"] + after)
+    cut = _clip_source(ledger.root, c)
+    return (cut[0], [(cut[1], cut[1] + min(cut[2] / 1000, LOOK_S))]) if cut else (None, [])
+
+
+def _look(ledger, jobs, records, setup):
+    """Have a model say once where the face is in every shot and how high captions of other channels reach."""
+    with tempfile.TemporaryDirectory(prefix="gb-look-") as folder_:
 
         def frames(row):
-            place, _record, c = row
-            target = Path(folder_) / f"{place['id']}.jpg"
-            quote_media.three_frames(recording_of(setup["project"], ledger, place, c), target)
-            return target
+            (place, *_rest), c = row
+            path, spans = _shots(ledger, row[0], c, setup)
+            sheets = [Path(folder_) / f"{place['id']}-{number}.jpg" for number in range(len(spans))]
+            for (first, last), sheet in zip(spans, sheets, strict=True):
+                quote_media.three_frames(path, first, last, sheet)
+            return [(first, sheet) for (first, _last), sheet in zip(spans, sheets, strict=True)]
 
         def look(part):
-            work = Path(folder_) / part[0][0][0]["id"]
+            work = Path(folder_) / part[0].stem
             work.mkdir()
-            return ask_captions(label_pictures([sheet for _row, sheet in part], work), setup["options"])
+            return ask_look(label_pictures(part, work), [who[sheet] for sheet in part], setup["options"])
 
-        seen = [(row, sheet) for row, sheet in in_parallel(frames, open_) if sheet]
-        parts = [seen[i : i + RECORDINGS_PER_LOOK] for i in range(0, len(seen), RECORDINGS_PER_LOOK)]
-        for part, heights in in_parallel(look, parts):
-            for ((_place, record, c), _sheet), height in zip(part, heights or [], strict=False):
-                record["captions"] = {"clip": c["id"], "height": height}
+        rows = [(row, found) for row, found in in_parallel(frames, _pictures(ledger, jobs, records, setup)) if found]
+        sheets, who = [sheet for _row, found in rows for _first, sheet in found], {}
+        for number, (((place, *_rest), _c), found) in enumerate(rows, 1):
+            labels = records[place["need"]].get("labels") or {}
+            quoted_ = " ".join(filter(None, [labels.get("name"), labels.get("role")])) or "unknown"
+            who.update({sheet: f"recording {number}, quoted: {quoted_}" for _first, sheet in found})
+        parts = [sheets[i : i + RECORDINGS_PER_LOOK] for i in range(0, len(sheets), RECORDINGS_PER_LOOK)]
+        seen = {}
+        for part, looks in in_parallel(look, parts):
+            seen.update(zip(part, looks or [], strict=False))
+        for ((place, *_rest), c), found in rows:
+            looks = [{"from_s": round(first, 3), **seen[sheet]} for first, sheet in found if sheet in seen]
+            if len(looks) == len(found):
+                _keep_look(records[place["need"]], c, looks, spoken_at_source(place))
+
+
+def _keep_look(record, c, looks, spoken):
+    """Note what was seen in the shots of a clip, beside what is known or was given by hand."""
+    if spoken and captions_height(record, c) is None:
+        record["captions"] = {"clip": c["id"], "height": max(look["height"] for look in looks)}
+    if not measured(record, "face", c):
+        faces = [{"from_s": look["from_s"], "at": look["face"]} for look in looks]
+        record["face"] = {"clip": c["id"], **({"shots": faces} if len(faces) > 1 else {"at": faces[0]["at"]})}
 
 
 def _document(ledger, job, record, setup):
     """The scene of a written quotation; what was found on the way stays in its record."""
     place, quote = job[0], job[0]["card"]["big"]
-    page, whole, area, word = find_page(record, quote, setup["options"])
-    record["page"] = page
-    count = len(area["paras"])
-    if page.get("quote") != quote or len(page.get("texts") or []) != count:
-        page["texts"] = ask_translation(area, quote, setup["language"], setup["options"])
-    elif wrong := wrong_translation(dict(enumerate(page["texts"], 1)), quote, count):
-        raise ProviderError("; ".join(wrong))
-    page.update(quote=quote, captured=page.get("captured") or now())
+    page, whole, quoted_ = find_page(record, quote, setup["options"])
+    record["page"], phrases = page, stressed_phrases(record)
+    page["captured"] = page.get("captured") or now()
+    if set(phrases) - set(page.get("stressed") or {}):
+        original = [word[0] for word in quoted_["words"]]
+        page["stressed"] = ask_stressed(" ".join(original), quote, phrases, setup["options"])
+        for phrase, said in page["stressed"].items():
+            if not phrase_at(said, original):
+                record_warning("QUOTE_NOT_MARKED", f"{place['id']}: {phrase!r} was not found in the original.")
     behind = backdrop(ledger, setup["places"], place, record)
-    return document_scene(ledger, job, record, (whole, area, word, behind))
+    return document_scene(ledger, job, record, (whole, quoted_, behind))
 
 
 def _prepare(ledger, job, record, setup):
@@ -463,7 +515,7 @@ def quotes_command(args):
         update(project, QUOTES, {"format": 1, "quotes": {}}, lambda data: data["quotes"].update(found))
 
     _complete_labels(args, jobs, records, setup["options"])
-    _measure_captions(ledger, jobs, records, setup)
+    _look(ledger, jobs, records, setup)
     keep(*records)
 
     def prepare(job):
