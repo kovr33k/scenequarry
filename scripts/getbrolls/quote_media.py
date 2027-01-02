@@ -12,8 +12,6 @@ from array import array
 from itertools import pairwise
 from pathlib import Path
 
-from PIL import Image, ImageChops
-
 from .media import probe, run
 
 FASTEST = 1.2
@@ -279,13 +277,12 @@ def without_edges(path, at, seconds):
         look = ["-an", "-vf", f"fps=4,{fit},format=gray", "-f", "rawvideo", str(raw)]
         run(["ffmpeg", "-v", "error", "-y", *where, *look], op="caption-edges")
         frames = raw.read_bytes()
-    size, brightest = wide * high, Image.new("L", EDGES_AT)
-    for first in range(0, len(frames) - size + 1, size):
-        brightest = ImageChops.lighter(brightest, Image.frombytes("L", EDGES_AT, frames[first : first + size]))
-    box = brightest.point([0] * (BLACK + 1) + [255] * (255 - BLACK)).getbbox()
-    if not box:
+    lit = [column for column in range(wide) if max(frames[column::wide], default=0) > BLACK]
+    lines = [max(frames[first : first + wide]) > BLACK for first in range(0, len(frames), wide)]
+    filled = [line for line in range(high) if any(lines[line::high])]
+    if not lit:
         return 1.0, 1.0
-    left, top, right, bottom = box
+    left, top, right, bottom = lit[0], filled[0], lit[-1] + 1, filled[-1] + 1
     return 1 - 2 * min(left, wide - right) / wide, 1 - 2 * min(top, high - bottom) / high
 
 
