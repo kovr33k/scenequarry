@@ -7,10 +7,11 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-from _chapter import ONE, THREE, TWO, make_project, save_catalogue, save_plan, save_wanted, video, wish
+from _chapter import ONE, THREE, TWO, make_project, place, save_catalogue, save_plan, save_wanted, video, wish
 
 from getbrolls import chapter_plan as planning
 from getbrolls.chapter_script import folder
+from getbrolls.chapter_wanted import quoted
 
 
 def pick(place, grade="exact", shot="", **changes):
@@ -190,6 +191,44 @@ class PlanTests(unittest.TestCase):
         wishes = {self.quote["need"]: {**self.quote, "stand_in_kind": "graphics"}}
         self.assertEqual("graphics", planning.next_step_down(said, wishes)["kind"])
         self.assertEqual("gap", planning.next_step_down(said, {})["kind"])
+
+    def test_quoted_words_without_their_recording_go_on_the_original_page(self):
+        card, shot = (
+            {"kind": "quote", "big": "No bomb", "label": "", "source": ""},
+            {"video": ONE, "t": 5.0, "kind": "x"},
+        )
+
+        def settled(wish_, grade, shots):
+            row = planning._settle({"card": card}, wish_, grade, shots)
+            return row["kind"], row["grade"], len(row["shots"])
+
+        speech = {**self.quote, "stand_in_kind": "graphics"}
+        self.assertEqual(("document", "stand_in", 0), settled(speech, "none", []))
+        self.assertEqual(("document", "stand_in", 1), settled(speech, "stand_in", [shot]))
+        self.assertEqual(("footage", "exact", 1), settled(speech, "exact", [shot]))
+        written = {**self.quote, "kind": "document"}
+        self.assertEqual(("document", "exact", 1), settled(written, "exact", [shot]))
+        self.assertEqual([], planning._wrong_choice(pick("speech-1", "none"), written, {}, set()))
+        # A plan made when quotations were graphics is read the same way.
+        save_plan(self.project, place("speech-1", "graphics", card=card), place("intro-1", "graphics"))
+        self.assertEqual(["document", "graphics"], [p["kind"] for p in planning.plan(self.project)["places"]])
+
+    def test_words_in_quotation_marks_are_noticed_without_the_model(self):
+        shots, line = [{"video": ONE, "t": 5.0, "to": 9.0, "kind": "speech"}], "Y añadió: «No habrá ninguna bomba»."
+
+        def card(grade, said, **changes):
+            row = {"line": said, "card": None, **changes}
+            planning._settle(row, self.quote, grade, shots if grade == "exact" else [])
+            return (row["card"] or {}).get("big")
+
+        self.assertEqual("No habrá ninguna bomba", card("exact", line))
+        # Without the recording a short term in quotation marks is only a way of speaking.
+        self.assertIsNone(card("none", "Está «a días de lograrlo»."))
+        self.assertEqual("No habrá ninguna bomba en Viena", card("none", "Dijo: «No habrá ninguna bomba en Viena»."))
+        self.assertIsNone(card("exact", "Habló de la «bomba»."))
+        old = place("speech-1", line=line, wants="speech", grade="exact")
+        save_plan(self.project, old, place("intro-1", line=line, wants="event", grade="exact"))
+        self.assertEqual([True, False], [quoted(p) for p in planning.plan(self.project)["places"]])
 
     def test_one_line_can_be_planned_again_without_touching_the_others(self):
         self.by_hand(*self.good)

@@ -1748,6 +1748,10 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         from getbrolls.chapter_fragments import fragments_command
 
         return fragments_command(args)
+    if cmd == "chapter-quotes":
+        from getbrolls.chapter_quotes import quotes_command
+
+        return quotes_command(args)
     if cmd == "chapter-graphics":
         from getbrolls.chapter_graphics import graphics_command
 

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import social, storyboard_sheets
 from .chapter_script import USAGE, folder, read, update
-from .chapter_wanted import asked_beats, wanted
+from .chapter_wanted import QUOTED_KINDS, asked_beats, wanted
 from .codex_agent import FLAG, INTEGER, TEXT, array, ask, enum, in_parallel, obj, usage_lines, usage_since
 from .config import executable_override
 from .http import ProviderError
@@ -313,7 +313,9 @@ VIEW_SCHEMA = obj(
 def need_line(place):
     """One wanted picture in words, for a model that looks at videos."""
     speaks = f"{place['speaker']} on camera, {place['occasion']}"
-    parts = [speaks if place["kind"] == "speech" else place["shows"]]
+    if place["kind"] == "document":
+        speaks = f"{place['speaker']} in those days, to be seen behind the page: {place['occasion']}"
+    parts = [speaks if place["speaker"] and place["kind"] in QUOTED_KINDS else place["shows"]]
     parts += ["names: " + ", ".join(place["names"])] if place["names"] else []
     parts += ["not: " + place["not_this"]] if place["not_this"] else []
     parts += ["stand-in: " + place["stand_in"]] if place["stand_in_kind"] == "footage" else []

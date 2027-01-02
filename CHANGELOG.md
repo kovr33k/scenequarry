@@ -2,13 +2,16 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-23
+updated: 2026-12-26
 tags: [scenequarry]
 ---
 
 # Changelog
 
 ## Unreleased
+
+- Quotations are shown at their source and never as a graphic ([ADR 0003](docs/adr/0003-quotations-at-their-source.md)). The new `chapter-quotes` plays the recording with the person's own voice under the translator, always quieter than them and never with another interpreter between the two, or captures the original page. Either stands alone first; then one sheet opens beside it with the date, the author, the office, the address and the whole translation, whose words turn dark as the voice reads them. The main thought is marked in the translation and on the page. A recording is used only when it holds the quoted words, the picture moves to the measured face of the speaker, and captions of other channels are kept out of it. `chapter-wanted` knows the kind `document`, `chapter-plan` puts quoted words without a recording on their original page, and older plans are read the same way. The quote card is gone. Words that somebody kept repeating (`card: "told"`) stay with the narrator over ordinary footage.
+- Authored scenes can open the pictures and clips among their `asset_refs` with `staticFile("refs/<path in the project>")`. Scenes are rendered up to six frames at a time, with the same picture. Drafts and the chapter player play the sound of a scene.
 
 - Chapter picture plan ([ADR 0002](docs/adr/0002-chapter-picture-plan.md)): `chapter-wanted` decides for every line what the viewer should see, what would be wrong although it looks alike and what may honestly stand in, before anything is searched; `chapter-gather` searches for each of those pictures, views the videos from YouTube storyboards without downloading them and finds the exact seconds of wanted speech; `chapter-plan` grades every choice as the wanted picture or a stand-in, searches again for what is missing and names what stays missing; `chapter-fragments` fetches small copies, cuts them at real cuts, checks them and offers up to three per place; `chapter-graphics` turns the planned graphics into timed scenes with facts from the dossier, number and quote cards from templates, and `--author N` for the rest; `chapter-draft` plays the chapter with its voice and reports holes, repeats and weak places. The Storyboard opens with a chapter player: voice and pictures in order, one choice per place. The list of found videos no longer waits for a confirmation before viewing; approval, permission, `fetch` and delivery stay with the person.
 

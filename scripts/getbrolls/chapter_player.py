@@ -7,7 +7,7 @@ between them. A choice is an ordinary approval plus the primary mark, saved like
 import json
 
 from .chapter_fragments import belongs
-from .chapter_plan import plan
+from .chapter_plan import plan, screen_times
 
 SHELL = """<section class="chapter-player" data-chapter-player aria-label="Chapter player" tabindex="-1">
 <h2>Chapter player</h2>
@@ -48,14 +48,15 @@ def _option(c, index, place, videos):
 
 
 def _graphic(ledger, place):
+    """(address of the finished scene or None, whether it has its own sound)."""
     from .rendering import safe_preview_url
 
     graphics = ledger.data.get("graphics") or {}
     occurrence = (graphics.get("occurrences") or {}).get(place.get("graphic")) or {}
     version = (graphics.get("versions") or {}).get(occurrence.get("current_version")) or {}
-    return (
-        safe_preview_url((version.get("artifact") or {}).get("path")) if version.get("status") == "complete" else None
-    )
+    if version.get("status") != "complete":
+        return None, False
+    return safe_preview_url((version.get("artifact") or {}).get("path")), bool(version["props"].get("sound_cues"))
 
 
 def chapter_player(ledger, voice, index_of):
@@ -71,17 +72,20 @@ def chapter_player(ledger, voice, index_of):
         if c.get("place") and c["state"] != "rejected" and c["id"] in index_of:
             by_place.setdefault(c["place"], []).append(c)
     rows = []
-    for place in places:
+    for place, (start, seconds) in zip(places, screen_times(places), strict=True):
+        graphic, sound = _graphic(ledger, place)
         options = [c for c in by_place.get(place["id"], []) if belongs(c, place)]
         options.sort(key=lambda c: c.get("place_rank") or 0)
         rows.append(
             {
-                **{key: place[key] for key in ("id", "beat", "chapter", "kind", "line", "seconds", "why")},
+                **{key: place[key] for key in ("id", "beat", "chapter", "kind", "line", "why")},
                 **{key: place[key] for key in ("grade", "shows", "purpose", "missing")},
-                "start": place["start_s"],
+                "start": start,
+                "seconds": seconds,
                 "audio": (voice.get(place["beat"]) or {}).get("audio"),
                 "options": [_option(c, index_of[c["id"]], place, videos) for c in options],
-                "graphic": _graphic(ledger, place),
+                "graphic": graphic,
+                "graphic_sound": sound,
                 "graphic_from": place.get("graphic_from_s") or 0,
             }
         )

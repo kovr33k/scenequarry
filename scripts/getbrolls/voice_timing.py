@@ -13,10 +13,14 @@ from pathlib import Path
 from .brief import load_brief
 
 VOICE_FORMAT = 1
+DUBBED = "voice-dubbed"  # the same voice with the quotations read by a translator
 
 
 def voice_path(project, explicit=None):
-    """--voice, else <episode>/voice/voice.json next to the beat file BRIEF.md was imported from."""
+    """--voice, else the voice of the episode next to the beat file BRIEF.md was imported from.
+
+    That is <episode>/voice/voice.json, or <episode>/voice-dubbed/voice.json when a translator reads the quotations.
+    """
     if explicit:
         return Path(explicit).expanduser().resolve()
     brief = _brief(project)
@@ -26,7 +30,15 @@ def voice_path(project, explicit=None):
             "No voice.json given: pass --voice <episode>/voice/voice.json, or import beats first with "
             "import-beats so the episode folder is known."
         )
-    return (Path(beats_file).expanduser().resolve().parent / "voice" / "voice.json").resolve()
+    episode = Path(beats_file).expanduser().resolve().parent
+    plain, dubbed = ((episode / name / "voice.json").resolve() for name in ("voice", DUBBED))
+    if not dubbed.is_file():
+        return plain
+    if plain.is_file() and _read_voice(dubbed).get("made_from_layout_sha256") != _read_voice(plain).get(
+        "assembly_layout_sha256"
+    ):
+        raise ValueError(f"{dubbed} was made from an earlier voice. Make it again, or move it away to use {plain}.")
+    return dubbed
 
 
 def _brief(project):

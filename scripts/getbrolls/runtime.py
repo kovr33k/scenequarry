@@ -258,6 +258,7 @@ SELF_LOCKING_COMMANDS = (
     "chapter-gather",
     "chapter-plan",
     "chapter-fragments",
+    "chapter-quotes",
     "chapter-graphics",
     "chapter-draft",
 )

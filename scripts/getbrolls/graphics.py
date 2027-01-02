@@ -97,9 +97,12 @@ EFFECTS_STREAM_COUNT = 2
 MAX_TEXT = 8000
 DIAGNOSTIC_LIMIT = 4000
 RENDER_TIMEOUT_S = 180
+# Frames drawn at the same time. The picture is the same as with one, only sooner; half the computer stays free.
+RENDER_TABS = min(6, max(1, (os.cpu_count() or 2) // 2))
 WORKER_ENV = "GB_GRAPHICS_WORKER"
 BROWSER_PREPARE_ENV = "GB_GRAPHICS_PREPARE_BROWSER"
 FROZEN_REFS_PREFIX = "inputs/refs/"
+SCENE_MEDIA = (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm")
 ASSIGNMENT_FIELDS = (
     "template",
     "composition",
@@ -5411,6 +5414,15 @@ def _freeze_refs(version_dir, ref_pairs, mapping):
     return mapping
 
 
+def _publish_refs(version_dir, assignment, sources, mapping):
+    """Let an authored scene open its pictures and clips: staticFile("refs/" + the path in the project)."""
+    if assignment.get("template") != "custom":
+        return
+    for rel in assignment.get("asset_refs") or []:
+        if Path(rel).suffix.lower() in SCENE_MEDIA:
+            _copy_checked(sources[rel], version_dir.joinpath("public", "refs", *rel.split("/")), mapping[rel]["sha256"])
+
+
 def _link_optional_modules(inputs_dir):
     dest = Path(inputs_dir) / "node_modules"
     src = PACKAGE_ROOT / "node_modules"
@@ -5631,6 +5643,7 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
         frozen_worker = version_dir / "inputs" / worker.name
         _copy_checked(worker, frozen_worker, runtime["worker_sha256"])
         _freeze_refs(version_dir, ref_pairs, mapping)
+        _publish_refs(version_dir, assignment, dict(ref_pairs), mapping)
         if isinstance(assignment.get("reference_context"), dict):
             fingerprints["references"] = freeze_reference(ledger.root, version_dir, assignment["reference_context"])
         if audio_record is not None:
@@ -5674,7 +5687,7 @@ def render_command(ledger, args):  # noqa: C901, PLR0912, PLR0915 - staging firs
             "colorSpace": COLOR_SPACE,
             "imageFormat": IMAGE_FORMAT,
             "crf": 18,
-            "concurrency": 1,
+            "concurrency": RENDER_TABS,
             "browserExecutable": None if browser is None else browser.get("path"),
         }
         if props.get("sound_cues"):

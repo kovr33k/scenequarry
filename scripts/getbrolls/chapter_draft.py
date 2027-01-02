@@ -15,9 +15,9 @@ from pathlib import Path
 
 from . import storyboard_sheets
 from .chapter_fragments import belongs
-from .chapter_plan import plan
+from .chapter_plan import plan, screen_times
 from .chapter_script import USAGE, folder
-from .chapter_wanted import LONGEST_PLACE_S, SPEAKERS_IN_A_ROW
+from .chapter_wanted import LONGEST_PLACE_S, SPEAKERS_IN_A_ROW, quoted
 from .codex_agent import INTEGER, TEXT, array, ask, enum, in_parallel, obj, record, usage_lines, usage_since
 from .graphics_agent import look
 from .ledger import Ledger, atomic_write
@@ -31,6 +31,7 @@ ENCODERS = 4
 # One colour description for all pieces: where it changes, players and filters start the film anew.
 COLOUR = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
 SHORT_S = 0.5
+NOT_AT_SOURCE = "quotation not shown at its source yet: run chapter-quotes"
 # Given nine minutes at once, a model does not finish within its ten. The same five minutes cost it
 # a third less of its limit in stretches of 75 seconds than of 150, for as many remarks.
 WATCH_PART_S, WATCHERS = 75, 3
@@ -51,32 +52,40 @@ def _chosen(ledger, place):
     return options[0] if options else None
 
 
+def _scene(ledger, place):
+    """The finished scene of a place, or None. `sound` tells that it brings the voice of a recording or effects."""
+    data = ledger.data.get("graphics") or {}
+    occurrence = (data.get("occurrences") or {}).get(place.get("graphic")) or {}
+    version = (data.get("versions") or {}).get(occurrence.get("current_version")) or {}
+    artifact = version.get("artifact") if version.get("status") == "complete" else None
+    if not artifact or not (ledger.root / artifact["path"]).is_file():
+        return None
+    start = place.get("graphic_from_s") or 0.0
+    found = {"file": ledger.root / artifact["path"], "from_s": start, "length_s": artifact["duration_s"] - start}
+    return {**found, "candidate": None, "sound": bool((version.get("props") or {}).get("sound_cues"))}
+
+
 def picture(ledger, place):
-    """{file, from_s, length_s, candidate} of what is on screen in a place, or None."""
-    if place["kind"] == "graphics":
-        data = ledger.data.get("graphics") or {}
-        occurrence = (data.get("occurrences") or {}).get(place.get("graphic")) or {}
-        version = (data.get("versions") or {}).get(occurrence.get("current_version")) or {}
-        artifact = version.get("artifact") if version.get("status") == "complete" else None
-        if not artifact or not (ledger.root / artifact["path"]).is_file():
-            return None
-        start = place.get("graphic_from_s") or 0.0
-        length = artifact["duration_s"] - start
-        return {"file": ledger.root / artifact["path"], "from_s": start, "length_s": length, "candidate": None}
+    """{file, from_s, length_s, candidate, sound} of what is on screen in a place, or None."""
+    if place["kind"] == "graphics" or quoted(place):
+        scene = _scene(ledger, place)
+        if scene or place["kind"] == "graphics":
+            return scene
     c = _chosen(ledger, place)
     source = _clip_source(ledger.root, c) if c else None
     if not source:
         return None
     path, start, length_ms, _ready = source
-    return {"file": path, "from_s": start, "length_s": length_ms / 1000, "candidate": c}
+    return {"file": path, "from_s": start, "length_s": length_ms / 1000, "candidate": c, "sound": False}
 
 
 def _of_one_place(place, shown):
     """Problems of one place on its own, in words for the person."""
     if not shown:
-        missing = {"graphics": "graphic not made yet", "gap": "no footage found"}
+        missing = {"graphics": "graphic not made yet", "gap": "no footage found", "document": NOT_AT_SOURCE}
         return [missing.get(place["kind"], "no checked fragment")]
     found = ["stand-in, not the wanted picture"] if place["grade"] == "stand_in" else []
+    found += [NOT_AT_SOURCE] if quoted(place) and shown["candidate"] else []
     if shown["length_s"] < place["seconds"] - SHORT_S:
         found.append(f"picture is {place['seconds'] - shown['length_s']:.1f} s shorter than its line")
     if shown["candidate"]:
@@ -96,7 +105,7 @@ def check(places, pictures):
     for place, shown in zip(places, pictures, strict=True):
         found += [(place["id"], problem) for problem in _of_one_place(place, shown)]
         c = shown and shown["candidate"]
-        speaks = c and place["shots"] and place["shots"][0].get("kind") == "person_speaking"
+        speaks = shown and place["kind"] == "footage" and (place["shots"] or [{}])[0].get("kind") == "person_speaking"
         speaking = speaking + 1 if speaks else 0
         if speaking > SPEAKERS_IN_A_ROW:
             found.append((place["id"], f"speaking person number {speaking} in a row"))
@@ -112,10 +121,10 @@ def check(places, pictures):
 def _lengths(places, beats):
     """Seconds each place stays on screen; the last one of a beat also covers the pause before the next beat."""
     out = []
-    for n, place in enumerate(places):
+    for n, (place, (_start, seconds)) in enumerate(zip(places, screen_times(places), strict=True)):
         beat = beats[place["beat"]]
         last = n + 1 == len(places) or places[n + 1]["beat"] != place["beat"]
-        out.append(round(place["seconds"] + (beat["pause_s"] if last else 0.0), 3))
+        out.append(round(seconds + (beat["pause_s"] if last else 0.0), 3))
     return out
 
 
@@ -154,9 +163,16 @@ def _encode_picture(target, shown, seconds):
     run(["ffmpeg", "-v", "error", "-y", *source, "-vf", look, "-frames:v", frames, *how, str(target)], op="draft")
 
 
-def _encode_voice(target, take, seconds):
+def _encode_voice(target, take, seconds, scenes):
+    """The voice of one beat, with the sound of its scenes under it. `scenes` is [(file, second in the beat, length)]."""
     source = ["-i", str(take)] if take else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono"]
-    how = ["-af", "apad", "-t", str(seconds), "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le"]
+    graph = ["[0:a]aresample=48000,aformat=channel_layouts=mono[v0]"]
+    for n, (path, at, length) in enumerate(scenes, 1):
+        source += ["-t", str(length), "-i", str(path)]
+        graph.append(f"[{n}:a]aresample=48000,aformat=channel_layouts=mono,adelay={round(at * 1000)}[v{n}]")
+    inputs = "".join(f"[v{n}]" for n in range(len(scenes) + 1))
+    graph.append(f"{inputs}amix=inputs={len(scenes) + 1}:normalize=0,apad[out]")
+    how = ["-filter_complex", ";".join(graph), "-map", "[out]", "-t", str(seconds), "-c:a", "pcm_s16le"]
     run(["ffmpeg", "-v", "error", "-y", *source, *how, str(target)], op="draft")
 
 
@@ -180,8 +196,13 @@ def build(target, places, pictures, beats):
         clips = [(work / f"{n:04}.mp4", shown, exact[n]) for n, shown in enumerate(pictures)]
         voices = []
         for beat in dict.fromkeys(place["beat"] for place in places):
-            length = sum(s for s, place in zip(exact, places, strict=True) if place["beat"] == beat)
-            voices.append((work / f"voice-{len(voices):04}.wav", beats[beat].get("take"), round(length, 3)))
+            length, scenes = 0.0, []
+            for s, place, shown in zip(exact, places, pictures, strict=True):
+                if place["beat"] == beat:
+                    if shown and shown.get("sound"):
+                        scenes.append((shown["file"], length, s))
+                    length += s
+            voices.append((work / f"voice-{len(voices):04}.wav", beats[beat].get("take"), round(length, 3), scenes))
         done = in_parallel(lambda job: _encode_picture(*job) or True, clips, ENCODERS)
         done += in_parallel(lambda job: _encode_voice(*job) or True, voices, ENCODERS)
         if not all(result for _job, result in done):

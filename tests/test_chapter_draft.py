@@ -162,6 +162,32 @@ class DraftTests(unittest.TestCase):
         # The filters that pick the still frames would start counting anew where it changes.
         self.assertEqual((75, {"tv,bt709"}), (len(frames), {frame.rstrip(",") for frame in frames}))
 
+    def test_a_quotation_brings_its_own_sound_at_its_early_start(self):
+        root = Path(self.project)
+        source = ["-f", "lavfi", "-i", "testsrc=size=160x90:duration=3:rate=10", "-f", "lavfi", "-i", "sine=duration=3"]
+        scene = root / "scene.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", *source, "-pix_fmt", "yuv420p", str(scene)], check=True)
+        places = [place("intro-1"), place("intro-2", start_s=2.0, graphic_lead_s=0.5)]
+        shown = [None, {"file": scene, "from_s": 0, "sound": True}]
+        exact = draft.build(root / "draft.mp4", places, shown, {"intro": {"pause_s": 0.0}})
+        self.assertEqual([1.52, 2.48], exact)
+        found = ["-af", "silencedetect=noise=-50dB:d=0.3", "-f", "null", "-"]
+        report = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-i", str(root / "draft.mp4"), *found],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stderr
+        self.assertAlmostEqual(1.52, float(report.split("silence_end: ")[1].split()[0]), delta=0.1)
+
+    def test_a_quotation_still_waiting_for_its_source_is_reported(self):
+        card = {"kind": "quote", "big": "No", "label": "", "source": ""}
+        shown = {"file": "x", "from_s": 0, "length_s": 9.0, "candidate": {"check": {}}, "sound": False}
+        quoted = place("intro-1", "document", card=card)
+        self.assertEqual([draft.NOT_AT_SOURCE], draft._of_one_place(quoted, None))
+        self.assertEqual([draft.NOT_AT_SOURCE], draft._of_one_place(quoted, shown))
+        self.assertEqual([], draft._of_one_place(quoted, {**shown, "candidate": None}))
+
     def test_a_long_chapter_is_watched_in_short_stretches_without_the_empty_ones(self):
         shown = [{"file": "x"}] * 3 + [None] + [{"file": "x"}] * 3
         film = [({"id": str(n)}, picture, n * 30.0, 30.0) for n, picture in enumerate(shown)]

@@ -2,8 +2,8 @@
 
 Neighbouring graphics of one beat become one scene. Figures, quotes and sources travel from the
 script's claims and the dossier by code, so no model retypes them. A scene that only needs one
-number or one quoted sentence is filled from a template; the rest waits for `--author`, where a
-model writes it, or for `graphics-author`. Approval stays with the person.
+number is filled from a template; the rest waits for `--author`, where a model writes it, or for
+`graphics-author`. Quoted words are not graphics, see `chapter-quotes`. Approval stays with the person.
 """
 
 import json
@@ -43,6 +43,12 @@ PURPOSE = (
 )
 
 
+def _number(place):
+    """The ready-made card of a place, or None. Quoted words are never a card."""
+    card = place.get("card") or {}
+    return card if card.get("kind") == "number" else None
+
+
 def scenes(places):
     """Groups of places that make one scene: neighbours of one beat, together at most LONGEST_SCENE_S.
 
@@ -62,7 +68,7 @@ def scenes(places):
             else:
                 groups.append([place])
         previous = place
-    return [part for g in groups for part in ([[p] for p in g] if all(p.get("card") for p in g) else [g])]
+    return [part for g in groups for part in ([[p] for p in g] if all(_number(p) for p in g) else [g])]
 
 
 def _said(beat, group):
@@ -183,11 +189,11 @@ def _assign(ledger, group, beat, context, language):
 
 
 def _fill_card(ledger, ident, place, beat):
-    """Bind a template scene for one number or one quoted sentence."""
+    """Bind a template scene for one number."""
     from .graphics_author import _bind
 
     data = ledger.data["graphics"]
-    occ, card, fps = data["occurrences"][ident], place["card"], data["profile"]["fps"]
+    occ, card = data["occurrences"][ident], place["card"]
     said = _said(beat, [place]) or [
         (word, place["seconds"] * n / len(place["line"].split())) for n, word in enumerate(place["line"].split())
     ]
@@ -197,19 +203,12 @@ def _fill_card(ledger, ident, place, beat):
     payload = {
         "title": (card["label"] or place["why"])[:140],
         "caption": (card["source"] or card["label"] or place["why"])[:140],
-        "data": {"label": card["label"], "source": card["source"][:140]},
+        "data": {"label": card["label"], "source": card["source"][:140], "big": card["big"]},
         "beats": [{"id": "said", "fact_id": "said", "label": card["big"][:100], "at_s": round(at, 2)}],
     }
-    if card["kind"] == "number":
-        payload["data"]["big"] = card["big"]
-    else:
-        words = [{"text": text, "at_frame": round(second * fps)} for text, second in spoken]
-        words[-1]["text"] = words[-1]["text"].rstrip('.,;:»"”') + "»"
-        words[0]["text"] = words[0]["text"].lstrip('«"“')
-        payload["data"]["words"] = words
     folder = ledger.root / "graphics-data" / "cards" / f"{ident}-{uuid.uuid4().hex[:8]}"
     folder.mkdir(parents=True)
-    shutil.copyfile(CARDS / f"{card['kind']}.jsx", folder / "AuthorScene.jsx")
+    shutil.copyfile(CARDS / "number.jsx", folder / "AuthorScene.jsx")
     (folder / "content.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     occ.setdefault("work", {}).setdefault("checkpoints", [])
     occ["work"].setdefault("repairs", [])
@@ -218,7 +217,7 @@ def _fill_card(ledger, ident, place, beat):
 
 
 def _find(big, said):
-    """The spoken words that carry the number or quote; the whole line when they are written differently."""
+    """The spoken words that carry the number; the whole line when they are written differently."""
     from .visuals_export import _tokens
 
     wanted = _tokens(big)
@@ -307,7 +306,7 @@ def _prepare(project, args):
                 record_warning("BEAT_MISSING", f"{group[0]['id']}: its beat is no longer in BRIEF.md.")
                 continue
             ident, changed = _assign(ledger, group, beat, context[beat["chapter"]], language)
-            card = group[0].get("card") if len(group) == 1 else None
+            card = _number(group[0]) if len(group) == 1 else None
             # What a stopped run left out is added now, so look at the scene and not only at the change.
             occ = ledger.data["graphics"]["occurrences"][ident]
             if changed or "facts" not in occ:
