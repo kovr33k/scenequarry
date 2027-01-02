@@ -8,6 +8,7 @@ was found stays in `chapter/quotes.json`, where a person or an agent can correct
 """
 
 import json
+import re
 import tempfile
 from argparse import Namespace
 from pathlib import Path
@@ -29,6 +30,7 @@ from .quote_scenes import (
     captions_height,
     document_scene,
     measured,
+    own_backdrop,
     own_recording,
     phrase_at,
     recording_of,
@@ -80,6 +82,16 @@ def _words(beat):
     return [(word, n * step, (n + 1) * step) for n, word in enumerate(words)]
 
 
+def in_marks(texts):
+    """The words in one pair of quotation marks: the narrator may say a part of them in a sentence of his own."""
+    if "«" in texts[0] and "»" in texts[-1]:
+        return texts
+    texts = [re.sub("[«»]", "", text) for text in texts]
+    texts[0] = "«" + texts[0]
+    texts[-1] = re.sub(r"[.,;:]*$", lambda stop: "»" + stop[0], texts[-1], count=1)
+    return texts
+
+
 def timing(beat, places, place, pause=0.0):
     """Seconds of a quotation from the beat start: its scene, the pause before it and every word that is read."""
     words, wanted = _words(beat), _tokens(place["card"]["big"])
@@ -106,13 +118,14 @@ def timing(beat, places, place, pause=0.0):
     floor = 0.0
     if before:
         floor = min(silence, place["start_s"] if quoted(before) else before["start_s"] + SHORTEST_PLACE_S)
-    lead = LEAD_S["speech" if spoken_at_source(place) else "document"]
+    lead, read = LEAD_S["speech" if spoken_at_source(place) else "document"], words[first : last + 1]
+    shown = in_marks([text for text, _a, _b in read])
     start = max(0.0, min(place["start_s"], max(words[first][1] - lead, floor)))
     return {
         "start": round(start, 3),
         "end": round(max(end, words[last][2]), 3),
         "silence": round(silence, 3),
-        "words": [(text, round(a, 3), round(b, 3)) for text, a, b in words[first : last + 1]],
+        "words": [(text, round(a, 3), round(b, 3)) for text, (_said, a, b) in zip(shown, read, strict=True)],
     }
 
 
@@ -123,12 +136,14 @@ def _candidate(ledger, place):
 
 
 def backdrop(ledger, places, place, record):
-    """The clip behind a page: the one its record names, else the nearest of its author, else of the same lines.
+    """The clip behind a page: the one its record names or brings, else the nearest of its author, else of the same lines.
 
     Beside the page a person is enlarged, and captions of others go out of the picture, so such a clip is taken where
     the same lines have nothing clean. An institution, or an author whom nobody filmed, stands before what its lines
     show."""
     named = record.get("backdrop")
+    if isinstance(named, dict):
+        return own_backdrop(named)
     if named is not None:
         return next((c for c in ledger.data["items"] if c["id"] == named and _clip_source(ledger.root, c)), None)
     name = record["labels"]["name"].split()

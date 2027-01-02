@@ -59,6 +59,15 @@ function settle() {
   }
 }
 
+// Runs inside the page. A layout of fixed width does not fit the narrow window: it gives way, as on a phone.
+function narrow() {
+  const width = innerWidth;
+  if (document.documentElement.scrollWidth <= width * 1.1) return;
+  const wide = [...document.querySelectorAll("body, body *")].filter((e) => e.getBoundingClientRect().width > width - 20);
+  const look = {width: "auto", "min-width": "0", "max-width": "100%", float: "none", "margin-left": "0", "margin-right": "0"};
+  for (const element of wide) for (const [name, value] of Object.entries(look)) element.style.setProperty(name, value, "important");
+}
+
 // Runs inside the page: every visible block of text with its words, its type and the paper under it.
 function read(textSelector, shapeSelectors) {
   const root = textSelector ? document.querySelector(textSelector) : document.body;
@@ -146,6 +155,7 @@ async function capture() {
     return result.value;
   };
   await run(`(${settle})()`);
+  await run(`(${narrow})()`);
   const found = await run(`(${read})(${JSON.stringify(job.text || null)}, ${JSON.stringify(job.shapes || [])})`);
   for (const [index, clip] of (job.clips || []).entries()) {
     const {data} = await page("Page.captureScreenshot", {format: "png", captureBeyondViewport: true, clip: {x: clip.x, y: clip.y, width: clip.w, height: clip.h, scale: 1}});

@@ -7,6 +7,8 @@ translates and quiet under the translator; the voice-over itself is never touche
 """
 
 import re
+import tempfile
+from array import array
 from itertools import pairwise
 from pathlib import Path
 
@@ -23,6 +25,8 @@ QUIET, UNDER, BETWEEN = 0.05, 0.17, 0.55
 # Loudness in LUFS: of a finished voice-over, and how much quieter than the translator the person is.
 FINISHED, BESIDE = -16.0, 2.0
 VOICE_RATE = 48000
+# Samples for a millisecond of a voice that is only drawn.
+MOMENT = 8
 SILENT = -60.0
 # Two frames that differ more than this belong to two shots; what ends sooner is a flash and no shot.
 CUT, SHORTEST_SHOT_S = 0.25, 0.2
@@ -131,6 +135,22 @@ def _order(source, times, seconds):
     return pieces, times["heard"] - lead
 
 
+def _seen(pieces, instead):
+    """The pieces of the picture. `instead` are (from, to, second shown instead): somebody else is on the screen there."""
+    out = []
+    for first, last, speed in pieces:
+        begin = first
+        for start, end, other in sorted(instead or []):
+            a, b = max(begin, start), min(last, end)
+            if a >= b:
+                continue
+            out += [(begin, a, speed)] if a > begin else []
+            out.append((other + a - start, other + b - start, speed))
+            begin = b
+        out += [(begin, last, speed)] if last > begin else []
+    return out
+
+
 def played_second(at, pieces, late):
     """Which second of the recording is seen at a second of its scene."""
     left = max(0.0, at - late)
@@ -157,37 +177,47 @@ def shots(path, start, end):
 def shots_of_scene(source, times, seconds, video):
     """[(second of the scene, second of the recording in it)] for every shot of the picture cut by `cut_recording`."""
     pieces, late = _order(source, times, seconds)
-    return [(a, played_second((a + b) / 2, pieces, late)) for a, b in shots(video, 0.0, seconds)]
+    seen = _seen(pieces, source.get("instead"))
+    return [(a, played_second((a + b) / 2, seen, late)) for a, b in shots(video, 0.0, seconds)]
+
+
+def _joined(pieces):
+    return "".join(f"[p{n}]" for n in range(len(pieces))) + f"concat=n={len(pieces)}"
 
 
 def cut_recording(source, times, seconds, files):
     """Write the picture and the voice of a quotation for a scene of `seconds`.
 
     `source` is {path, first_s, last_s}, where the person starts and stops in the file, and own_to_s where another voice
-    begins, such as an interpreter: from there the recording is silent. `times` holds the scene seconds of the
-    first and last translated word and of the person's first word, and the translator's loudness. The picture holds its
-    first or last frame where the file ends too early; without a file for it only the voice is written.
+    begins, such as an interpreter: from there the recording is silent; `window` (left, top and width as shares) is the
+    part of the picture that is kept, and `instead` replaces seconds in which somebody else is seen. `times` holds the
+    scene seconds of the first and last translated word and of the person's first word, and the translator's loudness.
+    The picture holds its first or last frame where the file ends too early; without a file for it only the voice is
+    written.
     """
     path, video, voice = source["path"], *files
+    left, top, wide = source.get("window") or (0, 0, 1)
+    kept = f"crop=iw*{wide}:ih*{wide}:iw*{left}:ih*{top}," if wide < 1 else ""
     pieces, late = _order(source, times, seconds)
-    picture, sound = [], []
+    seen = _seen(pieces, source.get("instead"))
+    picture = [
+        f"[0:v]trim={a:.3f}:{b:.3f},setpts=(PTS-STARTPTS)/{speed},fps=60,tpad=stop_mode=clone:stop_duration=0.1,"
+        f"trim=0:{(b - a) / speed:.4f},setpts=PTS-STARTPTS[p{n}]"
+        for n, (a, b, speed) in enumerate(seen)
+    ]
+    picture.append(
+        f"{_joined(seen)}:v=1:a=0,tpad=start_mode=clone:start_duration={late:.3f}:stop_mode=clone:stop_duration={seconds},"
+        f"trim=0:{seconds + 0.2:.3f},{kept}scale='min(1920,iw)':-2,setsar=1[out]"
+    )
+    sound = []
     for n, (a, b, speed) in enumerate(pieces):
         lasts = (b - a) / speed
-        picture.append(
-            f"[0:v]trim={a:.3f}:{b:.3f},setpts=(PTS-STARTPTS)/{speed},fps=60,tpad=stop_mode=clone:stop_duration=0.1,"
-            f"trim=0:{lasts:.4f},setpts=PTS-STARTPTS[p{n}]"
-        )
         sound.append(
             f"[0:a]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS,atempo={speed},apad=pad_dur=0.1,atrim=0:{lasts:.4f},"
             f"afade=t=in:d=0.008,afade=t=out:st={max(0, lasts - 0.008):.4f}:d=0.008[p{n}]"
         )
-    joined = "".join(f"[p{n}]" for n in range(len(pieces))) + f"concat=n={len(pieces)}"
-    picture.append(
-        f"{joined}:v=1:a=0,tpad=start_mode=clone:start_duration={late:.3f}:stop_mode=clone:stop_duration={seconds},"
-        f"trim=0:{seconds + 0.2:.3f},scale='min(1920,iw)':-2,setsar=1[out]"
-    )
     sound.append(
-        f"{joined}:v=0:a=1,loudnorm=I={times['level'] - BESIDE}:TP=-2:LRA=11,aresample={VOICE_RATE},"
+        f"{_joined(pieces)}:v=0:a=1,loudnorm=I={times['level'] - BESIDE}:TP=-2:LRA=11,aresample={VOICE_RATE},"
         # loudnorm gives out its first three seconds as one frame, and it and adelay leave uneven times behind; the
         # length is cut by those times and the volume is set once a frame.
         f"adelay={int(late * 1000)}:all=1,asetnsamples=n={VOICE_RATE // 100},asetpts=N/SR/TB,"
@@ -212,6 +242,38 @@ def cut_backdrop(path, start, length, seconds, target):
         ["ffmpeg", "-v", "error", "-y", *where, "-vf", look, *how, "-pix_fmt", "yuv420p", str(target)],
         op="quote-backdrop",
     )
+
+
+def cut_picture(path, at, seconds, target, *, still):
+    """What the assembler shows from a second of a file on, on the whole screen: it goes on, or stands still at once.
+
+    A file that ends too early holds its last frame."""
+    at = max(0.0, min(at, (probe(path)["duration_s"] or 0.0) - 0.15))
+    first = "trim=end_frame=1," if still else ""
+    look = (
+        f"{first}setpts=PTS-STARTPTS,fps=60,tpad=stop_mode=clone:stop_duration={seconds + 0.2:.3f},"
+        "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:-1:-1,setsar=1"
+    )
+    how = ["-an", "-t", f"{seconds + 0.2:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16"]
+    where = ["-ss", f"{at:.3f}", "-i", str(path)]
+    run(
+        ["ffmpeg", "-v", "error", "-y", *where, "-vf", look, *how, "-pix_fmt", "yuv420p", str(target)],
+        op="opening-picture",
+    )
+
+
+def loud_moments(path, start, end):
+    """The loudness of every millisecond between two seconds of a recording, from 0 to 1 of its loudest one."""
+    lasts, missing = end - max(0.0, start), max(0.0, -start)
+    with tempfile.TemporaryDirectory(prefix="gb-loud-") as folder:
+        raw = Path(folder) / "voice.raw"
+        where = ["-ss", f"{max(0.0, start):.3f}", "-t", f"{lasts:.3f}", "-i", str(path)]
+        how = ["-vn", "-ac", "1", "-ar", str(MOMENT * 1000), "-f", "s16le", str(raw)]
+        run(["ffmpeg", "-v", "error", "-y", *where, *how], op="opening-voice")
+        sound = array("h", raw.read_bytes())
+    peaks = [max(map(abs, sound[i : i + MOMENT])) for i in range(0, len(sound), MOMENT)]
+    loudest = max(peaks, default=0) or 1
+    return [0.0] * round(missing * 1000) + [round(peak / loudest, 2) for peak in peaks]
 
 
 def three_frames(path, start, end, target):

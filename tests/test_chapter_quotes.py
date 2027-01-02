@@ -18,7 +18,7 @@ from _media import skip_unless_ffmpeg
 from _paths import ROOT
 
 from getbrolls import chapter_quotes as quotes
-from getbrolls import graphics_author, page_capture, quote_media, quote_scenes, quote_texts
+from getbrolls import graphics_author, page_capture, quote_media, quote_scenes, quote_texts, visuals_export
 from getbrolls.chapter_plan import plan, screen_times
 from getbrolls.chapter_wanted import wanted
 from getbrolls.http import ProviderError
@@ -76,7 +76,7 @@ class TimingTests(unittest.TestCase):
         second = place("speech-2", "document", line=QUOTED, start_s=6.5, seconds=4.0, card=CARD)
         times = quotes.timing(self.beat(text), [first, second], second, pause=0.7)
         self.assertEqual((3.9, 11.2), (times["start"], times["end"]))
-        self.assertEqual((6.4, "No", "mismo"), (times["silence"], times["words"][0][0], times["words"][-1][0]))
+        self.assertEqual((6.4, "«No", "mismo»"), (times["silence"], times["words"][0][0], times["words"][-1][0]))
         # The picture before keeps its shortest length, and a quotation before keeps all of its time.
         late = {**first, "start_s": 4.5}
         self.assertEqual(6.0, quotes.timing(self.beat(text), [late, second], second)["start"])
@@ -150,6 +150,16 @@ class TextTests(unittest.TestCase):
         self.assertEqual({"t": "No", "a": 0.88, "b": 1.38}, words[0])
         self.assertEqual({"t": "mismo»", "a": 7.88, "b": 8.38, "key": 1, "main": True}, words[-1])
         self.assertEqual([(2, False)], [(word["key"], word["main"]) for word in words if word["t"] == "ninguna"])
+
+    def test_the_whole_sheet_stands_in_one_pair_of_marks(self):
+        cases = {
+            "Otros los tienen, «pero yo no. Eso no lo acepto».": "«Otros los tienen, pero yo no. Eso no lo acepto».",
+            "Nadie lo consideraba una amenaza.": "«Nadie lo consideraba una amenaza».",
+            "«¿Y si lo hacemos?": "«¿Y si lo hacemos?»",
+            "«Lo llamó “un error”, y ya»,": "«Lo llamó “un error”, y ya»,",
+        }
+        for said, shown in cases.items():
+            self.assertEqual(shown, " ".join(quotes.in_marks(said.split())))
 
     def test_a_face_and_foreign_captions_are_read_in_shares_of_the_picture(self):
         rows = [
@@ -303,6 +313,15 @@ class PageTests(unittest.TestCase):
             self.assertEqual("un-1", behind("Ana Cartel", there, near))
             self.assertIsNone(behind("Consejo de Seguridad de la ONU", there, near))
 
+    def test_the_footage_behind_a_page_can_come_from_elsewhere(self):
+        with tempfile.TemporaryDirectory() as temp:
+            file = Path(temp) / "own.mp4"
+            file.write_bytes(b"film")
+            own = {"file": str(file), "from_s": 2, "to_s": 7.5, "url": "https://example.org/film"}
+            clip = quotes.backdrop(SimpleNamespace(data={"items": []}), [], {}, {"backdrop": own}) or {}
+            self.assertEqual((file, 2.0, 5500, False), visuals_export._clip_source(Path(temp), clip))
+        self.assertEqual(("https://example.org/film", "unknown"), (clip["id"], clip["rights"]["status"]))
+
     def test_a_refusal_is_not_worked_around(self):
         def answer(command, **_options):
             job = json.loads(Path(command[2]).read_text(encoding="utf-8"))
@@ -325,6 +344,37 @@ class RecordingTests(unittest.TestCase):
         self.assertEqual([1.125, 3.0, 1.125], [speed for _a, _b, speed in pieces])
         self.assertAlmostEqual(11.0, sum((b - a) / speed for a, b, speed in pieces), delta=0.02)
         self.assertEqual({1.2}, {speed for _a, _b, speed in quote_media.tempo(0.0, 30.0, [], 10.0)})
+
+    def test_the_person_is_seen_while_the_recording_shows_somebody_else(self):
+        played = [(7.0, 8.0, 1.0), (8.0, 12.0, 1.25), (20.0, 24.0, 1.0)]
+        self.assertEqual(played, quote_media._seen(played, None))
+        seen = quote_media._seen(played, [[22.0, 30.0, 1.0], [7.5, 9.0, 5.0]])
+        self.assertEqual(
+            [(7.0, 7.5, 1.0), (5.0, 5.5, 1.0), (5.5, 6.5, 1.25), (9.0, 12.0, 1.25), (20.0, 22.0, 1.0), (1.0, 3.0, 1.0)],
+            seen,
+        )
+        # The picture stays as long as the voice, and the face is looked up where the picture comes from.
+        for pieces in (played, seen):
+            self.assertAlmostEqual(8.2, sum((b - a) / speed for a, b, speed in pieces))
+        self.assertAlmostEqual(5.75, quote_media.played_second(1.2, seen, 0.0))
+
+    @skip_unless_ffmpeg
+    def test_a_part_of_the_picture_is_kept_when_labels_stand_at_its_sides(self):
+        window = [0.25, 0.1, 0.5]
+        with tempfile.TemporaryDirectory() as temp:
+            source, video, voice = (Path(temp) / name for name in ("source.mp4", "cut.mp4", "cut.wav"))
+            inputs = ["-f", "lavfi", "-i", "testsrc=s=160x96:r=25:d=5", "-f", "lavfi", "-i", "sine=d=5"]
+            subprocess.run(["ffmpeg", "-v", "error", *inputs, "-pix_fmt", "yuv420p", str(source)], check=True)
+            times = {"heard": 0.2, "first": 0.5, "last": 2.5, "level": quote_media.FINISHED}
+            span = {"path": source, "first_s": 1.0, "last_s": 3.0, "window": window}
+            quote_media.cut_recording(span, times, 3.0, (video, voice))
+            kept = quote_media.probe(video)
+        self.assertEqual((80, 48), (kept["width"], kept["height"]))
+        # The face was measured in the whole picture.
+        faces = quote_scenes._faces({"at": [0.5, 0.35, 0.3]}, {"window": window}, None, None)
+        self.assertEqual([{"from": 0, "at": [0.5, 0.5, 0.6]}], faces)
+        nobody = quote_scenes._faces({"at": None}, {"window": window}, None, None)
+        self.assertEqual([{"from": 0, "at": quote_scenes.NO_FACE}], nobody)
 
     def test_the_person_is_loud_until_the_translator_speaks(self):
         points = dict(quote_media.loudness({"heard": 1.0, "first": 2.0, "last": 6.0}, 8.0))
