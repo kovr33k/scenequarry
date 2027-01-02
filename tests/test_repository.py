@@ -249,8 +249,9 @@ class RepositoryDocumentationTests(unittest.TestCase):
     def test_public_source_has_no_legacy_product_identity(self):
         legacy = "auto" + "edit"
         problems = []
+        others = {".git", "node_modules", "__pycache__"}  # history, installed packages and caches are not the source
         for path in ROOT.rglob("*"):
-            if not path.is_file() or "__pycache__" in path.parts or path.suffix in {".pyc", ".png"}:
+            if not path.is_file() or others & set(path.parts) or path.suffix in {".pyc", ".png"}:
                 continue
             if legacy in path.name.lower() or legacy in path.read_text(encoding="utf-8", errors="ignore").lower():
                 problems.append(str(path.relative_to(ROOT)))
