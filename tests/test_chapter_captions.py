@@ -232,6 +232,14 @@ class CommandTests(unittest.TestCase):
     def scene(self, name):
         return Ledger(self.project, recover=False).data["graphics"]["occurrences"][f"caption-{name}"]
 
+    def test_a_caption_gives_way_to_the_scenes_beside_it(self):
+        scene = {"beat": "intro", "kind": "graphic"}
+        rows = [{**scene, "start_s": 0.0, "duration_s": 2.516}, {**scene, "start_s": 4.99, "duration_s": 2.0}]
+        beat, begins, seconds = captions._spot(shown("intro-2", 2.5, 2.5), rows)
+        self.assertEqual(("intro", 2.516, 2.474), (beat, begins, round(seconds, 3)))
+        elsewhere = [{**row, "beat": "later"} for row in rows]
+        self.assertEqual(("intro", 2.5, 2.5), captions._spot(shown("intro-2", 2.5, 2.5), elsewhere))
+
     def test_finished_scenes_take_the_places_of_their_clips(self):
         result, rows, _asked = self.run_command()
         self.assertEqual(

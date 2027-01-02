@@ -364,6 +364,20 @@ def _scenes(ledger, chapters, records, fps):
 # ---------- The command ----------
 
 
+def _spot(row, rows):
+    """The beat, the second and the length of the scene that takes the place of a clip.
+
+    A clip lies under the scenes beside it, which may cover a part of a frame of it; two scenes may not overlap."""
+    begins, ends = row["start_s"], row["start_s"] + row["duration_s"]
+    for other in rows:
+        if other["beat"] == row["beat"] and other["kind"] == "graphic":
+            if other["start_s"] < row["start_s"]:
+                begins = max(begins, other["start_s"] + other["duration_s"])
+            else:
+                ends = min(ends, other["start_s"])
+    return row["beat"], begins, ends - begins
+
+
 def captions_command(args):
     """Put captions on the clips of visuals.json that need one."""
     from .graphics import default_profile
@@ -410,8 +424,7 @@ def captions_command(args):
         ident, row = scene.place["id"], picture["row"]
         if ident not in failed:
             at = next(n for n, r in enumerate(visuals) if (r["id"], r["start_s"]) == (row["id"], row["start_s"]))
-            spot = (row["beat"], row["start_s"], row["duration_s"])
-            visuals[at] = finished_row(ledger, ident, spot, path.parent)
+            visuals[at] = finished_row(ledger, ident, _spot(visuals[at], visuals), path.parent)
     data = {**exported, "visuals": visuals}
     atomic_write(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     with project_lock(project, timeout=command_lock_wait()):
