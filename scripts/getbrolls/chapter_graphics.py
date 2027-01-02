@@ -2,8 +2,9 @@
 
 Neighbouring graphics of one beat become one scene. Figures, quotes and sources travel from the
 script's claims and the dossier by code, so no model retypes them. A scene that only needs one
-number is filled from a template; the rest waits for `--author`, where a model writes it, or for
-`graphics-author`. Quoted words are not graphics, see `chapter-quotes`. Approval stays with the person.
+number is filled from a template, unless the style pack wants every number designed; the rest waits for
+`--author`, where a model writes it, or for `graphics-author`. Quoted words are not graphics, see
+`chapter-quotes`. Approval stays with the person.
 """
 
 import json
@@ -15,7 +16,7 @@ from argparse import Namespace
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-from . import graphics
+from . import graphics, scene_footage
 from .chapter_plan import PLAN, plan
 from .chapter_script import chapter_beats, dossier_conclusions, publishers
 from .codex_agent import in_parallel
@@ -49,10 +50,10 @@ def _number(place):
     return card if card.get("kind") == "number" else None
 
 
-def scenes(places):
+def scenes(places, cards=True):
     """Groups of places that make one scene: neighbours of one beat, together at most LONGEST_SCENE_S.
 
-    Neighbours that are all ready-made cards stay apart, because then none of them needs an author.
+    Neighbours that are all ready-made `cards` stay apart, because then none of them needs an author.
     """
     groups, previous = [], None
     for place in places:
@@ -68,7 +69,7 @@ def scenes(places):
             else:
                 groups.append([place])
         previous = place
-    return [part for g in groups for part in ([[p] for p in g] if all(_number(p) for p in g) else [g])]
+    return [part for g in groups for part in ([[p] for p in g] if cards and all(_number(p) for p in g) else [g])]
 
 
 def _said(beat, group):
@@ -167,6 +168,9 @@ def _assign(ledger, group, beat, context, language):
     # Seconds of anchors are on the same narration clock as the scene itself.
     marks = [f"{start + second:.2f}: {text}" for second, text in pieces] if voiced else [p["line"] for p in group]
     why = " ".join(place["why"].rstrip(".") + "." for place in group)
+    numbers = [f"{card['big']} ({card['label']}; {card['source']})" for p in group if (card := _number(p))]
+    if numbers:
+        why += " The number to remember: " + "; ".join(numbers) + "."
     graphics.assign_command(
         ledger,
         Namespace(
@@ -245,6 +249,7 @@ def _author(project, ident, model, repair):
     """
     from .graphics_author import author_command, written_ahead
 
+    clips = scene_footage.offered(Ledger(project, recover=False), plan(project)["places"], ident)
     args = Namespace(
         occurrence=ident,
         request=None,
@@ -253,6 +258,7 @@ def _author(project, ident, model, repair):
         timeout=540,
         repair=repair,
         material_use=json.dumps(OWN_CODE),
+        clips=clips,
     )
     with nullcontext() if repair else written_ahead(project, args), _scene_lock(project):
         ledger = Ledger(project)
@@ -281,8 +287,22 @@ def make_scene(project, ident, models):
     return None
 
 
+def look(ledger):
+    """The manifest of the style in use. A project with footage has to name its editing frame rate before any scene."""
+    revisions = (ledger.data.get("graphics") or {}).get("style_revisions")
+    if ledger.data["items"] and not revisions:
+        raise ValueError(
+            "This project has no look and editing frame rate for graphics yet. Set them once: "
+            "graphics-style --confirm-fps FPS, with --pack FOLDER for your own style."
+        )
+    return (revisions or [{}])[-1].get("manifest") or {}
+
+
 def _prepare(project, args):
-    """Assign every scene of the asked chapters and fill the simple ones; returns their ids by kind."""
+    """Assign every scene of the asked chapters and fill the simple ones.
+
+    Returns their ids by kind: ready-made cards, scenes that need an author, and written scenes whose clips have been
+    fetched since."""
     from .brief import load_brief
 
     beats = {beat["id"]: beat for beat in chapter_beats(project)}
@@ -294,19 +314,15 @@ def _prepare(project, args):
     cards, custom = [], []
     with project_lock(project, timeout=command_lock_wait()):
         ledger, data = Ledger(project), plan(project)
-        if ledger.data["items"] and not (ledger.data.get("graphics") or {}).get("style_revisions"):
-            raise ValueError(
-                "This project has no look and editing frame rate for graphics yet. Set them once: "
-                "graphics-style --confirm-fps FPS, with --pack FOLDER for your own style."
-            )
+        ready_made = look(ledger).get("numbers") != "scene"
         wanted = [p for p in data["places"] if not args.chapter or p["chapter"] in args.chapter]
-        for group in scenes(wanted):
+        for group in scenes(wanted, ready_made):
             beat = beats.get(group[0]["beat"])
             if beat is None:
                 record_warning("BEAT_MISSING", f"{group[0]['id']}: its beat is no longer in BRIEF.md.")
                 continue
             ident, changed = _assign(ledger, group, beat, context[beat["chapter"]], language)
-            card = _number(group[0]) if len(group) == 1 else None
+            card = _number(group[0]) if ready_made and len(group) == 1 else None
             # What a stopped run left out is added now, so look at the scene and not only at the change.
             occ = ledger.data["graphics"]["occurrences"][ident]
             if changed or "facts" not in occ:
@@ -323,8 +339,9 @@ def _prepare(project, args):
                 place.update(graphic=ident, graphic_from_s=round(offset, 2))
                 offset += place["seconds"]
             (cards if card else custom).append(ident)
+        renewed = [ident for ident in custom if scene_footage.renewed(ledger, ident)]
         atomic_write(ledger.root / "chapter" / PLAN, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-    return cards, custom
+    return cards, custom, renewed
 
 
 def _waiting(project, idents):
@@ -344,11 +361,11 @@ def graphics_command(args):
     from .rendering import render
 
     project = args.project
-    cards, custom = _prepare(project, args)
+    cards, custom, renewed = _prepare(project, args)
     if not cards and not custom:
         raise ValueError("The plan has no graphics for this: run chapter-plan first.")
     drawn, authored, failed = [], {}, []
-    for ident in _waiting(project, cards):
+    for ident in _waiting(project, [*cards, *renewed]):
         try:
             with _scene_lock(project):
                 graphics.render_command(Ledger(project), Namespace(occurrence=ident, repair=False))
@@ -356,7 +373,8 @@ def graphics_command(args):
         except (ValueError, RuntimeError, OSError) as exc:
             record_warning("SCENE_FAILED", f"{ident}: {exc}")
             failed.append(ident)
-    models, chosen = [args.model, args.fallback], _waiting(project, custom)[: args.author]
+    unwritten = [ident for ident in custom if ident not in renewed]
+    models, chosen = [args.model, args.fallback], _waiting(project, unwritten)[: args.author]
     for ident, model in in_parallel(lambda ident: make_scene(project, ident, models), chosen, args.workers):
         if model:
             authored[ident] = model
@@ -366,8 +384,8 @@ def graphics_command(args):
     with project_lock(project, timeout=command_lock_wait()):
         page = render(Ledger(project))
     line = (
-        f"{len(cards) + len(custom)} scene(s): {len(cards)} from templates ({len(drawn)} rendered now), "
-        f"{len(custom)} need an author ({len(authored)} made now, {len(waiting)} waiting), {len(failed)} failed."
+        f"{len(cards) + len(custom)} scene(s): {len(cards)} from templates, {len(custom)} need an author "
+        f"({len(authored)} made now, {len(waiting)} waiting); {len(drawn)} rendered without one, {len(failed)} failed."
     )
     return {
         "summary": {"line": line, "next": "Run again with --author N to have a model write N of the waiting scenes."},

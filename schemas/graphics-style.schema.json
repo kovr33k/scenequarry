@@ -122,6 +122,41 @@
       },
       "maxProperties": 64
     },
+    "samples": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,47}$",
+        "maxLength": 180
+      },
+      "maxProperties": 32,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "use",
+          "file"
+        ],
+        "properties": {
+          "use": {
+            "type": "string",
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "maxLength": 400
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^\\w[\\w./-]*$",
+            "maxLength": 180
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "numbers": {
+      "enum": [
+        "card",
+        "scene"
+      ]
+    },
     "terms": {
       "type": "object",
       "propertyNames": {

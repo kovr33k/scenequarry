@@ -15,6 +15,7 @@ TYPES = {
     "font": (".woff", ".woff2", ".ttf", ".otf"),
     "license": (".txt", ".md"),
     "logo": (".png", ".jpg", ".jpeg", ".webp", ".svg"),
+    "sample": (".jsx",),
 }
 LIMIT = 16 * 1024 * 1024
 
@@ -80,6 +81,8 @@ def _files(manifest):
         yield "rule", ref
     for ref in manifest["logos"].values():
         yield "logo", ref
+    for sample in manifest.get("samples", {}).values():
+        yield "sample", sample["file"]
 
 
 def _layout(manifest):

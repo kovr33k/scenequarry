@@ -67,6 +67,29 @@ class PackTests(unittest.TestCase):
                 with self.subTest(changes=changes), self.assertRaises(ValueError):
                     graphics_style._layout({**m, **changes})
 
+    def test_samples_and_numbers_are_part_of_the_pack_but_not_of_a_rendered_scene(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "pack"
+            m = pack_fixture(folder)
+            m |= {"samples": {"term": {"use": "A date on a scale", "file": "samples/term.jsx"}}, "numbers": "scene"}
+            (folder / "style.json").write_text(json.dumps(m))
+            with self.assertRaisesRegex(ValueError, "term.jsx"):
+                graphics_style.snapshot(root, folder)
+            (folder / "samples").mkdir()
+            (folder / "samples" / "term.jsx").write_text("private synthetic sample")
+            style = graphics_style.snapshot(root, folder)
+            self.assertIn(("sample", "samples/term.jsx"), {(f["role"], f["ref"]) for f in style["files"]})
+            self.assertFalse({"samples", "numbers"} & set(graphics_style.props(style)))
+            for changes in (
+                {"numbers": "always"},
+                {"samples": {"term": {"file": "samples/term.jsx"}}},
+                {"samples": {"term": {"use": "A date", "file": "layout.md"}}},
+                {"samples": {"term": {"use": "A date", "file": "../term.jsx"}}},
+            ):
+                with self.subTest(changes=changes), self.assertRaises(ValueError):
+                    graphics_style._layout({**m, **changes})
+
     def test_non_latin_names_and_svg_logo_are_accepted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
