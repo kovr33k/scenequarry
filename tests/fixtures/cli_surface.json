@@ -652,6 +652,96 @@
         }
       ]
     },
+    "chapter-openings": {
+      "help": "Put an opening between the chapters of visuals.json: a film or a map that leads to the next one",
+      "options": [
+        {
+          "action": "_HelpAction",
+          "choices": null,
+          "default": "==SUPPRESS==",
+          "dest": "help",
+          "help": "show this help message and exit",
+          "nargs": 0,
+          "option_strings": [
+            "--help",
+            "-h"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "project",
+          "help": "Project folder that holds brolls/, outside the skill installation",
+          "nargs": null,
+          "option_strings": [
+            "--project"
+          ],
+          "required": true
+        },
+        {
+          "action": "_StoreTrueAction",
+          "choices": null,
+          "default": false,
+          "dest": "confirm_format_change",
+          "help": "==SUPPRESS==",
+          "nargs": 0,
+          "option_strings": [
+            "--confirm-format-change"
+          ],
+          "required": false
+        },
+        {
+          "action": "_AppendAction",
+          "choices": null,
+          "default": null,
+          "dest": "chapter",
+          "help": "Chapter id from BRIEF.md; repeat for several. Default: every chapter",
+          "nargs": null,
+          "option_strings": [
+            "--chapter"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "voice",
+          "help": "voice.json (default: <episode>/voice/voice.json next to the imported beat file)",
+          "nargs": null,
+          "option_strings": [
+            "--voice"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "visuals",
+          "help": "The file of visuals-export (default: visuals.json in the episode folder)",
+          "nargs": null,
+          "option_strings": [
+            "--visuals"
+          ],
+          "required": false
+        },
+        {
+          "action": "_StoreAction",
+          "choices": null,
+          "default": null,
+          "dest": "file",
+          "help": "Corrections: another picture, a map, a longer silence; kept for later calls",
+          "nargs": null,
+          "option_strings": [
+            "--file"
+          ],
+          "required": false
+        }
+      ]
+    },
     "chapter-plan": {
       "help": "Choose the found footage for every wanted picture, and search again for the missing ones",
       "options": [
