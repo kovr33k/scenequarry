@@ -11,12 +11,14 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import _isolation  # noqa: F401
 from _cli import run_cli
 from _media import skip_unless_ffmpeg
 from _paths import ROOT
 
+from getbrolls import graphics_audio
 from getbrolls.graphics_audio import (
     SFX_ROUTES,
     audio_readiness,
@@ -214,6 +216,21 @@ class ValidateAudioTests(unittest.TestCase):
             self.assertIsNone(frozen["vo_preview"])
             self.assertEqual([], frozen["assets"])
             self.assertFalse((version_dir / "public" / "audio").exists())
+
+
+class ProbeTests(unittest.TestCase):
+    @skip_unless_ffmpeg
+    def test_an_unchanged_sound_is_decoded_once_and_a_changed_one_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sound, limits = _wav(Path(tmp) / "hit.wav", TONE_A, 0.5), {"max_bytes": 1024 * 1024, "max_duration_s": 30}
+            with patch.object(graphics_audio, "media_run", wraps=graphics_audio.media_run) as run:
+                first = graphics_audio._probe_audio(sound, **limits)
+                calls = run.call_count
+                self.assertEqual(first, graphics_audio._probe_audio(sound, **limits))
+                self.assertEqual(calls, run.call_count)
+                _wav(sound, TONE_A, 1)
+                self.assertAlmostEqual(1, graphics_audio._probe_audio(sound, **limits)["duration_s"], places=1)
+                self.assertGreater(run.call_count, calls)
 
 
 class NormalizeAudioTests(unittest.TestCase):
@@ -584,6 +601,9 @@ class NormalizeAudioTests(unittest.TestCase):
             sound["terms_url"] = SFX_ROUTES["whoosh"]["terms_url"]
             sound["conditions"] = "Changed registry terms after import."
             sound["rendered_use"] = "restricted"
+            # A caller that has the manifest open gets an answer about what it holds, not about the file.
+            self.assertFalse(audio_readiness(root, record, ledger.data)["ready"])
+            self.assertTrue(audio_readiness(root, record)["ready"])
             ledger.save("graphics-sound-import")
             ready = audio_readiness(root, record)
             self.assertFalse(ready["ready"])

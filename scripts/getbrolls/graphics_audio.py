@@ -15,6 +15,7 @@ import re
 import shutil
 import stat
 import urllib.parse
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -330,13 +331,22 @@ def _owned_name(effect_id, ref):
 def _probe_audio(path, *, max_bytes, max_duration_s):
     path = Path(path)
     try:
-        size = path.stat().st_size
+        state = path.stat()
     except OSError as exc:
         raise ValueError("Graphics audio file could not be read: " + path.name) from exc
+    size = state.st_size
     if size <= 0:
         raise ValueError("Graphics audio file is empty: " + path.name)
     if size > max_bytes:
         raise ValueError("Graphics audio file exceeds the bounded size of " + str(max_bytes) + " bytes: " + path.name)
+    duration, codec = _decoded(path, size, state.st_mtime_ns, max_duration_s)
+    return {"duration_s": duration, "bytes": size, "codec": codec}
+
+
+@lru_cache(maxsize=1024)
+def _decoded(path, _size, _modified_ns, max_duration_s):
+    """(duration, codec) of a file that decodes to its end. Hundreds of scenes share the same few sounds: an unchanged
+    file is decoded once per process."""
     try:
         payload = json.loads(
             media_run(
@@ -363,7 +373,7 @@ def _probe_audio(path, *, max_bytes, max_duration_s):
         ["ffmpeg", "-v", "error", "-xerror", "-i", str(path), "-f", "null", "-"],
         op="graphics_audio_decode",
     )
-    return {"duration_s": duration, "bytes": size, "codec": audio[0].get("codec_name")}
+    return duration, audio[0].get("codec_name")
 
 
 def _load_manifest(root):
@@ -379,8 +389,8 @@ def _load_manifest(root):
     return data
 
 
-def _load_items(root):
-    items = _load_manifest(root).get("items")
+def _items_of(manifest):
+    items = manifest.get("items")
     if items is None:
         return []
     if not isinstance(items, list):
@@ -388,8 +398,8 @@ def _load_items(root):
     return items
 
 
-def _load_sounds(root):
-    graphics = _load_manifest(root).get("graphics")
+def _sounds_of(manifest):
+    graphics = manifest.get("graphics")
     if graphics is None:
         return {}
     if not isinstance(graphics, dict):
@@ -785,8 +795,8 @@ def normalize_audio(root, payload, profile, timing):
         raise ValueError("effects must be a list.")
     root = Path(root)
     _assert_ancestors(root, root)
-    items = _load_items(root)
-    sounds = _load_sounds(root)
+    manifest = _load_manifest(root)
+    items, sounds = _items_of(manifest), _sounds_of(manifest)
     scene = (fps, duration_in_frames)
     effects = _normalize_effects_list(root, effects_in, scene, items=items, sounds=sounds)
     vo = _normalize_vo(root, payload.get("vo"), scene, timing)
@@ -910,8 +920,10 @@ def _vo_readiness_reasons(root, vo):
     return reasons
 
 
-def audio_readiness(root, record):
-    """Read-only hash and permission recheck. None does not invalidate a silent legacy version."""
+def audio_readiness(root, record, data=None):
+    """Read-only hash and permission recheck. None does not invalidate a silent legacy version.
+
+    `data` is the project manifest that the caller has open already; without it the file is read."""
     if record is None:
         return {"ready": True, "reasons": []}
     try:
@@ -923,8 +935,8 @@ def audio_readiness(root, record):
     try:
         root = Path(root)
         _assert_ancestors(root, root)
-        items = _load_items(root)
-        sounds = _load_sounds(root)
+        manifest = _load_manifest(root) if data is None else data
+        items, sounds = _items_of(manifest), _sounds_of(manifest)
     except ValueError as exc:
         return {"ready": False, "reasons": [_confine_reason(exc, "unresolved_audio_permission")]}
     reasons = []

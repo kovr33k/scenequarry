@@ -3017,7 +3017,7 @@ def _facts_audio_reasons(root, occurrence, frozen=None, version=None, items=None
     if audio_record is not None:
         from .graphics_audio import audio_readiness
 
-        status = audio_readiness(root, audio_record)
+        status = audio_readiness(root, audio_record, data)
         if not status.get("ready"):
             reasons.extend(status.get("reasons") or [])
             reasons.append("audio_not_ready")
