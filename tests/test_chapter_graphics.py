@@ -234,7 +234,7 @@ class GraphicsTests(unittest.TestCase):
         for card in sorted(scenes.CARDS.glob("*.jsx")):
             graphics_author.validate_jsx(card)
         self.assertEqual(
-            {"number.jsx", "opening.jsx", "quote.jsx"},
+            {"caption.jsx", "number.jsx", "opening.jsx", "quote.jsx"},
             {card.name for card in scenes.CARDS.glob("*.jsx")},
         )
 

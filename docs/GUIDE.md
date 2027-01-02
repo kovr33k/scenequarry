@@ -361,6 +361,21 @@ python scripts/gb.py chapter-openings --file corrections.json --project <project
 - `silence_s` is the silence after the old chapter. `starts_s` is where in its last beat the opening begins; the last words are then spoken over it. `sounds` lists `[name, second, volume]`, the volume beside a finished voice.
 - `map` flies to another country instead, for a chapter that moves there: `from` and `to` are places (longitude, latitude), `go_s` and `land_s` the flight, `looks` the views before and after it (`at`, `size` in pixels for a degree at the equator, and for a third one `from_s`), `low` the size in between. `lit` names countries by their `world-atlas` ids (`ids`, `from_s`, `until_s`), `outline` one country to be drawn around, `names` what is written on the map (`rows`, `at`, `size`, `light` on dark ground, `from_s`, `until_s`) and `chapter` the line with its number (`bottom`, `from_s`, `until_s`).
 
+#### Captions on the footage
+
+```powershell
+python scripts/gb.py chapter-captions --project <project>
+python scripts/gb.py chapter-captions --file corrections.json --project <project>
+```
+
+`chapter-captions` writes on a clip what it shows: the place and the date, the person, and their office or what happens. It comes last, after `visuals-export` and `chapter-openings`, because it reads the clips that the film really shows. A model (`--model`, `--effort`) goes through one chapter at a time in the order of the film. It knows the narrator's words, the title, the channel and the upload day of every clip, what was seen in its frames and which picture the plan wanted there. It sorts the clips into people, events, old recordings and everything else, and only the first three take a caption. A plant, a weapon or a street needs none, nor does anything that the narrator is just saying or that stood on a picture shortly before.
+
+A caption is a claim of the film, so nothing in it is guessed. The model copies the words that prove it, and code looks for them, and for every number of the caption, in the title, the frames and the narration. A date always has its year. One that only the plan names counts when the clip was found to show exactly the wanted picture and was uploaded within a month after that day, or when the narrator has said the year in the chapter before. What is not proved is asked about once more and then left out with a warning. Clips that stay for less than two seconds, clips under a scene, and clips with letters of another channel on them are left alone.
+
+The finished scene takes the place of its clip in `visuals.json`, with the same seconds of the same file. It is an ordinary graphic of the project and a draft while its clip waits for the approval. Export again before a second run; only what changed is asked and rendered again. An old recording is enlarged until it fills the frame, also when its black edges are part of the file, in a long shot the caption goes away once it has been read, and where the next clip shows the same place and day the first line stays.
+
+`--file` corrects captions, and everything decided is kept in `chapter/captions.json`: `{"captions": [{"place": "ukraine-4", "where": "Kyiv", "date": "1993", "who": "...", "what": "..."}, {"place": "ukraine-9", "none": true}]}`. `zoom` and `focus` (shares of the picture) say which part of the clip is shown; with them a clip with letters of others can take a caption too, because somebody has looked at what remains. `--replace` asks about everything anew.
+
 ## Chapter picture plan
 
 An imported scenario with chapters is worked one chapter at a time. Seven commands take a chapter from its text to a film the author can judge; `--chapter <id>` repeats for several, and without it every chapter is taken. Everything they write lives in `brolls/chapter/` and in the usual project records.

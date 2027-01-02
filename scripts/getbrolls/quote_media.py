@@ -12,6 +12,8 @@ from array import array
 from itertools import pairwise
 from pathlib import Path
 
+from PIL import Image, ImageChops
+
 from .media import probe, run
 
 FASTEST = 1.2
@@ -28,6 +30,8 @@ VOICE_RATE = 48000
 # Samples for a millisecond of a voice that is only drawn.
 MOMENT = 8
 SILENT = -60.0
+# The size at which black edges are looked for, and the brightest that still counts as black.
+EDGES_AT, BLACK = (192, 108), 28
 # Two frames that differ more than this belong to two shots; what ends sooner is a flash and no shot.
 CUT, SHORTEST_SHOT_S = 0.25, 0.2
 
@@ -260,6 +264,29 @@ def cut_picture(path, at, seconds, target, *, still):
         ["ffmpeg", "-v", "error", "-y", *where, "-vf", look, *how, "-pix_fmt", "yuv420p", str(target)],
         op="opening-picture",
     )
+
+
+def without_edges(path, at, seconds):
+    """The shares of a wide screen, across and down, that the picture of these seconds fills: what lies between two
+    black edges, whether they are part of the file or its shape leaves them.
+
+    An edge counts only with its like on the other side: a dark corner of a night is no edge."""
+    wide, high = EDGES_AT
+    with tempfile.TemporaryDirectory(prefix="gb-edges-") as folder:
+        raw = Path(folder) / "frames.raw"
+        where = ["-ss", f"{max(0.0, at):.3f}", "-t", f"{seconds:.3f}", "-i", str(path)]
+        fit = f"scale={wide}:{high}:force_original_aspect_ratio=decrease,pad={wide}:{high}:-1:-1"
+        look = ["-an", "-vf", f"fps=4,{fit},format=gray", "-f", "rawvideo", str(raw)]
+        run(["ffmpeg", "-v", "error", "-y", *where, *look], op="caption-edges")
+        frames = raw.read_bytes()
+    size, brightest = wide * high, Image.new("L", EDGES_AT)
+    for first in range(0, len(frames) - size + 1, size):
+        brightest = ImageChops.lighter(brightest, Image.frombytes("L", EDGES_AT, frames[first : first + size]))
+    box = brightest.point([0] * (BLACK + 1) + [255] * (255 - BLACK)).getbbox()
+    if not box:
+        return 1.0, 1.0
+    left, top, right, bottom = box
+    return 1 - 2 * min(left, wide - right) / wide, 1 - 2 * min(top, high - bottom) / high
 
 
 def loud_moments(path, start, end):

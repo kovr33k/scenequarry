@@ -202,6 +202,7 @@ python3 scripts/gb.py chapter-graphics ... # timed graphics scenes with facts fr
 python3 scripts/gb.py chapter-draft ...    # watch the chapter through and list its problems
 python3 scripts/gb.py visuals-export ...   # write visuals.json for the episode assembler
 python3 scripts/gb.py chapter-openings ... # an opening with its name between the chapters of visuals.json
+python3 scripts/gb.py chapter-captions ... # who is seen, where and when, on the clips of visuals.json that need it
 python3 scripts/gb.py search ...    # search candidates in the chosen source
 python3 scripts/gb.py preview ...   # build GIF/contact sheet for the range
 python3 scripts/gb.py review ...    # assemble the brolls/review.html storyboard

@@ -7,7 +7,6 @@ and the voice are those of the project; no model is asked.
 """
 
 import json
-from argparse import Namespace
 from itertools import pairwise
 from pathlib import Path
 
@@ -16,7 +15,7 @@ from .chapter_graphics import CARDS
 from .chapter_quotes import _render
 from .chapter_script import chapter_beats, chapter_titles, folder, read, update
 from .ledger import Ledger, atomic_write
-from .quote_scenes import Scene, attach, bring_sounds, phrase_at
+from .quote_scenes import Scene, bring_sounds, phrase_at, register
 from .runtime import command_lock_wait, project_lock
 from .visuals_export import _clip_source, opening_id
 from .voice_timing import _read_voice, voice_path
@@ -215,33 +214,15 @@ def prepare(ledger, border, setting, found):
     return scene
 
 
-def _bind(ledger, scene, border, begins):
-    """Register an opening as a scene of its chapter, on the clock of the narration."""
-    ident, title, start = scene.place["id"], border["title"], round(border["old"]["start_s"] + begins, 3)
-    graphics.assign_command(
-        ledger,
-        Namespace(
-            scene=ident,
-            occurrence=ident,
-            template="custom",
-            replace_template=False,
-            chapter=border["chapter"],
-            chapter_context=title,
-            purpose=PURPOSE,
-            narration=title,
-            timing="explicit",
-            duration=None,
-            start=start,
-            end=round(start + scene.seconds, 3),
-        ),
-    )
-    shown = {"id": "title", "fact_id": "title", "label": title[:99], "at_s": round(start + scene.seconds / 2, 2)}
-    name = f"{border['label']} {border['number']}".strip()
-    attach(ledger, scene, {"title": title[:139], "caption": name[:139], "data": scene.data, "beats": [shown]})
+def _told(border, begins):
+    """What the record of an opening says."""
+    title, number = border["title"], f"{border['label']} {border['number']}".strip()
+    told = {"chapter": border["chapter"], "context": title, "purpose": PURPOSE, "narration": title}
+    return {**told, "title": title, "caption": number, "start_s": border["old"]["start_s"] + begins}
 
 
-def _row(ledger, ident, place, base):
-    """The row of a finished opening in visuals.json."""
+def finished_row(ledger, ident, place, base):
+    """The row of a finished scene in visuals.json. `place` is its beat, the second in it and the length."""
     data = ledger.data["graphics"]
     occ = data["occurrences"][ident]
     version = data["versions"][occ["current_version"]]
@@ -309,7 +290,7 @@ def openings_command(args):
         for scene, border, begins in scenes:
             bring_sounds(ledger.root, [name for name, _at, _volume in scene.sounds])
             scene.ledger = ledger
-            _bind(ledger, scene, border, begins)
+            register(ledger, scene, _told(border, begins))
     drawn, failed = _render(project, [scene.place["id"] for scene, _border, _begins in scenes])
     ledger = Ledger(project, recover=False)
     for scene, border, begins in scenes:
@@ -317,7 +298,7 @@ def openings_command(args):
         if ident in failed:
             pauses.pop(beat)
         else:
-            visuals.append(_row(ledger, ident, (beat, begins, scene.seconds), path.parent))
+            visuals.append(finished_row(ledger, ident, (beat, begins, scene.seconds), path.parent))
     order = {beat: number for number, beat in enumerate(starts)}
     visuals.sort(key=lambda row: (order[row["beat"]], row["kind"], row["start_s"]))
     data = {**exported, "visuals": visuals, "pauses": pauses}

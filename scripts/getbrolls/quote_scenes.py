@@ -10,9 +10,10 @@ import json
 import math
 import re
 import shutil
+from argparse import Namespace
 from pathlib import Path
 
-from . import page_capture, quote_media
+from . import graphics, page_capture, quote_media
 from .chapter_graphics import CARDS, OWN_CODE, _assign
 from .ledger import digest
 from .models import id_stem
@@ -461,6 +462,46 @@ def attach(ledger, scene, payload):
     data["occurrences"][ident] = bound
     ledger.save("chapter-scene")
     return True
+
+
+def _is_registered(root, scene, occ, start, style):
+    same_files = (occ.get("scene_content") or {}).get("source_ref") == scene.ref("AuthorScene.jsx")
+    same_time = (occ["timing"]["start_s"], occ["timing"]["end_s"]) == (start, round(start + scene.seconds, 3))
+    return same_files and same_time and occ.get("style_revision") == style and _sounds_kept(root, occ)
+
+
+def register(ledger, scene, told):
+    """Register a scene that is no graphic of the plan, and attach its files.
+
+    `told` is what its record says: chapter, context, purpose, narration, title, caption, and `start_s` on the clock of
+    the film. A scene that is registered already with these files at this second is left as it is, with its rights."""
+    ident, start = scene.place["id"], round(told["start_s"], 3)
+    data = ledger.data.get("graphics") or {}
+    before = data.get("occurrences", {}).get(ident)
+    if before and _is_registered(ledger.root, scene, before, start, data.get("current_style_revision")):
+        return False
+    graphics.assign_command(
+        ledger,
+        Namespace(
+            scene=ident,
+            occurrence=ident,
+            template="custom",
+            replace_template=False,
+            chapter=told["chapter"],
+            chapter_context=told["context"],
+            purpose=told["purpose"],
+            narration=told["narration"],
+            timing="explicit",
+            duration=None,
+            start=start,
+            end=round(start + scene.seconds, 3),
+        ),
+    )
+    ledger.data["graphics"]["occurrences"][ident].pop("scene_content", None)
+    shown = {"id": "title", "fact_id": "title", "label": told["title"][:99]}
+    shown["at_s"] = round(start + scene.seconds / 2, 2)
+    payload = {"title": told["title"][:139], "caption": told["caption"][:139], "data": scene.data, "beats": [shown]}
+    return attach(ledger, scene, payload)
 
 
 def bind(ledger, scene, beat, setup):
