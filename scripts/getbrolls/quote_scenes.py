@@ -108,32 +108,40 @@ def _allowed(c):
     return c is None or (c["approval"]["status"] == "approved" and (c.get("rights") or {}).get("status") == "permitted")
 
 
-def _rights(ledger, ref, c, what):
+def _rights(scene, ref, c, what):
     return {
         "ref": ref,
-        "sha256": digest(ledger.root / ref),
+        "sha256": digest(scene.ledger.root / ref),
         "rendered_use": "permitted" if _allowed(c) else "unknown",
         "raw_redistribution": "restricted",
-        "conditions": "Shown as a short quotation with its author, date and address on screen.",
+        "conditions": scene.conditions,
         "evidence": [what],
     }
 
 
 class Scene:
-    """The files of one quotation scene. Its folder is named after all that decides it, so the same scene is made once."""
+    """The files of one scene. Its folder is named after all that decides it, so the same scene is made once.
+
+    `place` gives its id, `times` its seconds and the loudness of the narrator. `media` are (file, clip, what it is) and
+    `sounds` (name, second, volume), where the voice of a recording has no volume of its own.
+    """
+
+    card, kept = CARD, "quotes"
+    conditions = "Shown as a short quotation with its author, date and address on screen."
 
     def __init__(self, ledger, place, times, decided):
         self.ledger, self.place, self.times = ledger, place, times
         self.seconds = round(times["end"] - times["start"], 3)
-        self.data, self.media, self.sounds = {}, [], []
+        self.data, self.media = {}, []
+        self.sounds: list[tuple[str, float, float | None]] = []
         self.voice_of: dict | None = None
-        known = json.dumps([times, digest(CARD), *decided], sort_keys=True, default=str)
+        known = json.dumps([times, digest(self.card), *decided], sort_keys=True, default=str)
         self.name = f"{place['id']}-{hashlib.sha256(known.encode()).hexdigest()[:10]}"
-        self.folder = ledger.root / "graphics-data" / "quotes" / self.name
+        self.folder = ledger.root / "graphics-data" / self.kept / self.name
         self.folder.mkdir(parents=True, exist_ok=True)
 
     def ref(self, name):
-        return f"graphics-data/quotes/{self.name}/{name}"
+        return f"graphics-data/{self.kept}/{self.name}/{name}"
 
     def add(self, name, candidate, what):
         """Take a file of the folder into the scene; returns the address under which the scene opens it."""
@@ -239,9 +247,9 @@ def document_scene(ledger, job, record, found):
         "stressed": _stressed(record, scene.data["words"], quoted, shift),
     }
     scene.data["backdrop"] = view
-    scene.sounds = [("quote-open", 0.0), ("quote-move", scene.data["opens"])]
+    scene.sounds = [(name, at, SOUNDS[name]) for name, at in zip(SOUNDS, (0.0, scene.data["opens"]), strict=True)]
     if own:
-        scene.sounds.append((_voice(ledger, scene, _bring_recording(ledger, own["own"]), None), 0.0))
+        scene.sounds.append((_voice(ledger, scene, _bring_recording(ledger, own["own"]), None), 0.0, None))
         scene.voice_of = own
     return scene
 
@@ -262,6 +270,16 @@ def own_recording(record):
     }
 
 
+def own_backdrop(own):
+    """Footage given by hand for the place behind a page, in the shape of a candidate with its file."""
+    span = {"start_s": float(own["from_s"]), "end_s": float(own["to_s"])}
+    return {
+        **(own_recording({"recording": own}) or {}),
+        "local_path": str(Path(own["file"]).expanduser()),
+        "segment": span,
+    }
+
+
 def _bring_recording(ledger, own):
     """Keep a copy in the project, because the given file may move."""
     source = Path(own["file"]).expanduser()
@@ -270,7 +288,9 @@ def _bring_recording(ledger, own):
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, path)
     span = {"path": path, "first_s": float(own["from_s"]), "last_s": float(own["to_s"])}
-    return {**span, "own_to_s": float(own["own_voice_to_s"])} if own.get("own_voice_to_s") else span
+    if own.get("own_voice_to_s"):
+        span["own_to_s"] = float(own["own_voice_to_s"])
+    return {**span, "instead": own["instead"]} if own.get("instead") else span
 
 
 def _when(times):
@@ -327,6 +347,13 @@ def captions_height(record, c):
 def _faces(face, recording, scene, video):
     """[{from, at}]: where the face stands from a second of the scene on, one entry for every shot that is seen."""
     known = face.get("shots") or [{"from_s": 0.0, "at": face.get("at")}]
+    if window := recording.get("window"):
+        left, top, wide = window
+        inside = [
+            row["at"] and [(row["at"][0] - left) / wide, (row["at"][1] - top) / wide, row["at"][2] / wide]
+            for row in known
+        ]
+        known = [{**row, "at": at and [round(share, 3) for share in at]} for row, at in zip(known, inside, strict=True)]
     if len(known) == 1:
         return [{"from": 0, "at": known[0]["at"] or NO_FACE}]
     out = []
@@ -342,26 +369,29 @@ def speech_scene(project, ledger, job, record, c):
     recording, covered = recording_of(project, ledger, place, c), captions_height(record, c)
     if covered is None:
         covered = USUAL_CAPTIONS if (c.get("check") or {}).get("text_over") else 0
-    above, face = (measured(record, "captions", c) or {}).get("above") or 0, measured(record, "face", c) or {}
+    captions, face = measured(record, "captions", c) or {}, measured(record, "face", c) or {}
+    above = captions.get("above") or 0
+    if captions.get("window"):
+        recording = {**recording, "window": captions["window"]}
     pages = record["labels"].get("pages") or []
     data = _spread(record, times, (c.get("own") or {}).get("url") or (pages or [c.get("source_url")])[0])
     decided = [record["labels"], data["labels"]["link"], recording, c["approval"]["status"], covered, above, face]
     scene = Scene(ledger, place, times, decided)
     video = scene.folder / "recording.mp4"
-    scene.sounds = [(_voice(ledger, scene, recording, video), 0.0)]
+    scene.sounds = [(_voice(ledger, scene, recording, video), 0.0, None)]
     picture = {"src": scene.add(video.name, c, f"Recording {c['id']}"), "covered": covered, "above": above}
     scene.data = {**data, "video": {**picture, "faces": _faces(face, recording, scene, video)}}
     scene.voice_of = c
     return scene
 
 
-def bring_sounds(root):
-    """Copy the page sounds of the project's style pack into its `sounds` folder, unless they are there."""
+def bring_sounds(root, names=tuple(SOUNDS)):
+    """Copy the named sounds of the project's style pack into its `sounds` folder, unless they are there."""
     pointer, sounds = root / ".graphics-style-path", root / "sounds"
     if not pointer.is_file():
         return
     pack = Path(pointer.read_text(encoding="utf-8").strip())
-    for name in SOUNDS:
+    for name in names:
         own = next(iter(sorted(pack.glob(f"*/{name}.*"))), None)
         if own and not any(sounds.glob(name + ".*")):
             sounds.mkdir(parents=True, exist_ok=True)
@@ -369,17 +399,18 @@ def bring_sounds(root):
 
 
 def _effects(scene, fps, frames):
-    """The sounds of a scene: the voice of the recording, and the two page sounds when the project has them."""
+    """The sounds of a scene: the voice of the recording, and its effects when the project has their files."""
     out, beside = [], 10 ** ((scene.times["level"] - quote_media.FINISHED) / 20)
-    for name, at in scene.sounds:
+    for number, (name, at, volume) in enumerate(scene.sounds):
         path = next(iter(sorted((scene.ledger.root / "sounds").glob(name + ".*"))), None)
         if path is None:
             continue
-        start, own = round(at * fps), name in SOUNDS
+        start, own = round(at * fps), volume is not None
+        again = any(before == name for before, *_rest in scene.sounds[:number])
         seconds = min(quote_media.sound_seconds(path), (frames - start) / fps, 30.0)
         out.append(
             {
-                "id": name[:80],
+                "id": f"{name[:76]}-{number}" if again else name[:80],
                 "ref": "sounds/" + path.name,
                 "source_url": None,
                 "terms_url": None,
@@ -390,7 +421,7 @@ def _effects(scene, fps, frames):
                 "start_frame": start,
                 "source_start_s": 0,
                 "duration_s": math.floor(seconds * fps) / fps,
-                "gain": round(SOUNDS[name] * beside, 3) if own else 1.0,
+                "gain": round(volume * beside, 3) if own else 1.0,
             }
         )
     return out
@@ -402,29 +433,20 @@ def _sounds_kept(root, occ):
     return all((root / e["ref"]).is_file() and digest(root / e["ref"]) == e["sha256"] for e in effects)
 
 
-def bind(ledger, scene, beat, setup):
-    """Register a scene and its files; False when nothing about it changed."""
+def attach(ledger, scene, payload):
+    """Give a registered scene its card, its content, its files with their rights and its sounds.
+
+    False when it has all of them already."""
     from .graphics_audio import normalize_audio
     from .graphics_author import _bind
 
-    place, times, card = scene.place, scene.times, scene.place["card"]
-    moved = {**place, "start_s": times["start"], "seconds": scene.seconds, "why": place["why"] or card["label"]}
-    ident, changed = _assign(ledger, [moved], beat, setup["context"][beat["chapter"]], setup["language"])
-    data = ledger.data["graphics"]
-    occ, source = data["occurrences"][ident], scene.folder / "AuthorScene.jsx"
-    same = not changed and (occ.get("scene_content") or {}).get("source_ref") == scene.ref(source.name)
-    if same and _sounds_kept(ledger.root, occ):
+    data, ident, source = ledger.data["graphics"], scene.place["id"], scene.folder / "AuthorScene.jsx"
+    occ = data["occurrences"][ident]
+    if (occ.get("scene_content") or {}).get("source_ref") == scene.ref(source.name) and _sounds_kept(ledger.root, occ):
         return False
     for key in ("facts", "props_before_facts", "background", "audio"):
         occ.pop(key, None)
-    said = (occ["timing"]["start_s"] or 0) + times["words"][0][1] - times["start"]
-    payload = {
-        "title": card["big"][:139],
-        "caption": (card["source"] or card["label"] or place["why"])[:139],
-        "data": scene.data,
-        "beats": [{"id": "said", "fact_id": "said", "label": card["big"][:99], "at_s": round(said, 2)}],
-    }
-    shutil.copyfile(CARD, source)
+    shutil.copyfile(scene.card, source)
     (scene.folder / "content.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     occ["asset_refs"], occ["material_use"] = [], []
     occ.setdefault("work", {}).setdefault("checkpoints", [])
@@ -432,10 +454,28 @@ def bind(ledger, scene, beat, setup):
     bound = _bind(ledger.root, scene.folder, occ, OWN_CODE, {})
     for ref, candidate, what in scene.media:
         bound["asset_refs"].append(ref)
-        bound["material_use"].append(_rights(ledger, ref, candidate, what))
+        bound["material_use"].append(_rights(scene, ref, candidate, what))
     effects = _effects(scene, data["profile"]["fps"], bound["timing"]["duration_in_frames"])
     if effects:
         bound["audio"] = normalize_audio(ledger.root, {"effects": effects}, data["profile"], bound["timing"])
     data["occurrences"][ident] = bound
-    ledger.save("chapter-quote")
+    ledger.save("chapter-scene")
     return True
+
+
+def bind(ledger, scene, beat, setup):
+    """Register a quotation scene and its files; False when nothing about it changed."""
+    place, times, card = scene.place, scene.times, scene.place["card"]
+    moved = {**place, "start_s": times["start"], "seconds": scene.seconds, "why": place["why"] or card["label"]}
+    ident, changed = _assign(ledger, [moved], beat, setup["context"][beat["chapter"]], setup["language"])
+    occ = ledger.data["graphics"]["occurrences"][ident]
+    if changed:
+        occ.pop("scene_content", None)
+    said = (occ["timing"]["start_s"] or 0) + times["words"][0][1] - times["start"]
+    payload = {
+        "title": card["big"][:139],
+        "caption": (card["source"] or card["label"] or place["why"])[:139],
+        "data": scene.data,
+        "beats": [{"id": "said", "fact_id": "said", "label": card["big"][:99], "at_s": round(said, 2)}],
+    }
+    return attach(ledger, scene, payload)

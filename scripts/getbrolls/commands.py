@@ -1760,6 +1760,10 @@ def execute(args):  # noqa: C901, PLR0911, PLR0912, PLR0915 - existing size; shr
         from getbrolls.chapter_draft import draft_command
 
         return draft_command(args)
+    if cmd == "chapter-openings":
+        from getbrolls.chapter_openings import openings_command
+
+        return openings_command(args)
     if cmd in ("learn", "library"):
         # The library is personal and lives outside the project: it does not depend on its
         # rules nor go through the format gate.

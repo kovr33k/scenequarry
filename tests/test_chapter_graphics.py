@@ -217,7 +217,7 @@ class GraphicsTests(unittest.TestCase):
     def test_the_templates_obey_the_rules_for_authored_scenes(self):
         for card in sorted(scenes.CARDS.glob("*.jsx")):
             graphics_author.validate_jsx(card)
-        self.assertEqual({"number.jsx", "quote.jsx"}, {card.name for card in scenes.CARDS.glob("*.jsx")})
+        self.assertEqual({"number.jsx", "opening.jsx", "quote.jsx"}, {card.name for card in scenes.CARDS.glob("*.jsx")})
 
 
 if __name__ == "__main__":

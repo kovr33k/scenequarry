@@ -76,6 +76,16 @@ def chapter_beats(project, chapters=None):
     return out
 
 
+def chapter_titles(project):
+    """{chapter id: its name} from the approved beats file; BRIEF.md keeps only the ids."""
+    path = (load_brief(project).get("source") or {}).get("beats_file")
+    try:
+        chapters = json.loads(Path(path or "").read_text(encoding="utf-8"))["chapters"]
+        return {row["id"]: row["title"] for row in chapters}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"The names of the chapters cannot be read from the beats file {path}: {exc!r}.") from None
+
+
 def dossier_conclusions(project):
     """{conclusion id: (title, body)} of the episode's dossier, or {} when the project has none."""
     from .dossier_videos import find_dossier, parse_conclusions

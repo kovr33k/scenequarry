@@ -146,6 +146,14 @@ class PlayerTests(unittest.TestCase):
         self.assertEqual([("graphic:intro-1", 0)], [(s["id"], s["line_ms"]) for s in scenes["intro"]])
         (_clip, start, _end), *others = lay_out(clips["intro"], 4000)[0]
         self.assertEqual((1800, []), (start, others))
+        # Approved, it is exported. An approved opening of the chapter is not: a command of its own puts it in.
+        for ident in ("opening-ch-1", "opening-old"):
+            occurrence = {"occurrence_id": ident, "current_version": "v1", "narration": "El director habla"}
+            ledger.data["graphics"]["occurrences"][ident] = occurrence
+        with patch("getbrolls.graphics.version_readiness", return_value={"deliverable": True}):
+            scenes, _missing = _graphics(ledger, voiced, rows)
+        exported = ["graphic:intro-1", "graphic:intro-old", "graphic:opening-old"]
+        self.assertEqual(exported, [scene["id"] for scene in scenes["intro"]])
 
     def test_a_quotation_begins_early_with_its_own_sound_in_player_and_export(self):
         rows = [

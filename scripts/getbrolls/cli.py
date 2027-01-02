@@ -56,6 +56,7 @@ SUMMARIES = {
     "chapter-graphics": "Turn the planned graphics of a chapter into assigned scenes with their facts",
     "chapter-draft": "Play the chapter through as a small draft, then report holes, repeats and weak places",
     "visuals-export": "Write visuals.json for the episode assembler: each beat's clips and graphics on the voice clock",
+    "chapter-openings": "Put an opening between the chapters of visuals.json: a film or a map that leads to the next one",
     "remember": "Record an approved or rejected reference in the project memory",
     "references": "Consult the project's memorized references",
     "learn": "Keep a search, preference or useful clip in the cross-project library",
@@ -185,6 +186,7 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
         "chapter-graphics",
         "chapter-draft",
         "visuals-export",
+        "chapter-openings",
         "remember",
         "references",
         "learn",
@@ -561,12 +563,15 @@ def build_parser():  # noqa: C901, PLR0912, PLR0915 - existing size; argparse bu
                 help="Search the case's topic videos by title and transcript; returns time-coded transcript hits",
             )
             p.add_argument("--limit", type=int, default=20, help="Maximum topic videos or search hits (default 20)")
-        if name in ("voice-timing", "visuals-export"):
+        if name in ("voice-timing", "visuals-export", "chapter-openings"):
             p.add_argument(
                 "--voice", help="voice.json (default: <episode>/voice/voice.json next to the imported beat file)"
             )
         if name == "visuals-export":
             p.add_argument("--out", help="File to write (default: visuals.json in the episode folder)")
+        if name == "chapter-openings":
+            p.add_argument("--visuals", help="The file of visuals-export (default: visuals.json in the episode folder)")
+            p.add_argument("--file", help="Corrections: another picture, a map, a longer silence; kept for later calls")
         if name == "voice-timing":
             p.add_argument("--beat", action="append", help="Only this beat id; repeatable")
         if name == "browser-plan":
